@@ -71,8 +71,16 @@ jobs:
           V=$(grep -oP 'versionName "\K[^"]+' android/app/build.gradle)
           TAG="v$V-ytdl.${{ github.run_number }}"
           cp android/app/build/outputs/apk/release/app-release.apk "freya-ktv-ytdl-$V.apk"
-          gh release create "$TAG" "freya-ktv-ytdl-$V.apk" --target "$(git rev-parse HEAD)" \
-            --title "Freya KTV $V with downloads" --notes "Commit $(git rev-parse --short HEAD)"
+          # GitHub sometimes answers 500 while the APK uploads; clear any half-made release and retry.
+          for try in 1 2 3 4; do
+            gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
+            if gh release create "$TAG" "freya-ktv-ytdl-$V.apk" --target "$(git rev-parse HEAD)" \
+                 --title "Freya KTV $V with downloads" --notes "Commit $(git rev-parse --short HEAD)"; then
+              exit 0
+            fi
+            sleep 20
+          done
+          exit 1
       - name: Tell the owner when it fails
         if: failure()
         env:
