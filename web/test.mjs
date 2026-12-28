@@ -21,14 +21,14 @@ vm.runInNewContext(
   pure + "\n;Object.assign(this.__api, {parseLRC, parseFilename, detectLanguage," +
   "pickConfidentLyrics, spreadPlainLyrics, lyricsToLines, romanizeLine, romanizeKorean, fmtTime," +
   "isValidVideoId, parseYouTubeId, cleanYouTubeTitle, parseYouTubeTitle, isPlaceholderYtTitle, parseOEmbed, ytEmbedFallbackUrl," +
-  "normalizeYtResults, lyricsIndexAt, stemDialGains, vocalGains, stemButtonLabel, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES});",
+  "normalizeYtResults, lyricsIndexAt, stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES});",
   { __api: api, URL }
 );
 const { parseLRC, parseFilename, detectLanguage, pickConfidentLyrics,
         spreadPlainLyrics, romanizeLine, romanizeKorean, isValidVideoId,
         parseYouTubeId, cleanYouTubeTitle, parseYouTubeTitle, isPlaceholderYtTitle,
         parseOEmbed, ytEmbedFallbackUrl, normalizeYtResults, lyricsIndexAt,
-        stemDialGains, vocalGains, stemButtonLabel, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES } = api;
+        stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES } = api;
 let n = 0;
 const eq = (a, b, msg) => { assert.deepStrictEqual(JSON.parse(JSON.stringify(a)), b, msg); n++; };
 
@@ -183,7 +183,7 @@ assert.ok(html.includes("https://api.piped.private.coffee"),
           "proven search instance present"); n++;
 assert.ok(html.includes('"https://com.cameron.ktvhost"'),
           "embed loads from app-ID origin"); n++;
-assert.ok(html.includes('APP_VERSION = "1.43"'), "version label current"); n++;
+assert.ok(html.includes('APP_VERSION = "1.44"'), "version label current"); n++;
 const embedPage = readFileSync(join(here, "yt-embed.html"), "utf8");
 assert.ok(embedPage.includes('APP_ORIGIN'), "embed sets origin identity"); n++;
 assert.ok(!/attempt === 2[\\s\\S]{0,80}plainFallback/.test(embedPage),
@@ -194,7 +194,7 @@ assert.ok(html.includes('id="romanToggleBtn" type="button" aria-label="Toggle pi
           "pinyin toggle on bottom bar"); n++;
 assert.ok(html.includes("https://com.cameron.ktvhost/roman.json"),
           "roman data via intercepted origin"); n++;
-assert.ok(html.includes('"v4|"'), "roman cache invalidated for expanded pinyin (1.42)"); n++;
+assert.ok(html.includes('"v5|"'), "roman cache invalidated for expanded pinyin (1.42)"); n++;
 assert.ok(!html.includes("if(ytPlaying) showControls();"),
           "time updates do not reset auto-hide"); n++;
 const mainJava = readFileSync(join(here,
@@ -241,13 +241,13 @@ assert.ok(!/yt-dlp|youtube-dl|videoplayback|googlevideo/.test(html),
           "no download/rip endpoints"); n++;
 
 
-// AI stem dial: cut 100% = singer removed, 0% = singer full, stems mode
-eq(stemDialGains(1, true, true), {mode:"stems", vocalGain:0, instGain:1, dry:0, wet:0});
-eq(stemDialGains(0, true, true), {mode:"stems", vocalGain:1, instGain:1, dry:0, wet:0});
-eq(stemDialGains(0.85, true, true).vocalGain, 0.15000000000000002);
-eq(stemDialGains(0.85, false, true), {mode:"centre", vocalGain:0, instGain:0, dry:1, wet:0});
-eq(stemDialGains(0.85, true, false).mode, "centre");
-eq(stemDialGains(2, true, true).vocalGain, 0);
+// Vocal percent (single source of truth, 1.44)
+eq(vocalGainsFromPercent(0, true), {mode:"stems", vocalGain:0, instGain:1, dry:0, wet:0});
+eq(vocalGainsFromPercent(100, true), {mode:"stems", vocalGain:1, instGain:1, dry:0, wet:0});
+eq(vocalGainsFromPercent(15, true).vocalGain, 0.15);
+eq(vocalGainsFromPercent(100, false), {mode:"centre", vocalGain:0, instGain:0, dry:1, wet:0});
+eq(vocalGainsFromPercent(0, false), {mode:"centre", vocalGain:0, instGain:0, dry:0, wet:0.9});
+eq(vocalGainsFromPercent(150, true).vocalGain, 1);
 eq(stemButtonLabel("missing", "none"), "Download AI vocal model (33 MB)");
 eq(stemButtonLabel("downloading:42", "none"), "Downloading AI model 42%");
 eq(stemButtonLabel("ready", "none"), "Separate vocals (AI)");
@@ -368,11 +368,10 @@ assert.ok(html.includes('id="vocalsToggleBtn"'), "vocals toggle on bottom bar");
 assert.ok(html.indexOf('id="vocalsToggleBtn"') < html.indexOf('id="settingsBtn"'),
           "vocals toggle before settings cog"); n++;
 assert.ok(html.includes("btn.disabled = !usable"), "vocals toggle disabled for YouTube"); n++;
-eq(vocalGains(0.85, true, true, true), {mode:"stems", vocalGain:0, instGain:1, dry:0, wet:0});
-eq(vocalGains(0.85, true, true, false).vocalGain, 0.15000000000000002);
-eq(vocalGains(0.85, false, true, true).vocalGain, 0);
-eq(vocalGains(0.85, false, false, true), {mode:"centre", vocalGain:0, instGain:0, dry:0, wet:0.9});
-eq(vocalGains(0.85, false, false, false), {mode:"centre", vocalGain:0, instGain:0, dry:1, wet:0});
+eq(micTogglePercent(100, 100), {percent:0, lastNonZero:100});
+eq(micTogglePercent(0, 15), {percent:15, lastNonZero:15});
+eq(micTogglePercent(0, 0), {percent:100, lastNonZero:100});
+eq(stepPercent(95, 5), 100); eq(stepPercent(0, -5), 0); eq(stepPercent(50, -5), 45);
 console.log("lyrics regression: " + n + " assertions total");
 
 
@@ -438,3 +437,87 @@ assert.ok(html.includes('id="browseGrid"') && html.includes('id="artistGrid"'),
   "browse + artist grids present"); n++;
 assert.ok(html.includes("renderBrowse()"), "browse grid rendered"); n++;
 console.log("overnight 1.43: " + n + " assertions total");
+
+// --- 1.44 batch ---
+// Word timing: irregular real onsets recovered, never equal-split.
+function burstEnv(bursts, dur){
+  const hop=0.02, env=new Array(Math.ceil(dur/hop)).fill(0.01);
+  for(const [t,len] of bursts)
+    for(let x=t;x<t+len;x+=hop){ const i=Math.floor(x/hop);
+      if(i>=0&&i<env.length) env[i]=0.9; }
+  return env;
+}
+// Line at 10s, 5 units sung at irregular times (not equal gaps)
+const wtLines=[{time:10,text:"abcde"},{time:16,text:"fghij"}];
+const sung=[10.0,10.25,10.9,11.15,12.4];
+const wtEnv=burstEnv([...sung.map(t=>[t,0.18]),
+  ...[16.0,16.4,16.8,17.2,17.6].map(t=>[t,0.18])], 24);
+const plan=wordTimingPlan(wtEnv,0.02,wtLines,[5,5],0,1);
+assert.ok(plan[0].times, "confident line gets timings "+JSON.stringify(plan[0])); n++;
+for(let i=0;i<5;i++)
+  assert.ok(Math.abs(plan[0].times[i]-sung[i])<0.12,
+    "unit "+i+" at real onset "+sung[i]+", got "+plan[0].times[i]); n++;
+const gaps=plan[0].times.slice(1).map((t,i)=>t-plan[0].times[i]);
+assert.ok(Math.max(...gaps)-Math.min(...gaps)>0.5,
+  "gaps irregular, not equal-split: "+gaps); n++;
+// Silence / sparse onsets: no guessing, line-by-line fallback
+eq(wordTimingPlan(new Array(1000).fill(0),0.02,wtLines,[5,5],0,1)
+   .map(p=>p.times), [null,null], "silence: no word timings");
+const sparse=wordTimingPlan(burstEnv([[10,0.2]],24),0.02,wtLines,[5,5],0,1);
+eq(sparse[0].times, null, "one onset for 5 units: gated off");
+// Onsets far from line start (sync wrong): gated off
+const shifted=wordTimingPlan(burstEnv(sung.map(t=>[t+2,0.18]),24),
+  0.02,wtLines,[5,5],0,1);
+eq(shifted[0].times, null, "onsets not at line start: gated off");
+// Offset convention: lyricTime = audio + offset
+const offPlan=wordTimingPlan(burstEnv(sung.map(t=>[t-2,0.18]),24),
+  0.02,[wtLines[0]],[5],2,1);
+assert.ok(offPlan[0].times && Math.abs(offPlan[0].times[0]-10)<0.12,
+  "offset applied "+JSON.stringify(offPlan[0])); n++;
+// Countdown cue
+const cueLines=[{time:12,text:"a"},{time:16,text:"b"},{time:30,text:"c"}];
+eq(countdownState(cueLines, 5).show, false, "cue not 7s early");
+assert.ok(countdownState(cueLines, 9).show, "cue in last 4s of intro"); n++;
+assert.ok(Math.abs(countdownState(cueLines, 11).progress-0.75)<0.01); n++;
+eq(countdownState(cueLines, 13).show, false, "no cue into next line 3s later (no gap)");
+assert.ok(countdownState(cueLines, 27).show, "cue after long gap"); n++;
+eq(countdownState([{time:1,text:"a"}], 0).show, false, "no cue when singing starts at once");
+// Button visibility rules
+eq(buttonVisibility({language:"Mandarin",lyrics:"你好"}).script, true);
+eq(buttonVisibility({language:"Japanese",lyrics:"さくら"}).script, false);
+eq(buttonVisibility({language:"Japanese",lyrics:"さくら"}).roman, true);
+eq(buttonVisibility({language:"English",lyrics:"hello"}).roman, false);
+eq(buttonVisibility({language:"Cantonese",lyrics:"你好"}).script, true);
+eq(buttonVisibility({language:"English",lyrics:"hello"}).qrInBottomBar, false);
+// Per-line romanisation language
+eq(lineRomanLanguage("我哋去邊度", "Mandarin"), "Cantonese");
+eq(lineRomanLanguage("我爱你", "Cantonese"), "Cantonese"); // song lang stands
+eq(lineRomanLanguage("さくら", "Mandarin"), "Japanese");
+eq(lineRomanLanguage("사랑해", "Mandarin"), "Korean");
+// Units match render tokenisation
+eq(lyricUnits("你好 world", "Mandarin", {pinyin:{"你":"nǐ","好":"hǎo"}})
+   .map(u=>u.unit), ["你","好","world"]);
+eq(lyricUnits("きゃ", "Japanese", {romaji:{"きゃ":"kya"}}).length, 1);
+// Stem files AAC first; queue priority; settings sync markup
+eq(stemFileNames("f abc","vocal"), ["f_abc-vocal.m4a","f_abc-vocal.wav"]);
+eq(orderStemQueue([{id:"new",priority:2,addedAt:1},
+  {id:"queued",priority:0,addedAt:9},{id:"new2",priority:2,addedAt:2}])
+  .map(x=>x.id), ["queued","new","new2"]);
+assert.ok(!html.includes('id="speed"'), "speed control removed"); n++;
+assert.ok(!html.includes('id="vocalStrength"') && !html.includes('id="volume" type="range"'),
+  "sliders replaced by steppers"); n++;
+assert.ok(html.includes('id="vocalDownBtn"') && html.includes('id="vocalUpBtn"') &&
+          html.includes('id="volumeDownBtn"') && html.includes('id="volumeUpBtn"'),
+  "plus/minus steppers present"); n++;
+assert.ok(!html.includes('id="vocalBtn"'), "settings vocal toggle removed (mic is truth)"); n++;
+assert.ok(html.indexOf('id="qrToggleBtn"') > html.indexOf('id="settingsPanel"'),
+  "QR toggle lives in settings"); n++;
+const controlsHtml=html.slice(html.indexOf('id="controls"'), html.indexOf('id="settingsPanel"'));
+assert.ok(!controlsHtml.includes("qrToggleBtn"), "QR not in bottom bar"); n++;
+assert.ok(controlsHtml.indexOf('id="restartBtn"') < controlsHtml.indexOf('id="nextBtn"'),
+  "restart before skip"); n++;
+assert.ok(html.includes("function setVocalPercent"), "single vocal percent setter"); n++;
+assert.ok(html.includes("autoSeparate(song, 2)"), "new files auto-separate"); n++;
+assert.ok(html.includes('id="cueBar"'), "countdown cue bar present"); n++;
+assert.ok(!html.includes("totalChars"), "equal-split highlight removed"); n++;
+console.log("1.44 batch: " + n + " assertions total");

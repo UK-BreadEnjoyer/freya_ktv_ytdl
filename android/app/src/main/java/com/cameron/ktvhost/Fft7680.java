@@ -18,6 +18,11 @@ final class Fft7680 {
     private final float[] midIm = new float[N];
     private final float[] cos15 = new float[N2 * N2];
     private final float[] sin15 = new float[N2 * N2];
+    // Twiddles W_N^(n2*k1) precomputed once: the old code called
+    // Math.cos/sin 7,680 times per transform (512 transforms per
+    // separation chunk), which was a large share of DSP time.
+    private final float[] twCos = new float[N2 * N1];
+    private final float[] twSin = new float[N2 * N1];
 
     Fft7680() {
         for (int k = 0; k < N2; k++) {
@@ -27,11 +32,17 @@ final class Fft7680 {
                 sin15[k * N2 + n] = (float) Math.sin(a);
             }
         }
+        for (int n2 = 0; n2 < N2; n2++) {
+            for (int k1 = 0; k1 < N1; k1++) {
+                double a = -2.0 * Math.PI * n2 * k1 / N;
+                twCos[n2 * N1 + k1] = (float) Math.cos(a);
+                twSin[n2 * N1 + k1] = (float) Math.sin(a);
+            }
+        }
     }
 
     /** In-place transform of re/im (length N). */
     void transform(float[] re, float[] im, boolean inverse) {
-        float sign = inverse ? 1f : -1f;
         // Stage 1: for each n2, FFT512 over x[n1*N2 + n2], twiddle W_N^(n2*k1).
         for (int n2 = 0; n2 < N2; n2++) {
             for (int n1 = 0; n1 < N1; n1++) {
@@ -40,9 +51,9 @@ final class Fft7680 {
             }
             fft512(tmpRe, tmpIm, inverse);
             for (int k1 = 0; k1 < N1; k1++) {
-                double a = sign * 2.0 * Math.PI * n2 * k1 / N;
-                float c = (float) Math.cos(a);
-                float s = (float) Math.sin(a);
+                float c = twCos[n2 * N1 + k1];
+                float s = inverse ? -twSin[n2 * N1 + k1]
+                                  : twSin[n2 * N1 + k1];
                 float xr = tmpRe[k1];
                 float xi = tmpIm[k1];
                 midRe[k1 * N2 + n2] = xr * c - xi * s;

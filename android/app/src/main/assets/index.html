@@ -174,12 +174,28 @@ input[type=range]{accent-color:var(--orange);padding:0;border:none;background:tr
 details.import-options{flex-basis:100%}
 details.import-options summary{color:var(--muted);cursor:pointer;padding:6px 0}
 #tapSyncBtn{background:var(--orange);color:#140a00;font-weight:800;border-color:var(--orange);width:100%;padding:14px;font-size:1.05rem}
+/* Gradual sweep highlight: fill travels through each character */
+#curLine .w{background:linear-gradient(90deg,var(--orange2) calc(var(--p,0)*100%),rgba(245,239,232,.42) 0);-webkit-background-clip:text;background-clip:text;color:transparent;opacity:1;transition:none}
+#curLine .w ruby rt{color:var(--orange2);-webkit-text-fill-color:var(--orange2);opacity:calc(.35 + .65*var(--p,0))}
+#curLine.line-mode .w{--p:1}
+/* Intro countdown cue line sweeping toward the lyric */
+#cueBar{display:none;max-width:min(720px,80vw);margin:14px auto 4px;height:8px;border-radius:999px;background:rgba(245,239,232,.18);overflow:hidden;position:relative}
+#cueBar.show{display:block}
+#cueFill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,var(--orange),var(--orange2));box-shadow:0 0 14px rgba(255,122,0,.9)}
+/* Plus/minus steppers: big square percentage box in the centre */
+.stepper{display:flex;align-items:center;gap:10px}
+.stepper .step-btn{width:56px;height:56px;min-width:56px;border:1px solid var(--line);border-radius:14px;color:#fff;display:inline-flex;align-items:center;justify-content:center}
+.stepper .step-btn svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.stepper .step-box{width:72px;height:72px;border:2px solid var(--orange);border-radius:16px;background:rgba(255,122,0,.12);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.stepper .step-box svg{width:24px;height:24px;fill:none;stroke:var(--orange2);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.stepper .step-val{font-size:1.25rem;font-weight:800;color:var(--orange2);line-height:1}
+.stepper .step-label{color:#f5efe8;font-weight:700;margin-left:4px}
 </style>
 </head>
 <body>
 <header>
   <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-    <h1>Freya <span>KTV</span> <small style="color:var(--muted);font-size:.95rem">v1.43</small></h1>
+    <h1>Freya <span>KTV</span> <small style="color:var(--muted);font-size:.95rem">v1.44</small></h1>
     <button class="btn" id="checkUpdateBtn" type="button">Check for updates</button>
     <button class="ghost" id="downloadsBtn" type="button">Download settings</button>
     <span id="updateStatus" role="status" style="color:var(--muted)"></span>
@@ -307,6 +323,7 @@ details.import-options summary{color:var(--muted);cursor:pointer;padding:6px 0}
     <div id="prevLine"></div>
     <div id="curRoman"></div>
     <div id="curLine"></div>
+    <div id="cueBar" aria-hidden="true"><div id="cueFill"></div></div>
     <div id="nextRoman"></div>
     <div id="nextLine"></div>
   </div>
@@ -316,10 +333,10 @@ details.import-options summary{color:var(--muted);cursor:pointer;padding:6px 0}
     <button class="centre-btn" id="fwd10Btn" type="button" aria-label="Forward 10 seconds"></button>
   </div>
   <div id="controls">
-    <button class="icon-btn" id="qrToggleBtn" type="button" aria-label="Toggle QR code" title="QR"></button>
     <button class="icon-btn" id="queueBtn" type="button" aria-label="Queue" title="Queue"></button>
     <button class="icon-btn" id="romanToggleBtn" type="button" aria-label="Toggle pinyin" title="Pinyin / Jyutping"></button>
     <button class="icon-btn" id="scriptBtn" type="button" aria-label="Lyrics script: original, simplified or traditional" title="Simplified / Traditional" style="font-size:30px;font-weight:800">原</button>
+    <button class="icon-btn" id="restartBtn" type="button" aria-label="Restart song" title="Restart"></button>
     <button class="icon-btn" id="nextBtn" type="button" aria-label="Next song" title="Next"></button>
     <button class="icon-btn" id="offsetModeBtn" type="button" aria-label="Tap the line being sung to sync" title="Line sync" style="font-size:26px;font-weight:800">±s</button>
     <button class="icon-btn active" id="vocalsToggleBtn" type="button" aria-label="Toggle vocals on or off" aria-pressed="true" title="Vocals on/off"></button>
@@ -330,27 +347,33 @@ details.import-options summary{color:var(--muted);cursor:pointer;padding:6px 0}
     <button class="icon-btn panel-close" id="settingsCloseBtn" type="button" aria-label="Close settings"></button>
     <h2>Settings</h2>
     <h3>Vocals</h3>
-    <div class="row toggle-row">
-      <button class="icon-btn" id="vocalBtn" type="button" aria-label="Toggle vocal removal" title="Vocal removal"></button>
-      <span>Vocal removal</span>
-    </div>
-    <div class="row"><label>Vocal cut <span class="val" id="vocalVal">85%</span>
-      <input id="vocalStrength" type="range" min="0" max="100" value="85" aria-label="Vocal removal strength"></label></div>
+    <div class="row"><div class="stepper" aria-label="Vocal volume">
+      <button class="step-btn" id="vocalDownBtn" type="button" aria-label="Vocal volume down"></button>
+      <div class="step-box"><span id="vocalBoxIcon"></span><span class="step-val" id="vocalVal">100%</span></div>
+      <button class="step-btn" id="vocalUpBtn" type="button" aria-label="Vocal volume up"></button>
+      <span class="step-label">Vocal volume</span>
+    </div></div>
     <div class="row">
       <button class="ghost" id="stemBtn" type="button">Separate vocals (AI)</button>
       <p class="note" id="stemNote"></p>
     </div>
     <h3>Playback</h3>
-    <div class="row"><label>Speed <span class="val" id="speedVal">1.00x</span>
-      <input id="speed" type="range" min="50" max="150" value="100" aria-label="Speed"></label></div>
     <div class="row"><label>Key</label>
       <div class="toggle-row">
         <button class="icon-btn" id="keyDownBtn" type="button" aria-label="Key down semitone"></button>
         <span class="val" id="keyVal">Key 0</span>
         <button class="icon-btn" id="keyUpBtn" type="button" aria-label="Key up semitone"></button>
       </div></div>
-    <div class="row"><label>Volume <span class="val" id="volumeVal">90%</span>
-      <input id="volume" type="range" min="0" max="100" value="90" aria-label="Volume"></label></div>
+    <div class="row"><div class="stepper" aria-label="Volume">
+      <button class="step-btn" id="volumeDownBtn" type="button" aria-label="Volume down"></button>
+      <div class="step-box"><span id="volumeBoxIcon"></span><span class="step-val" id="volumeVal">90%</span></div>
+      <button class="step-btn" id="volumeUpBtn" type="button" aria-label="Volume up"></button>
+      <span class="step-label">Volume</span>
+    </div></div>
+    <div class="row toggle-row">
+      <button class="icon-btn" id="qrToggleBtn" type="button" aria-label="Toggle QR code" title="QR"></button>
+      <span>Show QR code</span>
+    </div>
     <h3>Lyrics sync</h3>
     <div class="row">
       <button class="ghost" id="tapSyncBtn" type="button">Line starts here</button>
@@ -716,25 +739,6 @@ function normalizeYtResults(data){
   }
   return out;
 }
-/* AI stem dial: strength = vocal cut 0..1. With separated stems the
-   dial is the vocal stem level (1 = singer full, 0 = singer removed)
-   over the instrumental stem; without stems centre-channel is used. */
-function stemDialGains(strength, on, hasStems){
-  const cut = on ? Math.max(0, Math.min(1, strength)) : 0;
-  if(on && hasStems)
-    return {mode:"stems", vocalGain:1-cut, instGain:1, dry:0, wet:0};
-  return {mode:"centre", vocalGain:0, instGain:0, dry:1-cut, wet:cut*0.9};
-}
-/* Bottom-bar vocals on/off: muted forces singer level to 0 (AI stems)
-   or full centre-channel cut, without touching the dial setting;
-   unmuting returns to exactly the dial/removal state from settings. */
-function vocalGains(strength, removalOn, hasStems, vocalsMuted){
-  if(vocalsMuted && hasStems)
-    return {mode:"stems", vocalGain:0, instGain:1, dry:0, wet:0};
-  if(vocalsMuted)
-    return {mode:"centre", vocalGain:0, instGain:0, dry:0, wet:0.9};
-  return stemDialGains(strength, removalOn, hasStems);
-}
 function stemButtonLabel(modelState, stemState){
   if(modelState === "missing") return "Download AI vocal model (33 MB)";
   if(modelState && modelState.startsWith("downloading"))
@@ -950,6 +954,220 @@ function stemKeyFor(song){
   for(let i=0;i<basis.length;i++){ h^=basis.charCodeAt(i); h=Math.imul(h,16777619); }
   return "f"+(h>>>0).toString(36);
 }
+
+/* ---- 1.44: honest word timing, cue countdown, button rules ---- */
+/* Tokenise a lyric line into display units (same units the player
+   renders and highlights): two-character romanisation keys stay one
+   unit, Latin words stay one unit, spaces are prefixes. */
+function lyricUnits(text, language, roman){
+  const map = !roman ? null
+    : language === "Mandarin" ? roman.pinyin
+    : language === "Cantonese" ? roman.jyutping
+    : language === "Japanese" ? roman.romaji : null;
+  const s = String(text || "");
+  const units = [];
+  let i = 0, space = false;
+  while(i < s.length){
+    if(/\s/.test(s[i])){ space = true; i++; continue; }
+    let unit = s[i], romanText = "";
+    const two = s.slice(i, i+2);
+    if(map && map[two]){ unit = two; romanText = map[two]; }
+    else if(map && map[unit]) romanText = map[unit];
+    else if(language === "Korean" && /[\uac00-\ud7a3]/.test(unit))
+      romanText = romanizeKorean(unit);
+    else if(/[A-Za-z0-9']/.test(unit)){
+      unit = s.slice(i).match(/^[A-Za-z0-9']+/)[0];
+    }
+    units.push({ unit, roman: romanText, space });
+    space = false;
+    i += unit.length;
+  }
+  return units;
+}
+const CANTONESE_CHARS = /[嘅咗喺唔係冇佢哋嘢睇嚟啲咁乜邊啱諗攞畀俾噉嗰啲]/;
+/* Per-line romanisation language: a Cantonese song can contain a
+   Mandarin line and vice versa. Kana/hangul/Cantonese-only characters
+   decide the line; otherwise the song language stands. */
+function lineRomanLanguage(text, songLanguage){
+  const s = String(text || "");
+  if(/[\u3040-\u30ff\u31f0-\u31ff]/.test(s)) return "Japanese";
+  if(/[\uac00-\ud7a3\u1100-\u11ff]/.test(s)) return "Korean";
+  if(CANTONESE_CHARS.test(s)) return "Cantonese";
+  if(["Mandarin","Cantonese","Japanese","Korean"].includes(songLanguage))
+    return songLanguage;
+  if(/[\u3400-\u9fff\uf900-\ufaff]/.test(s)) return "Mandarin";
+  return songLanguage || "Other";
+}
+/* Which player buttons a song gets. Script (原/简/繁) only for
+   Chinese-character songs; romanisation (A) for Mandarin pinyin,
+   Cantonese Jyutping, Japanese romaji, Korean. QR lives in settings,
+   never the bottom bar. */
+function buttonVisibility(song, lyricsText){
+  const lang = (song && song.language) || "";
+  const text = String(lyricsText || (song && song.lyrics) || "");
+  const han = /[\u3400-\u9fff\uf900-\ufaff]/.test(text);
+  const kana = /[\u3040-\u30ff]/.test(text);
+  const hangul = /[\uac00-\ud7a3]/.test(text);
+  return {
+    script: lang === "Mandarin" || lang === "Cantonese" || han,
+    roman: ["Mandarin","Cantonese","Japanese","Korean"].includes(lang) ||
+           han || kana || hangul,
+    restart: true,
+    qrInSettings: true,
+    qrInBottomBar: false
+  };
+}
+/* Word-by-word timing from the SEPARATED VOCAL stem envelope.
+   Cameron's rule: never guess. Unit times are placed only on real
+   vocal onsets heard in the stem; a line whose onsets do not cover
+   the units confidently returns times:null and the player falls
+   back to line-by-line for that line. No equal-split guessing.
+   env: RMS per hopSec. lines: [{time,text}]. unitCounts per line.
+   Returns [{times:[lyricTime...]|null, confidence:0..1}]. */
+function wordTimingPlan(env, hopSec, lines, unitCounts, offsetSec, scale){
+  const hop = hopSec || 0.02;
+  const off = offsetSec || 0, sc = scale || 1;
+  const empty = (lines || []).map(() => ({ times: null, confidence: 0 }));
+  if(!env || env.length < 50 || !lines || !lines.length) return empty;
+  const sorted = [...env].sort((a,b)=>a-b);
+  const p90 = sorted[Math.floor(sorted.length*0.9)] || 0;
+  if(!p90) return empty;
+  const actThresh = p90 * 0.16;
+  const back = Math.max(1, Math.round(0.08/hop));
+  // Vocal onsets: energy rise into voiced territory, min gap 90ms.
+  const onsets = [];
+  for(let i = back; i < env.length; i++){
+    const rise = env[i] - env[i-back];
+    if(env[i] > actThresh && rise > p90 * 0.09){
+      const t = i * hop;
+      if(!onsets.length || t - onsets[onsets.length-1].t >= 0.09)
+        onsets.push({ t, strength: Math.min(1, rise / p90) });
+      else if(rise / p90 > onsets[onsets.length-1].strength)
+        onsets[onsets.length-1] = { t, strength: Math.min(1, rise/p90) };
+    }
+  }
+  return lines.map((line, li) => {
+    const n = unitCounts[li] || 0;
+    if(n < 2) return { times: null, confidence: 0 };
+    const start = (line.time - off) / sc;
+    const nextT = li + 1 < lines.length ? lines[li+1].time : line.time + 4;
+    const end = Math.min((nextT - off) / sc, start + 10);
+    if(end - start < 0.4) return { times: null, confidence: 0 };
+    const inLine = onsets.filter(o => o.t >= start - 0.12 && o.t < end - 0.03);
+    if(!inLine.length) return { times: null, confidence: 0 };
+    // First onset must land near the line start, else sync is off
+    // and per-unit times would be fiction.
+    const startErr = Math.abs(inLine[0].t - start);
+    if(startErr > 0.45) return { times: null, confidence: 0 };
+    let chosen;
+    if(inLine.length >= n){
+      // More onsets than units: keep the strongest, in time order,
+      // always keeping the first.
+      const rest = inLine.slice(1)
+        .sort((a,b)=>b.strength-a.strength).slice(0, n-1)
+        .sort((a,b)=>a.t-b.t);
+      chosen = [inLine[0], ...rest];
+    } else {
+      chosen = inLine;
+    }
+    const coverage = chosen.length / n;
+    const strength = chosen.reduce((a,o)=>a+o.strength,0) / chosen.length;
+    const startAlign = Math.max(0, 1 - startErr / 0.45);
+    const confidence = Math.round(
+      (coverage*0.6 + strength*0.2 + startAlign*0.2) * 100) / 100;
+    if(coverage < 0.6 || confidence < 0.55)
+      return { times: null, confidence };
+    // Assign units to real onsets in order. Missing units between
+    // two real onsets are interpolated between those anchors only
+    // (short, bounded) - never spread across the whole line.
+    const audioTimes = new Array(n).fill(null);
+    if(chosen.length === n){
+      chosen.forEach((o,i)=>{ audioTimes[i] = o.t; });
+    } else {
+      // Map chosen onsets onto unit slots proportionally to their
+      // position between first and last onset, then interpolate gaps.
+      const t0 = chosen[0].t, t1 = chosen[chosen.length-1].t;
+      chosen.forEach(o => {
+        const slot = t1 > t0
+          ? Math.round((o.t - t0) / (t1 - t0) * (n - 1)) : 0;
+        if(audioTimes[slot] === null) audioTimes[slot] = o.t;
+      });
+      audioTimes[0] = chosen[0].t;
+      audioTimes[n-1] = chosen[chosen.length-1].t;
+      for(let i = 0; i < n; i++){
+        if(audioTimes[i] !== null) continue;
+        let a = i-1; while(a >= 0 && audioTimes[a] === null) a--;
+        let b = i+1; while(b < n && audioTimes[b] === null) b++;
+        if(a < 0 || b >= n) return { times: null, confidence };
+        audioTimes[i] = audioTimes[a] +
+          (audioTimes[b]-audioTimes[a]) * (i-a)/(b-a);
+      }
+    }
+    // Monotonic, inside the line.
+    for(let i = 1; i < n; i++)
+      if(audioTimes[i] <= audioTimes[i-1])
+        audioTimes[i] = audioTimes[i-1] + 0.03;
+    return {
+      times: audioTimes.map(t => Math.round((t*sc + off)*1000)/1000),
+      confidence
+    };
+  });
+}
+/* Intro / instrumental-gap cue: a line sweeps in during the last
+   up-to-4 seconds before singing starts, arriving exactly at the
+   first sung line. t is lyric time. */
+function countdownState(lines, t){
+  const none = { show: false, idx: -1, progress: 0, secondsTo: 0 };
+  if(!lines || !lines.length) return none;
+  let idx = -1;
+  for(let i = 0; i < lines.length; i++){
+    if(lines[i].time > t + 0.03){ idx = i; break; }
+  }
+  if(idx < 0) return none;
+  const start = lines[idx].time;
+  const secondsTo = start - t;
+  if(secondsTo > 4) return none;
+  // Only cue after a real gap: first line, or previous line began
+  // at least 7s earlier (so it has finished singing).
+  if(idx > 0 && start - lines[idx-1].time < 7) return none;
+  if(idx === 0 && start < 1.5) return none;
+  const cueStart = Math.max(idx === 0 ? 0 : lines[idx-1].time + 3,
+                            start - 4);
+  const span = Math.max(0.5, start - cueStart);
+  return { show: true, idx,
+           progress: Math.min(1, Math.max(0, (t - cueStart) / span)),
+           secondsTo: Math.round(secondsTo*100)/100 };
+}
+/* Stem file candidates, AAC first, legacy WAV second. */
+function stemFileNames(key, which){
+  const safe = String(key || "").replace(/[^A-Za-z0-9_-]/g, "_");
+  return [safe + "-" + which + ".m4a", safe + "-" + which + ".wav"];
+}
+/* Separation queue order: queued/next songs first (priority 0),
+   then newly imported/watched files (priority 2), oldest first. */
+function orderStemQueue(items){
+  return [...(items || [])].sort((a,b) =>
+    (a.priority - b.priority) || ((a.addedAt||0) - (b.addedAt||0)));
+}
+function stepPercent(current, delta){
+  return Math.max(0, Math.min(100, Math.round((current||0) + delta)));
+}
+/* Single source of truth for vocals: vocalPercent is the singer
+   volume (100 = full, 0 = removed). Bottom-bar mic and settings
+   stepper both read/write this one value, so they cannot disagree.
+   Mic off = 0%, mic on = restore previous percent. */
+function vocalGainsFromPercent(percent, hasStems){
+  const p = Math.max(0, Math.min(100, percent)) / 100;
+  if(hasStems)
+    return { mode:"stems", vocalGain:p, instGain:1, dry:0, wet:0 };
+  return { mode:"centre", vocalGain:0, instGain:0,
+           dry:p, wet:(1-p)*0.9 };
+}
+function micTogglePercent(percent, lastNonZero){
+  if(percent > 0) return { percent: 0, lastNonZero: percent };
+  return { percent: lastNonZero > 0 ? lastNonZero : 100,
+           lastNonZero: lastNonZero > 0 ? lastNonZero : 100 };
+}
 /*PURE_END*/
 
 /* ---------- State ---------- */
@@ -966,7 +1184,11 @@ let lyricsSongId = null;
 let showRoman = true, wordMode = true, qrVisible = true;
 let lyricsScript = "original"; // original | simplified | traditional
 try { lyricsScript = localStorage.getItem("ktv-lyrics-script") || "original"; } catch(e){}
-let vocalOn = false, vocalsMuted = false, speed = 1, keySemis = 0;
+/* Single source of truth for vocals: vocalPercent (singer volume).
+   Bottom-bar mic and settings stepper both use it - mic off = 0%,
+   mic on = restore lastNonZeroVocal. They cannot disagree. */
+let vocalPercent = 100, lastNonZeroVocal = 100;
+let volumePercent = 90, keySemis = 0;
 let hideTimer = null, objectUrl = null;
 let chooserResolve = null, editingSongId = null, editMetaSongId = null, chooserSong = null;
 /* YouTube embed state (time/duration come from the embed via postMessage) */
@@ -1039,15 +1261,21 @@ const ICONS = {
   remove:'<svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg>',
   gear:'<svg viewBox="0 0 24 24"><polygon points="18.8,9.7 19.1,10.9 22.1,10.7 22.1,13.3 19.1,13.1 18.8,14.3 18.4,15.2 17.8,16.2 20.1,18.2 18.2,20.1 16.2,17.8 15.2,18.4 14.3,18.8 13.1,19.1 13.3,22.1 10.7,22.1 10.9,19.1 9.7,18.8 8.8,18.4 7.8,17.8 5.8,20.1 3.9,18.2 6.2,16.2 5.6,15.2 5.2,14.3 4.9,13.1 1.9,13.3 1.9,10.7 4.9,10.9 5.2,9.7 5.6,8.8 6.2,7.8 3.9,5.8 5.8,3.9 7.8,6.2 8.8,5.6 9.7,5.2 10.9,4.9 10.7,1.9 13.3,1.9 13.1,4.9 14.3,5.2 15.2,5.6 16.2,6.2 18.2,3.9 20.1,5.8 17.8,7.8 18.4,8.8"/><circle cx="12" cy="12" r="3.2"/></svg>',
   queue:'<svg viewBox="0 0 24 24"><path d="M4 6h13M4 12h13M4 18h8"/><path d="M18 15l5 3-5 3z"/></svg>',
+  restart:'<svg viewBox="0 0 24 24"><path d="M4 5v6h6"/><path d="M4.5 11a8 8 0 1 1-1 6"/></svg>',
+  headphones:'<svg viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="7" rx="2"/><rect x="17" y="14" width="4" height="7" rx="2"/></svg>',
   back10:'<svg viewBox="0 0 24 24"><path d="M11 5L6 9l5 4"/><path d="M6 9h7a5 5 0 0 1 0 10h-3"/></svg><small>-10s</small>',
   fwd10:'<svg viewBox="0 0 24 24"><path d="M13 5l5 4-5 4"/><path d="M18 9h-7a5 5 0 0 0 0 10h3"/></svg><small>+10s</small>'
 };
 function setIcon(el, name){ el.innerHTML = ICONS[name] || ""; }
-setIcon($("nextBtn"),"next"); setIcon($("qrToggleBtn"),"qr"); setIcon($("romanToggleBtn"),"roman");
+setIcon($("nextBtn"),"next"); setIcon($("restartBtn"),"restart"); setIcon($("qrToggleBtn"),"qr"); setIcon($("romanToggleBtn"),"roman");
 setIcon($("settingsBtn"),"gear"); setIcon($("queueBtn"),"queue");
 setIcon($("back10Btn"),"back10"); setIcon($("fwd10Btn"),"fwd10");
 setIcon($("settingsCloseBtn"),"exit"); setIcon($("queueCloseBtn"),"exit");
-setIcon($("highlightBtn"),"highlight"); setIcon($("vocalBtn"),"vocal"); setIcon($("vocalsToggleBtn"),"vocalOn");
+setIcon($("highlightBtn"),"highlight"); setIcon($("vocalsToggleBtn"),"vocalOn");
+setIcon($("vocalDownBtn"),"minus"); setIcon($("vocalUpBtn"),"plus");
+setIcon($("volumeDownBtn"),"minus"); setIcon($("volumeUpBtn"),"plus");
+$("vocalBoxIcon").innerHTML = ICONS.vocalOn;
+$("volumeBoxIcon").innerHTML = ICONS.headphones;
 setIcon($("keyDownBtn"),"minus"); setIcon($("keyUpBtn"),"plus");
 setIcon($("editLyricsBtn"),"edit"); setIcon($("exitPlayerBtn"),"exit");
 setIcon($("playPauseBtn"),"play");
@@ -1448,6 +1676,9 @@ async function importFiles(fileList){
   setStatus("Imported " + added + " song" + (added === 1 ? "" : "s") +
     ". Lyrics are fetched when a song is first queued or played.");
   syncCatalogue(); renderAll();
+  // New files separate in the background straight away, ready
+  // before first play (queued songs still jump ahead of them).
+  if(added) if(added) for(const song of songs.slice(-added)) autoSeparate(song, 2);
   // One song with no artist found: let Cameron check/correct it now,
   // before a lyrics search with wrong names. Bulk imports: no pop-up.
   if(added === 1 && lastAdded && !lastAdded.artist) openEditMeta(lastAdded);
@@ -1512,6 +1743,8 @@ window.__ktvScanWatch = async () => {
     applyHistoryToSongs();
     if(added){ setStatus(added + " new song(s) from watched folder."); }
     renderAll(); syncCatalogue();
+    // New watched files: separate in background, ready to sing.
+    if(added) for(const song of songs.slice(-added)) autoSeparate(song, 2);
   } catch(e){} finally { watchScanBusy = false; }
 };
 $("watchFolderBtn").onclick = () => {
@@ -1567,6 +1800,15 @@ function renderFolders(){
   for(const b of $("folderList").querySelectorAll("[data-folder]"))
     b.onclick = () => { currentFolder = b.dataset.folder; artistFilter=""; showArtists=false; renderAll(); };
 }
+function stemTag(s){
+  if(isYt(s)) return "";
+  const st = stemQueueState(s);
+  if(st === "ready") return '<span class="tag">Vocals ready</span>';
+  if(st === "queued") return '<span class="tag dim">Separating queued</span>';
+  if(st.startsWith("processing"))
+    return '<span class="tag dim">Separating ' + st.split(":")[1] + '%</span>';
+  return "";
+}
 function renderSongs(){
   const list = visibleSongs();
   if(!list.length){
@@ -1582,6 +1824,7 @@ function renderSongs(){
     '<span class="tag dim">' + esc(s.folder || "") + '</span>' +
     (s.duration ? '<span class="tag dim">' + fmtTime(s.duration) + '</span>' : "") +
     (s.lyrics ? '<span class="tag dim">Lyrics</span>' : "") +
+    stemTag(s) +
     (s.playCount ? '<span class="tag dim">Played ' + s.playCount + (s.playCount===1?" time":" times") + '</span>' : "") + '</div>' +
     '<div class="song-actions">' +
     '<button type="button" class="btn" data-act="queue" data-id="' + s.id + '">Queue</button>' +
@@ -1946,202 +2189,249 @@ async function loadRoman(){
 function buildLyricsLines(song){
   lyricsSongId = song.id;
   const lines = lyricsToLines(song.lyrics || "", song.duration || currentDurationSec());
-  // v4: <=1.41 pinyin map missed common chars (啊/畔) and cached them.
-  const cacheKey = "v4|" + song.language + "|" + (song.lyrics || "").length + "|" + lines.length;
-  const needsRomanData = ["Mandarin","Cantonese","Japanese"].includes(song.language);
+  // Per-line language: Cantonese songs can contain Mandarin lines
+  // (Jyutping vs pinyin), Japanese lines get romaji, etc.
+  const withLang = lines.map(l => ({
+    ...l, lang: lineRomanLanguage(l.text, song.language) }));
+  // v5: per-line romanisation language (v4 was whole-song only).
+  const cacheKey = "v5|" + song.language + "|" + (song.lyrics || "").length + "|" + lines.length;
+  const needsRomanData = withLang.some(l =>
+    ["Mandarin","Cantonese","Japanese"].includes(l.lang));
   if(song.romanCache && song.romanCache.key === cacheKey &&
      song.romanCache.roman.length === lines.length){
-    lyricsLines = lines.map((l,i)=>({ ...l, roman: song.romanCache.roman[i] || "" }));
+    lyricsLines = withLang.map((l,i)=>({ ...l, roman: song.romanCache.roman[i] || "" }));
   } else {
-    lyricsLines = lines.map(l => ({ ...l, roman: romanizeLine(l.text, song.language, roman) }));
+    lyricsLines = withLang.map(l => ({ ...l, roman: romanizeLine(l.text, l.lang, roman) }));
     if(roman || !needsRomanData){
       song.romanCache = { key: cacheKey, roman: lyricsLines.map(l=>l.roman) };
       idbPut(song).catch(()=>{});
     }
   }
   $("offsetVal").textContent = ((song.lyricsOffset||0)/1000).toFixed(2) + "s";
+  refreshPlayerButtons(song);
   updateLyrics(true);
 }
-/* Pinyin/Jyutping above each character (ruby), like FREYA — not a
-   separate roman line. */
+/* Script button only for Chinese-character songs; romanisation (A)
+   button only where there is romanisation to toggle (Mandarin
+   pinyin, Cantonese Jyutping, Japanese romaji, Korean). */
+function refreshPlayerButtons(song){
+  const vis = buttonVisibility(song, song && song.lyrics);
+  $("scriptBtn").style.display = vis.script ? "" : "none";
+  $("romanToggleBtn").style.display = vis.roman ? "" : "none";
+}
+/* Pinyin/Jyutping/romaji above each character (ruby), like FREYA —
+   not a separate roman line. Units match lyricUnits(), the same
+   units word timing is measured for. */
 function renderLyricLine(text, language){
-  const map = !roman ? null
-    : language === "Mandarin" ? roman.pinyin
-    : language === "Cantonese" ? roman.jyutping
-    : language === "Japanese" ? roman.romaji : null;
-  const s = String(text || "");
-  let out = "", i = 0;
-  while(i < s.length){
-    if(/\s/.test(s[i])){ out += " "; i++; continue; }
-    let unit = s[i], romanText = "";
-    const two = s.slice(i, i+2);
-    if(map && map[two]){ unit = two; romanText = map[two]; }
-    else if(map && map[unit]) romanText = map[unit];
-    else if(language === "Korean" && /[\uac00-\ud7a3]/.test(unit))
-      romanText = romanizeKorean(unit);
-    else if(/[A-Za-z0-9']/.test(unit)){
-      const m = s.slice(i).match(/^[A-Za-z0-9']+/);
-      unit = m[0];
-    }
-    let display = unit;
+  let out = "";
+  for(const u of lyricUnits(text, language, roman)){
+    let display = u.unit;
     if(roman && (language === "Mandarin" || language === "Cantonese")){
       if(lyricsScript === "simplified" && roman.zhT2S)
-        display = [...unit].map(c => roman.zhT2S[c] || c).join("");
+        display = [...u.unit].map(c => roman.zhT2S[c] || c).join("");
       else if(lyricsScript === "traditional" && roman.zhS2T)
-        display = [...unit].map(c => roman.zhS2T[c] || c).join("");
+        display = [...u.unit].map(c => roman.zhS2T[c] || c).join("");
     }
-    const inner = (showRoman && romanText)
-      ? "<ruby>" + esc(display) + "<rt>" + esc(romanText) + "</rt></ruby>"
+    const inner = (showRoman && u.roman)
+      ? "<ruby>" + esc(display) + "<rt>" + esc(u.roman) + "</rt></ruby>"
       : esc(display);
-    out += '<span class="w" data-len="' + unit.length + '">' + inner + "</span>";
-    i += unit.length;
+    out += (u.space ? " " : "") +
+      '<span class="w" data-len="' + u.unit.length + '">' + inner + "</span>";
   }
   return out;
 }
 let lastLineIdx = -2;
 function updateLyrics(force){
-  const media = $("media"), song = byId(currentId);
+  const song = byId(currentId);
   if(!song || !lyricsLines.length){
     if(force || lastLineIdx !== -1){
-      $("curLine").textContent = song && !song.lyrics ? "" : "";
+      $("curLine").textContent = "";
       $("curRoman").textContent = ""; $("nextLine").textContent = ""; $("nextRoman").textContent = "";
+      $("cueBar").classList.remove("show");
       lastLineIdx = -1;
     }
     return;
   }
   const t = currentTimeSec() * (song.lyricsScale || 1) + (song.lyricsOffset || 0)/1000;
   const idx = lyricsIndexAt(lyricsLines, t);
+  // Word-by-word only where real vocal-stem timings exist for this
+  // line (wordTimingPlan confidence gate). Otherwise line-by-line:
+  // never equal-split guessing.
+  const markers = (wordMode && !isYt(song) && idx >= 0 &&
+                   song.wordTimes && song.wordTimes[idx]) || null;
+  const wordOk = !!(markers && markers.length);
   if(idx !== lastLineIdx || force){
     lastLineIdx = idx;
     const cur = lyricsLines[idx], next = lyricsLines[idx+1];
     const prev = idx > 0 ? lyricsLines[idx-1] : null;
     const prevEl = $("prevLine");
-    prevEl.innerHTML = prev ? renderLyricLine(prev.text, song.language) : "";
+    prevEl.innerHTML = prev ? renderLyricLine(prev.text, prev.lang) : "";
     prevEl.classList.remove("fade-out"); void prevEl.offsetWidth;
     if(prev) prevEl.classList.add("fade-out");
     const nextEl = $("nextLine");
-    nextEl.innerHTML = next ? renderLyricLine(next.text, song.language) : "";
+    nextEl.innerHTML = next ? renderLyricLine(next.text, next.lang) : "";
     nextEl.classList.remove("slide-up"); void nextEl.offsetWidth;
     nextEl.classList.add("slide-up");
     const el = $("curLine");
-    el.className = ((wordMode && !isYt(song)) ? "" : "line-mode") + " slide-up";
-    el.innerHTML = cur ? renderLyricLine(cur.text, song.language) : "";
+    el.className = (wordOk ? "" : "line-mode") + " slide-up";
+    el.innerHTML = cur ? renderLyricLine(cur.text, cur.lang) : "";
+  } else {
+    $("curLine").classList.toggle("line-mode", !wordOk);
   }
-  if(wordMode && !isYt(song) && idx >= 0){
-    const cur = lyricsLines[idx], next = lyricsLines[idx+1];
-    const end = next ? next.time : cur.time + 4;
-    const frac = Math.min(1, Math.max(0, (t - cur.time) / Math.max(end - cur.time, .1)));
+  if(wordOk){
+    // Gradual sweep: fill travels through each character between
+    // its real onset time and the next character's onset.
     const words = $("curLine").querySelectorAll(".w");
-    const markers = song.wordTimes && song.wordTimes[idx];
-    if(markers && markers.length){
-      words.forEach((w, wi) => {
-        const mi = Math.min(markers.length - 1,
-          Math.floor(wi / Math.max(words.length,1) * markers.length));
-        w.classList.toggle("sung", t >= markers[mi]);
-      });
-    } else {
-      const totalChars = [...words].reduce((n,w)=>n+Number(w.dataset.len||1),0) || 1;
-      let acc = 0;
-      for(const w of words){
-        const wStart = acc / totalChars;
-        acc += Number(w.dataset.len||1);
-        w.classList.toggle("sung", frac >= wStart);
-      }
-    }
+    const nextLine = lyricsLines[idx+1];
+    const lineEnd = nextLine ? nextLine.time : markers[markers.length-1] + 1;
+    words.forEach((w, wi) => {
+      const start = markers[Math.min(wi, markers.length-1)];
+      const end = wi + 1 < markers.length ? markers[wi+1] : lineEnd;
+      const p = end > start
+        ? Math.min(1, Math.max(0, (t - start) / (end - start)))
+        : (t >= start ? 1 : 0);
+      w.style.setProperty("--p", p.toFixed(3));
+    });
   }
+  // Intro / gap countdown cue sweeping toward the next sung line.
+  const cue = countdownState(lyricsLines, t);
+  const cueBar = $("cueBar");
+  if(cue.show && isPlayingNow()){
+    cueBar.classList.add("show");
+    $("cueFill").style.width = (cue.progress * 100).toFixed(1) + "%";
+  } else {
+    cueBar.classList.remove("show");
+  }
+}
+/* Smooth lyric sweep/cue: rAF while the player is open (timeupdate
+   alone is only ~4x/sec, too coarse for a travelling highlight). */
+let lyricRaf = null;
+function lyricTick(){
+  if(!$("player").classList.contains("open")){ lyricRaf = null; return; }
+  updateLyrics(false);
+  lyricRaf = requestAnimationFrame(lyricTick);
+}
+function startLyricLoop(){
+  if(!lyricRaf) lyricRaf = requestAnimationFrame(lyricTick);
 }
 
 
-/* Local-file analysis: decode the audio, take the centre (mid) channel
-   through a vocal bandpass, and use its envelope to (a) find where
-   singing starts and set the offset, (b) place per-character markers
-   on onsets inside each lyric line for accurate word-by-word. */
-async function analyseLocalAudio(song){
-  if(!song || isYt(song) || !song.blob || !song.lyrics) return;
-  if(song.analysed && song.syncVersion >= 2) return;
-  try {
-    const buf = await song.blob.arrayBuffer();
-    const AC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-    if(!AC) return;
-    const probe = new (window.AudioContext || window.webkitAudioContext)();
-    const decoded = await probe.decodeAudioData(buf.slice(0));
-    probe.close();
-    const dur = decoded.duration;
-    const off = new AC(2, Math.ceil(dur * 22050), 22050);
-    const src = off.createBufferSource(); src.buffer = decoded;
-    // Channel 0 = mid (L+R, centred vocals), channel 1 = side (L-R,
-    // stereo instruments). Singing = mid vocal band well above side.
-    const merger = off.createChannelMerger(2);
-    if(decoded.numberOfChannels > 1){
-      const split = off.createChannelSplitter(2);
-      const mk = (from, gain, to) => {
-        const g = off.createGain(); g.gain.value = gain;
-        split.connect(g, from); g.connect(merger, 0, to);
-      };
-      src.connect(split);
-      mk(0, .5, 0); mk(1, .5, 0);   // mid
-      mk(0, .5, 1); mk(1, -.5, 1);  // side
-    } else { src.connect(merger, 0, 0); }
-    const bp = off.createBiquadFilter();
-    bp.type = "bandpass"; bp.frequency.value = 1200; bp.Q.value = .6;
-    const bp2 = off.createBiquadFilter();
-    bp2.type = "bandpass"; bp2.frequency.value = 1200; bp2.Q.value = .6;
-    const split2 = off.createChannelSplitter(2);
-    const merge2 = off.createChannelMerger(2);
-    merger.connect(split2);
-    split2.connect(bp, 0); bp.connect(merge2, 0, 0);
-    split2.connect(bp2, 1); bp2.connect(merge2, 0, 1);
-    merge2.connect(off.destination);
-    src.start();
-    const rendered = await off.startRendering();
-    const data = rendered.getChannelData(0);
-    const side = rendered.numberOfChannels > 1
-      ? rendered.getChannelData(1) : null;
-    const sr = rendered.sampleRate, hop = Math.floor(sr * .02); // 20ms
-    const env = [];
-    for(let i = 0; i + hop <= data.length; i += hop){
-      let sum = 0, sumSide = 0;
-      for(let j = i; j < i + hop; j += 4){
-        sum += data[j] * data[j];
-        if(side) sumSide += side[j] * side[j];
+/* Fetch a stem file (AAC .m4a first, legacy .wav second). */
+async function fetchStemArrayBuffer(key, which){
+  for(const name of stemFileNames(key, which)){
+    try {
+      const res = await fetch("https://com.cameron.ktvhost/stem/" +
+                              encodeURIComponent(name));
+      if(res.ok){
+        const buf = await res.arrayBuffer();
+        if(buf.byteLength > 1000) return buf;
       }
-      const mid = Math.sqrt(sum / (hop / 4));
-      const sd = side ? Math.sqrt(sumSide / (hop / 4)) : 0;
-      // Vocal score: centred energy minus stereo spread.
-      env.push(Math.max(0, mid - sd * .8));
-    }
-    const sorted = [...env].sort((a,b)=>a-b);
-    const p90 = sorted[Math.floor(sorted.length * .9)] || 0;
-    if(!p90) return;
-    const thresh = p90 * .32;
-    // Singing start: first sustained above-threshold run (0.5s).
-    let singStart = -1;
-    for(let i = 0; i < env.length - 40; i++){
-      let above = 0;
-      for(let j = i; j < i + 40; j++) if(env[j] > thresh) above++;
-      if(above >= 30){ singStart = i * .02; break; }
-    }
-    const lines = lyricsToLines(song.lyrics, song.duration || dur);
-    // Prefer the AI vocal stem envelope when separation is ready:
-    // far cleaner vocal activity than mid-minus-side.
-    let syncEnv = env;
+    } catch(e){}
+  }
+  return null;
+}
+function envelopeOf(decoded){
+  const vd = decoded.getChannelData(0);
+  const vhop = Math.max(1, Math.floor(decoded.sampleRate * .02));
+  const env = [];
+  for(let i = 0; i + vhop <= vd.length; i += vhop){
+    let sum = 0;
+    for(let j = i; j < i + vhop; j += 4) sum += vd[j] * vd[j];
+    env.push(Math.sqrt(sum / (vhop / 4)));
+  }
+  return env;
+}
+/* Local-file analysis.
+   - Line sync offset: vocal-stem envelope when separated, else
+     mid-minus-side centre-vocal envelope from the mix.
+   - Word-by-word timing: ONLY from the separated vocal stem, via
+     wordTimingPlan's confidence gate. No stems or low confidence
+     means wordTimes stays null and the player shows line-by-line.
+     Equal-split guessing is gone (Cameron, 28 Dec). */
+async function analyseLocalAudio(song){
+  if(!song || isYt(song) || !song.lyrics) return;
+  if(song.analysed && song.syncVersion >= 3) return;
+  try {
+    const lines = lyricsToLines(song.lyrics, song.duration || 0);
+    if(!lines.length) return;
+    // 1) Separated vocal stem envelope, if ready.
+    let stemEnv = null;
     try {
       const key = stemKeyFor(song);
       if(bridge()?.stemStatus?.(key) === "ready"){
-        const vb = await fetch("https://com.cameron.ktvhost/stem/" +
-          encodeURIComponent(key) + "-vocal.wav").then(r=>r.arrayBuffer());
-        const probe2 = new (window.AudioContext||window.webkitAudioContext)();
-        const vdec = await probe2.decodeAudioData(vb); probe2.close();
-        const vd = vdec.getChannelData(0), vhop = Math.floor(vdec.sampleRate*.02);
-        const venv = [];
-        for(let i=0;i+vhop<=vd.length;i+=vhop){
-          let sum=0; for(let j=i;j<i+vhop;j+=4) sum+=vd[j]*vd[j];
-          venv.push(Math.sqrt(sum/(vhop/4)));
+        const vb = await fetchStemArrayBuffer(key, "vocal");
+        if(vb){
+          const probe = new (window.AudioContext||window.webkitAudioContext)();
+          const vdec = await probe.decodeAudioData(vb); probe.close();
+          const venv = envelopeOf(vdec);
+          if(venv.length > 50) stemEnv = venv;
         }
-        if(venv.length>50) syncEnv = venv;
       }
     } catch(e){}
-    if(lines.length && !song.offsetManual){
+    // 2) Mix envelope for line sync when there are no stems yet.
+    let mixEnv = null, singStart = -1;
+    if(!stemEnv && song.blob){
+      const buf = await song.blob.arrayBuffer();
+      const AC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if(!AC) return;
+      const probe = new (window.AudioContext || window.webkitAudioContext)();
+      const decoded = await probe.decodeAudioData(buf.slice(0));
+      probe.close();
+      const dur = decoded.duration;
+      const off = new AC(2, Math.ceil(dur * 22050), 22050);
+      const src = off.createBufferSource(); src.buffer = decoded;
+      const merger = off.createChannelMerger(2);
+      if(decoded.numberOfChannels > 1){
+        const split = off.createChannelSplitter(2);
+        const mk = (from, gain, to) => {
+          const g = off.createGain(); g.gain.value = gain;
+          split.connect(g, from); g.connect(merger, 0, to);
+        };
+        src.connect(split);
+        mk(0, .5, 0); mk(1, .5, 0);   // mid
+        mk(0, .5, 1); mk(1, -.5, 1);  // side
+      } else { src.connect(merger, 0, 0); }
+      const bp = off.createBiquadFilter();
+      bp.type = "bandpass"; bp.frequency.value = 1200; bp.Q.value = .6;
+      const bp2 = off.createBiquadFilter();
+      bp2.type = "bandpass"; bp2.frequency.value = 1200; bp2.Q.value = .6;
+      const split2 = off.createChannelSplitter(2);
+      const merge2 = off.createChannelMerger(2);
+      merger.connect(split2);
+      split2.connect(bp, 0); bp.connect(merge2, 0, 0);
+      split2.connect(bp2, 1); bp2.connect(merge2, 0, 1);
+      merge2.connect(off.destination);
+      src.start();
+      const rendered = await off.startRendering();
+      const data = rendered.getChannelData(0);
+      const side = rendered.numberOfChannels > 1
+        ? rendered.getChannelData(1) : null;
+      const sr = rendered.sampleRate, hop = Math.floor(sr * .02);
+      mixEnv = [];
+      for(let i = 0; i + hop <= data.length; i += hop){
+        let sum = 0, sumSide = 0;
+        for(let j = i; j < i + hop; j += 4){
+          sum += data[j] * data[j];
+          if(side) sumSide += side[j] * side[j];
+        }
+        const mid = Math.sqrt(sum / (hop / 4));
+        const sd = side ? Math.sqrt(sumSide / (hop / 4)) : 0;
+        mixEnv.push(Math.max(0, mid - sd * .8));
+      }
+      const sorted = [...mixEnv].sort((a,b)=>a-b);
+      const p90 = sorted[Math.floor(sorted.length * .9)] || 0;
+      if(p90){
+        const thresh = p90 * .32;
+        for(let i = 0; i < mixEnv.length - 40; i++){
+          let above = 0;
+          for(let j = i; j < i + 40; j++) if(mixEnv[j] > thresh) above++;
+          if(above >= 30){ singStart = i * .02; break; }
+        }
+      }
+    }
+    const syncEnv = stemEnv || mixEnv;
+    if(!syncEnv) return;
+    if(!song.offsetManual){
       const est = estimateLyricSync(syncEnv, .02, lines);
       if(est){
         song.lyricsOffset = Math.round(est.offsetSec * 1000);
@@ -2155,34 +2445,23 @@ async function analyseLocalAudio(song){
           song.lyricsOffset = Math.round(diff * 1000);
       }
     }
-    // Onset peaks for character markers.
-    const onsets = [];
-    for(let i = 2; i < env.length - 2; i++){
-      const rise = env[i] - env[i-2];
-      if(rise > p90 * .12 && env[i] > thresh &&
-         (!onsets.length || i * .02 - onsets[onsets.length-1] > .12))
-        onsets.push(i * .02);
+    if(stemEnv){
+      const unitCounts = lines.map(l =>
+        lyricUnits(l.text, lineRomanLanguage(l.text, song.language),
+                   roman).length);
+      const plan = wordTimingPlan(stemEnv, .02, lines, unitCounts,
+        (song.lyricsOffset || 0) / 1000, song.lyricsScale || 1);
+      song.wordTimes = plan.map(p => p.times);
+      song.wordConfidence = plan.map(p => p.confidence);
+      song.analysed = true; song.syncVersion = 3;
+    } else {
+      // No stems yet: line-by-line only. syncVersion stays below 3
+      // so analysis reruns once separation finishes.
+      song.wordTimes = null;
+      song.wordConfidence = null;
+      song.analysed = true;
+      if(!song.syncVersion || song.syncVersion < 2) song.syncVersion = 2;
     }
-    const offsetSec = (song.lyricsOffset || 0) / 1000;
-    const scale = song.lyricsScale || 1;
-    song.wordTimes = lines.map((line, li) => {
-      const start = (line.time - offsetSec) / scale;
-      const end = ((li + 1 < lines.length ? lines[li+1].time : line.time + 4) - offsetSec) / scale;
-      const units = [...line.text.replace(/\s+/g,"")].length || 1;
-      const inLine = onsets.filter(t => t >= start - .15 && t < end);
-      const times = [];
-      for(let u = 0; u < units; u++){
-        const ideal = start + (end - start) * (u / units);
-        let best = ideal, bestDist = 1e9;
-        for(const t of inLine){
-          const d = Math.abs(t - ideal);
-          if(d < bestDist){ bestDist = d; best = t; }
-        }
-        times.push(bestDist < .45 ? best + offsetSec : line.time + (end-start)*(u/units));
-      }
-      return times;
-    });
-    song.analysed = true; song.syncVersion = 2;
     await idbPut(song);
     if(song.id === currentId) updateLyrics(true);
   } catch(e){ /* analysis is best-effort; retry next play */ }
@@ -2195,7 +2474,7 @@ function openPlayer(){
   try { bridge()?.setFullscreen?.(true); } catch(e){}
   if(document.documentElement.requestFullscreen && !document.fullscreenElement)
     document.documentElement.requestFullscreen().catch(()=>{});
-  refreshQr(); updateIdle(); showControls();
+  refreshQr(); updateIdle(); showControls(); startLyricLoop();
 }
 function closePlayer(){
   $("player").classList.remove("open");
@@ -2349,6 +2628,13 @@ function togglePlay(){
 }
 $("playPauseBtn").onclick = togglePlay;
 $("nextBtn").onclick = playNext;
+$("restartBtn").onclick = () => {
+  const song = byId(currentId); if(!song) return;
+  seekToTime(0);
+  if(isYt(song)){ if(!ytPlaying) ytCommand("play"); }
+  else media.play().catch(()=>{});
+  showControls();
+};
 media.addEventListener("play", () => { setIcon($("playPauseBtn"),"pause"); initAudioGraph(); syncStemPlayback(); showControls(); });
 media.addEventListener("pause", () => { setIcon($("playPauseBtn"),"play"); stopStemNodes(); showControls(); });
 media.addEventListener("seeked", () => { if(stemNodes) startStemNodes(); });
@@ -2384,23 +2670,24 @@ $("settingsBtn").onclick = () => togglePanel("settingsPanel");
 $("queueBtn").onclick = () => { renderQueue(); togglePanel("queuePanelPlayer"); };
 $("settingsCloseBtn").onclick = () => togglePanel("");
 $("queueCloseBtn").onclick = () => togglePanel("");
-$("volume").addEventListener("input", e => {
-  $("volumeVal").textContent = e.target.value + "%";
-  media.volume = Number(e.target.value)/100;
-  if(stemNodes) stemNodes.master.gain.value = Number(e.target.value)/100;
-  if(isStream(byId(currentId))) ytCommand("volume", Number(e.target.value));
-});
+function setVolumePercent(p){
+  volumePercent = stepPercent(p, 0);
+  $("volumeVal").textContent = volumePercent + "%";
+  media.volume = volumePercent/100;
+  if(stemNodes) stemNodes.master.gain.value = volumePercent/100;
+  if(isStream(byId(currentId))) ytCommand("volume", volumePercent);
+}
+$("volumeDownBtn").onclick = () => setVolumePercent(stepPercent(volumePercent, -5));
+$("volumeUpBtn").onclick = () => setVolumePercent(stepPercent(volumePercent, 5));
 media.volume = .9;
 
-/* Speed + key (combined playbackRate; tempo follows pitch when key != 0) */
+/* Key only (playback speed removed: it messed up lyric sync).
+   Tempo follows pitch when key != 0. */
 function applyRate(){
-  if(isStream(byId(currentId))) ytCommand("rate", speed);  // key change N/A on streams
-  media.playbackRate = speed * Math.pow(2, keySemis/12);
+  media.playbackRate = Math.pow(2, keySemis/12);
   try { media.preservesPitch = keySemis === 0; } catch(e){}
-  $("speedVal").textContent = speed.toFixed(2) + "x";
   $("keyVal").textContent = "Key " + (keySemis > 0 ? "+" : "") + keySemis;
 }
-$("speed").addEventListener("input", e => { speed = Number(e.target.value)/100; applyRate(); });
 $("keyDownBtn").onclick = () => { keySemis = Math.max(-6, keySemis-1); applyRate(); };
 $("keyUpBtn").onclick = () => { keySemis = Math.min(6, keySemis+1); applyRate(); };
 
@@ -2630,7 +2917,7 @@ function startStemNodes(){
   if(!audioCtx || !hasStemsForCurrent() || media.paused) return;
   stopStemNodes();
   const master = audioCtx.createGain();
-  master.gain.value = Number($("volume").value)/100;
+  master.gain.value = volumePercent/100;
   master.connect(audioCtx.destination);
   const mk = (buffer) => {
     const src = audioCtx.createBufferSource();
@@ -2651,7 +2938,7 @@ function startStemNodes(){
   applyVocal();
 }
 function syncStemPlayback(){
-  if((!vocalOn && !vocalsMuted) || !hasStemsForCurrent()){ stopStemNodes(); return; }
+  if(vocalPercent >= 100 || !hasStemsForCurrent()){ stopStemNodes(); return; }
   if(media.paused){ stopStemNodes(); return; }
   if(!stemNodes){ startStemNodes(); return; }
   const expected = stemStartOffset +
@@ -2667,11 +2954,11 @@ async function loadStemBuffers(song){
   try {
     initAudioGraph();
     if(!audioCtx) return;
-    const base = "https://com.cameron.ktvhost/stem/" +
-                 encodeURIComponent(stemKeyFor(song).replace(/[^A-Za-z0-9_-]/g, "_"));
+    const key = stemKeyFor(song);
     const [vocalBuf, instBuf] = await Promise.all([
-      fetch(base + "-vocal.wav").then(r => r.arrayBuffer()),
-      fetch(base + "-inst.wav").then(r => r.arrayBuffer())]);
+      fetchStemArrayBuffer(key, "vocal"),
+      fetchStemArrayBuffer(key, "inst")]);
+    if(!vocalBuf || !instBuf) return;
     const [vocal, inst] = await Promise.all([
       audioCtx.decodeAudioData(vocalBuf),
       audioCtx.decodeAudioData(instBuf)]);
@@ -2706,8 +2993,9 @@ window.__ktvStemProgress = (info) => {
   if(info && info.kind === "stem" && info.state === "ready"){
     const done = songs.find(x => stemKeyFor(x) === info.songId || x.id === info.songId);
     pruneStemCache();
-    if(done && !done.offsetManual && done.syncVersion < 2)
+    if(done && (done.syncVersion || 0) < 3)
       ensureLyrics(done).then(() => analyseLocalAudio(done));
+    renderSongs();
     if(done && done.id === currentId){
       stemBuffers = null;
       loadStemBuffers(done);
@@ -2725,9 +3013,25 @@ function pruneStemCache(){
    background, so stems are ready by play time. Cached by file key:
    separated once, reused; native cache capped (LRU) so a big
    catalogue cannot fill the device. */
-let stemChain = Promise.resolve();
+/* Priority queue: queued/next songs (0) separate before newly
+   imported/watched files (2). One at a time, in the background
+   while another song plays; the native side yields to playback
+   by running on its own thread with chunked progress. */
+let stemQueue = [];        // [{song, priority, addedAt}]
+let stemProcessing = false;
 const stemQueuedKeys = new Set();
-function autoSeparate(song){
+function stemQueueState(song){
+  const key = stemKeyFor(song);
+  if(stemQueuedKeys.has(key)) return "queued";
+  try {
+    const st = bridge()?.stemStatus?.(key);
+    if(st === "ready") return "ready";
+    if(st && String(st).startsWith("processing"))
+      return "processing:" + (String(st).split(":")[1] || "0");
+  } catch(e){}
+  return "";
+}
+function autoSeparate(song, priority){
   if(!song || isYt(song) || !bridge()?.stemStatus) return;
   if(bridge().stemModelStatus?.() !== "ready") return; // never auto-download
   const key = stemKeyFor(song);
@@ -2739,19 +3043,33 @@ function autoSeparate(song){
   if(st === "ready" || String(st).startsWith("processing") ||
      stemQueuedKeys.has(key)) return;
   stemQueuedKeys.add(key);
-  stemChain = stemChain.then(async () => {
-    try {
-      song.stemKey = key; await idbPut(song).catch(()=>{});
-      await separateSong(song);
-      const deadline = Date.now() + 15*60*1000;
-      while(Date.now() < deadline){
-        const now = bridge().stemStatus(key);
-        if(now === "ready" || String(now).startsWith("error")) break;
-        await new Promise(r=>setTimeout(r,1000));
-      }
-      pruneStemCache(); refreshStemUi();
-    } catch(e){} finally { stemQueuedKeys.delete(key); }
-  });
+  stemQueue.push({ song, priority: priority == null ? 0 : priority,
+                   addedAt: Date.now() });
+  stemQueue = orderStemQueue(stemQueue);
+  renderSongs();
+  processStemQueue();
+}
+async function processStemQueue(){
+  if(stemProcessing) return;
+  stemProcessing = true;
+  try {
+    while(stemQueue.length){
+      stemQueue = orderStemQueue(stemQueue);
+      const { song } = stemQueue.shift();
+      const key = stemKeyFor(song);
+      try {
+        song.stemKey = key; await idbPut(song).catch(()=>{});
+        await separateSong(song);
+        const deadline = Date.now() + 15*60*1000;
+        while(Date.now() < deadline){
+          const now = bridge().stemStatus(key);
+          if(now === "ready" || String(now).startsWith("error")) break;
+          await new Promise(r=>setTimeout(r,1000));
+        }
+        pruneStemCache(); refreshStemUi(); renderSongs();
+      } catch(e){} finally { stemQueuedKeys.delete(key); }
+    }
+  } finally { stemProcessing = false; }
 }
 async function separateSong(song){
   const key = stemKeyFor(song);
@@ -2792,40 +3110,47 @@ $("stemBtn").onclick = async () => {
 };
 function applyVocal(){
   if(!audioCtx) return;
-  const strength = Number($("vocalStrength").value)/100;
-  const g = vocalGains(strength, vocalOn, hasStemsForCurrent(), vocalsMuted);
+  const g = vocalGainsFromPercent(vocalPercent, hasStemsForCurrent());
   dryGain.gain.value = g.dry;
   wetGain.gain.value = g.wet;
-  if(g.mode === "stems"){
+  if(g.mode === "stems" && vocalPercent < 100){
     if(stemNodes){
       stemNodes.vocalGain.gain.value = g.vocalGain;
       stemNodes.instGain.gain.value = g.instGain;
     } else syncStemPlayback();
   } else stopStemNodes();
 }
-$("vocalBtn").onclick = () => {
-  if(isStream(byId(currentId))){ toast("Vocal removal does not apply to YouTube streams."); return; }
-  vocalOn = !vocalOn;
-  $("vocalBtn").classList.toggle("active", vocalOn);
-  $("vocalBtn").setAttribute("aria-pressed", String(vocalOn));
+/* One setter for vocal percent: settings stepper, bottom-bar mic
+   and the percentage box all go through here, staying in sync. */
+function setVocalPercent(p){
+  vocalPercent = stepPercent(p, 0);
+  if(vocalPercent > 0) lastNonZeroVocal = vocalPercent;
+  $("vocalVal").textContent = vocalPercent + "%";
+  $("vocalBoxIcon").innerHTML =
+    vocalPercent > 0 ? ICONS.vocalOn : ICONS.vocal;
+  refreshVocalsBtn();
   initAudioGraph(); applyVocal();
-};
+}
+$("vocalDownBtn").onclick = () =>
+  setVocalPercent(stepPercent(vocalPercent, -5));
+$("vocalUpBtn").onclick = () =>
+  setVocalPercent(stepPercent(vocalPercent, 5));
 function refreshVocalsBtn(){
   const btn = $("vocalsToggleBtn"), song = byId(currentId);
   const usable = !!song && !isStream(song);
+  const on = vocalPercent > 0;
   btn.disabled = !usable;
-  btn.classList.toggle("active", usable && !vocalsMuted);
-  btn.setAttribute("aria-pressed", String(!vocalsMuted));
-  setIcon(btn, vocalsMuted ? "vocal" : "vocalOn");
+  btn.classList.toggle("active", usable && on);
+  btn.setAttribute("aria-pressed", String(on));
+  setIcon(btn, on ? "vocalOn" : "vocal");
 }
 $("vocalsToggleBtn").onclick = () => {
   if(isStream(byId(currentId)) || !currentId) return; // disabled state says it; no pop-up
-  vocalsMuted = !vocalsMuted;
-  refreshVocalsBtn();
-  initAudioGraph(); applyVocal();
+  const next = micTogglePercent(vocalPercent, lastNonZeroVocal);
+  lastNonZeroVocal = next.lastNonZero;
+  setVocalPercent(next.percent);
 };
 refreshVocalsBtn();
-$("vocalStrength").addEventListener("input", e => { $("vocalVal").textContent = e.target.value + "%"; applyVocal(); });
 
 /* ---------- YouTube: search, queue, official IFrame embed ---------- */
 function isYt(song){ return !!(song && song.source === "youtube" && song.youtubeId); }
@@ -2864,7 +3189,7 @@ $("media").addEventListener("error", () => {
 function currentTimeSec(){
   if(!isStream(byId(currentId))) return media.currentTime || 0;
   // Plain-iframe fallback has no JS API time; estimate from start.
-  if(ytFallback && ytPlaying) return ytTime + (Date.now() - ytFallbackStart) / 1000 * speed;
+  if(ytFallback && ytPlaying) return ytTime + (Date.now() - ytFallbackStart) / 1000;
   return ytTime;
 }
 function currentDurationSec(){
@@ -3150,8 +3475,7 @@ window.addEventListener("message", e => {
       if(!song.lyrics && !song.lyricsChecked) ensureLyrics(song);
     }
     if(ytDuration && !song.duration){ song.duration = Math.round(ytDuration); idbPut(song).catch(()=>{}); }
-    ytCommand("volume", Number($("volume").value));
-    ytCommand("rate", speed);
+    ytCommand("volume", volumePercent);
     buildLyricsLines(song);
     maybeAutoIntroOffset(song, false);
   } else if(d.event === "time" || d.event === "state"){
@@ -3194,7 +3518,7 @@ window.addEventListener("message", e => {
 
 
 /* ---------- App updates (public GitHub repo, no token) ---------- */
-const APP_VERSION = "1.43", APP_VERSION_CODE = 44;
+const APP_VERSION = "1.44", APP_VERSION_CODE = 45;
 const UPDATE_REPO = "";  // private copy: install new APKs from its releases page
 function cmpVer(a,b){ const pa=String(a).replace(/^v/,"").split(".").map(Number), pb=String(b).replace(/^v/,"").split(".").map(Number);
   for(let i=0;i<Math.max(pa.length,pb.length);i++){ const d=(pa[i]||0)-(pb[i]||0); if(d) return d; } return 0; }

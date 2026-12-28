@@ -1,10 +1,10 @@
 # Private copy of Freya KTV with YouTube downloads.
-# Hourly: merge new commits from the original, then build and release if anything changed.
+# Twice an hour: merge new commits from the original, then build and release if anything changed.
 # Nothing is ever written back to the original repository.
 name: Sync and build
 on:
   schedule:
-    - cron: '17 * * * *'
+    - cron: '7,37 * * * *'
   push:
     branches: [main]
   workflow_dispatch:

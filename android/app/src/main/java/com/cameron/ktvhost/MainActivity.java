@@ -257,7 +257,9 @@ public class MainActivity extends Activity {
                             headers.put("Access-Control-Allow-Origin", "*");
                             headers.put("Cache-Control", "no-store");
                             return new WebResourceResponse(
-                                    "audio/wav", null, 200, "OK",
+                                    name.endsWith(".m4a")
+                                            ? "audio/mp4" : "audio/wav",
+                                    null, 200, "OK",
                                     headers, new FileInputStream(f));
                         }
                     } catch (Exception ignored) { }
