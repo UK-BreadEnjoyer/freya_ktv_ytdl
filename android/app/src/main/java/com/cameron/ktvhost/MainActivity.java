@@ -979,6 +979,11 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void stemCancel(String songId) {
+            stemSeparator.cancel(songId);
+        }
+
+        @JavascriptInterface
         public void stemTouch(String songId) {
             stemSeparator.touch(songId);
         }

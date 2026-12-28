@@ -74,6 +74,10 @@ final class StemSeparator {
     volatile int modelPercent = 0;
     volatile String busySongId = null;
     volatile int busyPercent = 0;
+    volatile String busyStage = "";
+    volatile String cancelledSongId = null;
+    private volatile Thread busyThread = null;
+    private volatile ExecutorService busyPool = null;
     volatile String lastError = null;
     private File uploadFile;
     private OutputStream uploadOut;
@@ -115,6 +119,15 @@ final class StemSeparator {
                     .delete();
             new File(stemsDir(), sanitize(songId) + "-" + which + ".wav")
                     .delete();
+        }
+    }
+
+    private void deleteTempStems(String songId) {
+        for (String which : new String[]{"vocal", "inst"}) {
+            for (String ext : new String[]{".m4a.tmp", ".wav.tmp"}) {
+                new File(stemsDir(),
+                        sanitize(songId) + "-" + which + ext).delete();
+            }
         }
     }
 
@@ -186,7 +199,8 @@ final class StemSeparator {
 
     String stemStatus(String songId) {
         if (songId != null && songId.equals(busySongId)) {
-            return "processing:" + busyPercent;
+            return "processing:" + busyPercent
+                    + (busyStage.isEmpty() ? "" : ":" + busyStage);
         }
         if (stemFile(songId, "vocal").exists()
                 && stemFile(songId, "inst").exists()) {
@@ -291,6 +305,33 @@ final class StemSeparator {
         InputStream open() throws Exception;
     }
 
+    /** Cancel a stuck separation (JS watchdog). Interrupts the
+     *  worker and its FFT pool; native calls that cannot be
+     *  interrupted abort at the next stage check. Partial stems
+     *  are temp files, so cancelling never leaves a fake "ready". */
+    void cancel(String songId) {
+        if (songId != null && songId.equals(busySongId)) {
+            cancelledSongId = songId;
+            ExecutorService pool = busyPool;
+            if (pool != null) pool.shutdownNow();
+            Thread t = busyThread;
+            if (t != null) t.interrupt();
+        }
+    }
+
+    private void checkCancelled(String songId) throws IOException {
+        if (songId.equals(cancelledSongId)
+                || Thread.currentThread().isInterrupted()) {
+            throw new IOException("cancelled");
+        }
+    }
+
+    private void setProgress(String songId, int pct, String stage) {
+        busyPercent = pct;
+        busyStage = stage;
+        progress.onProgress("stem", songId, pct, "processing");
+    }
+
     private synchronized void start(String songId, SourceOpener opener,
                                     File tempSrc) {
         if (busySongId != null) {
@@ -303,8 +344,10 @@ final class StemSeparator {
         }
         busySongId = songId;
         busyPercent = 0;
+        busyStage = "starting";
+        cancelledSongId = null;
         lastError = null;
-        new Thread(() -> {
+        Thread worker = new Thread(() -> {
             File srcFile = tempSrc;
             try {
                 if (srcFile == null) {
@@ -321,14 +364,17 @@ final class StemSeparator {
                         }
                     }
                 }
-                progress.onProgress("stem", songId, 1, "processing");
-                float[][] mix = decodeTo44100Stereo(srcFile);
+                setProgress(songId, 1, "decoding");
+                float[][] mix = decodeTo44100Stereo(srcFile, songId);
+                checkCancelled(songId);
                 separate(songId, mix);
+                setProgress(songId, 99, "finishing");
                 touch(songId);
+                busyStage = "";
                 progress.onProgress("stem", songId, 100, "ready");
             } catch (Exception e) {
                 lastError = sanitize(songId) + ":" + friendly(e);
-                deleteStems(songId);
+                deleteTempStems(songId);
                 progress.onProgress("stem", songId, 0, "error");
             } finally {
                 if (srcFile != null) {
@@ -336,8 +382,13 @@ final class StemSeparator {
                 }
                 busySongId = null;
                 busyPercent = 0;
+                busyStage = "";
+                busyThread = null;
+                busyPool = null;
             }
-        }, "ktv-stem-separate").start();
+        }, "ktv-stem-separate");
+        busyThread = worker;
+        worker.start();
     }
 
     private void separate(String songId, float[][] mix) throws Exception {
@@ -354,36 +405,48 @@ final class StemSeparator {
         for (int i = 0; i < N_FFT; i++) {
             window[i] = (float) (0.5 - 0.5 * Math.cos(2.0 * Math.PI * i / N_FFT));
         }
-        deleteStems(songId);
+        // Write to temp files and rename only when both stems are
+        // complete: a hang/kill mid-separation can never leave
+        // partial files that stemStatus() reports as "ready".
+        deleteTempStems(songId);
         File vocalFile = new File(stemsDir(),
-                sanitize(songId) + "-vocal.m4a");
+                sanitize(songId) + "-vocal.m4a.tmp");
         File instFile = new File(stemsDir(),
-                sanitize(songId) + "-inst.m4a");
+                sanitize(songId) + "-inst.m4a.tmp");
         vocalFile.getParentFile().mkdirs();
         int cores = Runtime.getRuntime().availableProcessors();
-        int threads = Math.max(2, Math.min(8, cores));
+        int threads = Math.max(2, Math.min(6, cores));
         ExecutorService pool = Executors.newFixedThreadPool(threads);
+        busyPool = pool;
         OrtEnvironment env = OrtEnvironment.getEnvironment();
         OrtSession session = null;
         try {
-            OrtSession.SessionOptions opts = new OrtSession.SessionOptions();
-            opts.setIntraOpNumThreads(threads);
-            opts.setInterOpNumThreads(1);
-            opts.setOptimizationLevel(
-                    OrtSession.SessionOptions.OptLevel.ALL_OPT);
-            // XNNPACK is the fast CPU path for this conv model on
-            // arm64. NNAPI (used before) partitions the graph and
-            // copies tensors between NPU/CPU on many devices, which
-            // made separation slower, not faster; if XNNPACK is
-            // unavailable the plain CPU provider still runs.
+            // XNNPACK has its own thread pool: session intra-op
+            // threads on top oversubscribe the tablet CPU and can
+            // stall. XNNPACK first (its pool = threads, session = 1),
+            // plain CPU session as a real fallback if creation fails.
             try {
+                OrtSession.SessionOptions opts =
+                        new OrtSession.SessionOptions();
+                opts.setIntraOpNumThreads(1);
+                opts.setInterOpNumThreads(1);
+                opts.setOptimizationLevel(
+                        OrtSession.SessionOptions.OptLevel.ALL_OPT);
                 Map<String, String> xnn = new HashMap<>();
                 xnn.put("intra_op_num_threads", String.valueOf(threads));
                 opts.addXnnpack(xnn);
-            } catch (Throwable ignored) {
-                // CPU provider still runs the model.
+                session = env.createSession(
+                        modelFile().getAbsolutePath(), opts);
+            } catch (Throwable xnnFail) {
+                OrtSession.SessionOptions opts =
+                        new OrtSession.SessionOptions();
+                opts.setIntraOpNumThreads(threads);
+                opts.setInterOpNumThreads(1);
+                opts.setOptimizationLevel(
+                        OrtSession.SessionOptions.OptLevel.ALL_OPT);
+                session = env.createSession(
+                        modelFile().getAbsolutePath(), opts);
             }
-            session = env.createSession(modelFile().getAbsolutePath(), opts);
             String inputName = session.getInputNames().iterator().next();
             float[] spec = new float[4 * DIM_F * DIM_T];
             float[] vocalSpec = new float[4 * DIM_F * DIM_T];
@@ -397,16 +460,19 @@ final class StemSeparator {
             } catch (Exception aacFail) {
                 // Encoder unavailable: fall back to WAV stems.
                 vocalFile = new File(stemsDir(),
-                        sanitize(songId) + "-vocal.wav");
+                        sanitize(songId) + "-vocal.wav.tmp");
                 instFile = new File(stemsDir(),
-                        sanitize(songId) + "-inst.wav");
+                        sanitize(songId) + "-inst.wav.tmp");
                 vocalOut = new WavWriter(vocalFile);
                 instOut = new WavWriter(instFile);
             }
-            try (StemWriter vOut = vocalOut; StemWriter iOut = instOut) {
+            {
+                StemWriter vOut = vocalOut;
+                StemWriter iOut = instOut;
                 int chunks = (int) Math.ceil((double) total / GEN);
                 int written = 0;
                 for (int c = 0; c < chunks; c++) {
+                    checkCancelled(songId);
                     int start = c * GEN;
                     stftChunk(padded, paddedLen, start, window, spec,
                             pool, threads);
@@ -439,11 +505,32 @@ final class StemSeparator {
                     vOut.write(vocalChunk, TRIM, take);
                     iOut.write(instChunk, 0, take);
                     written += take;
-                    int pct = 2 + (int) (96.0 * (c + 1) / chunks);
+                    // Chunks only reach 92%: the old scale hit 98%
+                    // before AAC finalise, so any stall there looked
+                    // like "stuck at 98%" with no stage shown.
+                    int pct = 5 + (int) (87.0 * (c + 1) / chunks);
                     if (pct != busyPercent) {
-                        busyPercent = pct;
-                        progress.onProgress("stem", songId, pct, "processing");
+                        setProgress(songId, pct, "separating");
                     }
+                }
+                checkCancelled(songId);
+                setProgress(songId, 94, "finishing vocal");
+                vOut.close();
+                checkCancelled(songId);
+                setProgress(songId, 97, "finishing instrumental");
+                iOut.close();
+                checkCancelled(songId);
+                setProgress(songId, 99, "saving");
+                String ext = vocalFile.getName().endsWith(".wav.tmp")
+                        ? ".wav" : ".m4a";
+                File vocalFinal = new File(stemsDir(),
+                        sanitize(songId) + "-vocal" + ext);
+                File instFinal = new File(stemsDir(),
+                        sanitize(songId) + "-inst" + ext);
+                deleteStems(songId);
+                if (!vocalFile.renameTo(vocalFinal)
+                        || !instFile.renameTo(instFinal)) {
+                    throw new IOException("could not save stems");
                 }
             }
         } finally {
@@ -524,9 +611,11 @@ final class StemSeparator {
         }
         for (Future<?> f : futs) f.get();
         float[][] out = new float[2][CHUNK + 2 * TRIM];
-        float[] env = new float[CHUNK + 2 * TRIM];
-        for (int ch = 0; ch < 2; ch++) {
-            Arrays.fill(env, 0f);
+        List<Future<?>> addFuts = new ArrayList<>();
+        for (int ch0 = 0; ch0 < 2; ch0++) {
+            final int ch = ch0;
+            addFuts.add(pool.submit(() -> {
+            float[] env = new float[CHUNK + 2 * TRIM];
             for (int f = 0; f < DIM_T; f++) {
                 int base = f * HOP;
                 float[] frame = frames[ch][f];
@@ -540,7 +629,10 @@ final class StemSeparator {
                     out[ch][i] /= env[i];
                 }
             }
+            return null;
+            }));
         }
+        for (Future<?> f : addFuts) f.get();
         float[][] trimmed = new float[2][CHUNK];
         for (int ch = 0; ch < 2; ch++) {
             System.arraycopy(out[ch], TRIM, trimmed[ch], 0, CHUNK);
@@ -549,7 +641,7 @@ final class StemSeparator {
     }
 
     /** Decode any audio/video file to stereo float PCM at 44.1 kHz. */
-    private float[][] decodeTo44100Stereo(File src) throws Exception {
+    private float[][] decodeTo44100Stereo(File src, String songId) throws Exception {
         MediaExtractor extractor = new MediaExtractor();
         extractor.setDataSource(src.getAbsolutePath());
         int track = -1;
@@ -584,8 +676,9 @@ final class StemSeparator {
         int pcmEncoding = android.media.AudioFormat.ENCODING_PCM_16BIT;
         try {
             while (!outputDone) {
+                checkCancelled(songId);
                 if (!inputDone) {
-                    int inIdx = codec.dequeueInputBuffer(10000);
+                    int inIdx = codec.dequeueInputBuffer(1000);
                     if (inIdx >= 0) {
                         ByteBuffer in = codec.getInputBuffer(inIdx);
                         int size = extractor.readSampleData(in, 0);
@@ -600,7 +693,7 @@ final class StemSeparator {
                         }
                     }
                 }
-                int outIdx = codec.dequeueOutputBuffer(info, 10000);
+                int outIdx = codec.dequeueOutputBuffer(info, 1000);
                 if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                     MediaFormat of = codec.getOutputFormat();
                     outChannels = of.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
@@ -832,8 +925,12 @@ final class StemSeparator {
             }
             int sent = 0;
             int totalBytes = frames * 4;
+            long stallDeadline = System.currentTimeMillis() + 20000;
             while (sent < totalBytes) {
-                int idx = codec.dequeueInputBuffer(10000);
+                if (System.currentTimeMillis() > stallDeadline) {
+                    throw new IOException("AAC encoder timed out");
+                }
+                int idx = codec.dequeueInputBuffer(1000);
                 if (idx >= 0) {
                     ByteBuffer in = codec.getInputBuffer(idx);
                     int n = Math.min(in.capacity(), totalBytes - sent);
@@ -843,22 +940,34 @@ final class StemSeparator {
                     codec.queueInputBuffer(idx, 0, n, pts, 0);
                     framesWritten += n / 4;
                     sent += n;
+                    stallDeadline = System.currentTimeMillis() + 20000;
                 }
-                drain(false);
+                // Non-blocking: waiting 10ms for output on every
+                // small input buffer added minutes over a song.
+                drain(false, 0);
             }
         }
 
-        private void drain(boolean endOfStream) {
+        private void drain(boolean endOfStream, long timeoutUs) throws IOException {
             if (endOfStream) {
-                int idx = codec.dequeueInputBuffer(10000);
-                if (idx >= 0) {
-                    codec.queueInputBuffer(idx, 0, 0,
-                            framesWritten * 1000000L / SR,
-                            MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                long deadline = System.currentTimeMillis() + 20000;
+                int idx = -1;
+                while (idx < 0) {
+                    idx = codec.dequeueInputBuffer(100000);
+                    if (idx < 0
+                            && System.currentTimeMillis() > deadline) {
+                        throw new IOException(
+                                "AAC encoder timed out finishing");
+                    }
+                    if (idx < 0) drain(false, 0);
                 }
+                codec.queueInputBuffer(idx, 0, 0,
+                        framesWritten * 1000000L / SR,
+                        MediaCodec.BUFFER_FLAG_END_OF_STREAM);
             }
+            long deadline = System.currentTimeMillis() + 20000;
             while (true) {
-                int idx = codec.dequeueOutputBuffer(info, 10000);
+                int idx = codec.dequeueOutputBuffer(info, timeoutUs);
                 if (idx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                     track = muxer.addTrack(codec.getOutputFormat());
                     muxer.start();
@@ -876,6 +985,12 @@ final class StemSeparator {
                             & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0;
                     codec.releaseOutputBuffer(idx, false);
                     if (eos) return;
+                } else if (endOfStream) {
+                    if (System.currentTimeMillis() > deadline) {
+                        throw new IOException(
+                                "AAC encoder timed out finishing");
+                    }
+                    // keep waiting for EOS until the deadline
                 } else {
                     return;
                 }
@@ -885,7 +1000,7 @@ final class StemSeparator {
         @Override
         public void close() throws IOException {
             try {
-                drain(true);
+                drain(true, 100000);
             } finally {
                 try { codec.stop(); } catch (Exception ignored) { }
                 codec.release();

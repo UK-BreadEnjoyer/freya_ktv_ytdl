@@ -21,14 +21,14 @@ vm.runInNewContext(
   pure + "\n;Object.assign(this.__api, {parseLRC, parseFilename, detectLanguage," +
   "pickConfidentLyrics, spreadPlainLyrics, lyricsToLines, romanizeLine, romanizeKorean, fmtTime," +
   "isValidVideoId, parseYouTubeId, cleanYouTubeTitle, parseYouTubeTitle, isPlaceholderYtTitle, parseOEmbed, ytEmbedFallbackUrl," +
-  "normalizeYtResults, lyricsIndexAt, stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES});",
+  "normalizeYtResults, lyricsIndexAt, stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, audioRouting, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, ktvLineState, sweepProgress, stemWatchdogStuck, queueStemPriority, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES});",
   { __api: api, URL }
 );
 const { parseLRC, parseFilename, detectLanguage, pickConfidentLyrics,
         spreadPlainLyrics, romanizeLine, romanizeKorean, isValidVideoId,
         parseYouTubeId, cleanYouTubeTitle, parseYouTubeTitle, isPlaceholderYtTitle,
         parseOEmbed, ytEmbedFallbackUrl, normalizeYtResults, lyricsIndexAt,
-        stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES } = api;
+        stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, audioRouting, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, ktvLineState, sweepProgress, stemWatchdogStuck, queueStemPriority, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES } = api;
 let n = 0;
 const eq = (a, b, msg) => { assert.deepStrictEqual(JSON.parse(JSON.stringify(a)), b, msg); n++; };
 
@@ -183,7 +183,7 @@ assert.ok(html.includes("https://api.piped.private.coffee"),
           "proven search instance present"); n++;
 assert.ok(html.includes('"https://com.cameron.ktvhost"'),
           "embed loads from app-ID origin"); n++;
-assert.ok(html.includes('APP_VERSION = "1.46"'), "version label current"); n++;
+assert.ok(html.includes('APP_VERSION = "1.48"'), "version label current"); n++;
 const embedPage = readFileSync(join(here, "yt-embed.html"), "utf8");
 assert.ok(embedPage.includes('APP_ORIGIN'), "embed sets origin identity"); n++;
 assert.ok(!/attempt === 2[\\s\\S]{0,80}plainFallback/.test(embedPage),
@@ -224,7 +224,7 @@ assert.ok(html.includes("maybeAutoIntroOffset") && html.includes("tapSyncBtn"),
 
 assert.ok(html.includes("lyricsSyncPanel"), "tap-line sync panel"); n++;
 
-assert.ok(html.includes("nextBanner") && html.includes("prevLine"),
+assert.ok(html.includes("nextBanner") && html.includes("lineLeft"),
           "next-song banner + lyric slide animation"); n++;
 assert.ok(embedPage.includes("iv_load_policy"), "annotations off in embed"); n++;
 
@@ -275,6 +275,33 @@ assert.ok(html.includes("dryGain.gain.value = 0") &&
           "original silenced before stems start"); n++;
 assert.ok(html.includes("gain.gain.value = gainValue"),
           "stem gains set before start"); n++;
+
+// Hard-mute routing (1.48 double-singer root cause): graph gains
+// alone did not silence the element on Cameron's tablet, so stems
+// mode must hard-mute the element at every percent/volume.
+for (const pct of [0, 50, 100]) {
+  const r = audioRouting(pct, true, 90, false);
+  eq([r.mode, r.mediaMuted, r.mediaVolume, r.vocalGain, r.instGain, r.dry, r.wet],
+     ["stems", true, 0, pct/100, 1, 0, 0]);
+  const c = audioRouting(pct, false, 90, false);
+  eq([c.mode, c.mediaMuted, c.mediaVolume], ["centre", false, 0.9]);
+  const y = audioRouting(pct, false, 90, true);
+  eq([y.mode, y.mediaMuted, y.mediaVolume], ["youtube", true, 0]);
+}
+// Volume change in stems mode never unmutes the original.
+eq(audioRouting(0, true, 100, false).mediaVolume, 0);
+eq(audioRouting(100, true, 100, false).mediaMuted, true);
+// Source guards: hard mute enforced on transitions, not graph-only.
+assert.ok(html.includes("media.muted = r.mediaMuted") &&
+          html.includes("enforceMediaRouting();") &&
+          html.includes('addEventListener("volumechange"'),
+          "element hard-mute enforced + volumechange guard"); n++;
+assert.ok(html.indexOf("enforceMediaRouting();") <
+          html.indexOf("v.src.start"),
+          "hard mute before stem sources start"); n++;
+assert.ok(!html.includes("media.volume = volumePercent/100"),
+          "volume setter cannot unmute original in stems mode"); n++;
+
 eq(stemButtonLabel("missing", "none"), "Download AI vocal model (33 MB)");
 eq(stemButtonLabel("downloading:42", "none"), "Downloading AI model 42%");
 eq(stemButtonLabel("ready", "none"), "Separate vocals (AI)");
@@ -574,7 +601,82 @@ assert.ok(!barHtml146.includes("qrToggleBtn"), "QR not in bottom bar"); n++;
 assert.ok(barHtml146.indexOf('id="restartBtn"') < barHtml146.indexOf('id="nextBtn"'),
   "restart before skip"); n++;
 assert.ok(html.includes("function setVocalPercent"), "single vocal percent setter"); n++;
-assert.ok(html.includes("autoSeparate(song, 2)"), "new files auto-separate"); n++;
+assert.ok(html.includes("autoSeparate(song, 100)"), "new files auto-separate behind queue"); n++;
 assert.ok(html.includes('id="cueBar"'), "countdown cue bar present"); n++;
 assert.ok(!html.includes("totalChars"), "equal-split highlight removed"); n++;
 console.log("1.44 batch: " + n + " assertions total");
+
+
+// --- 1.47 batch ---
+// Queue separation triggers: guest local, priority upgrade, watchdog
+assert.ok(html.includes("autoSeparate(song, queue.length - 1)"),
+  "guest-added local song separates"); n++;
+assert.ok(html.includes("ensureQueueSeparation()"),
+  "queue render ensures separation in queue order"); n++;
+assert.ok(html.includes("item.priority = prio"),
+  "queueing upgrades separation priority"); n++;
+eq(queueStemPriority(0), 0); eq(queueStemPriority(3), 3);
+eq(stemWatchdogStuck(0, 90001, 98), true, "98% stuck 90s: watchdog");
+eq(stemWatchdogStuck(0, 60000, 98), false, "60s: not yet stuck");
+eq(stemWatchdogStuck(0, 999999, 100), false, "done: never stuck");
+assert.ok(html.includes("stemCancel"), "watchdog cancels native job"); n++;
+assert.ok(html.includes("cancelling and retrying"), "watchdog retries once"); n++;
+const stemJava = readFileSync(join(here,
+  "../android/app/src/main/java/com/cameron/ktvhost/StemSeparator.java"), "utf8");
+assert.ok(stemJava.includes(".m4a.tmp") && stemJava.includes("renameTo(vocalFinal)"),
+  "stems atomic temp-then-rename, no fake ready"); n++;
+assert.ok(stemJava.includes('setProgress(songId, 94, "finishing vocal")'),
+  "finalise stage progress past 92, not stuck at 98"); n++;
+assert.ok(stemJava.includes("drain(false, 0)"),
+  "AAC drain non-blocking in write loop"); n++;
+assert.ok(stemJava.includes("AAC encoder timed out"),
+  "AAC encoder deadline, clean failure"); n++;
+const fftJava = readFileSync(join(here,
+  "../android/app/src/main/java/com/cameron/ktvhost/Fft7680.java"), "utf8");
+assert.ok(fftJava.includes("private static final float[] twCos"),
+  "FFT twiddles shared static, not recomputed per chunk"); n++;
+// Word timing on realistic legato envelope: sustained vowel with
+// small rises per character, first onset 0.55s after LRC line time.
+function legatoEnv(starts, dur){
+  const hop=0.02, env=new Array(Math.ceil(dur/hop)).fill(0.01);
+  for(const t of starts)
+    for(let x=t;x<t+0.42;x+=hop){ const i=Math.floor(x/hop);
+      if(i>=0&&i<env.length) env[i]=Math.max(env[i], 0.55+0.35*Math.min(1,(x-t)/0.08)); }
+  return env;
+}
+const legStarts=[10.55,11.0,11.5,12.05,12.6,13.2];
+const legPlan=wordTimingPlan(legatoEnv(legStarts,24),0.02,
+  [{time:10,text:"abcdef"},{time:18,text:"ghijkl"}],[6,6],0,1);
+assert.ok(legPlan[0].times, "legato line passes gate "+JSON.stringify(legPlan[0])); n++;
+// Sweep progression: gradual, monotonic, smooth into next character
+const sw=sweepProgress([10,11,12],10.5,13);
+eq(sw,[0.5,0,0]);
+eq(sweepProgress([10,11,12],11.25,13),[1,0.25,0]);
+eq(sweepProgress([10,11,12],13,13),[1,1,1]);
+eq(sweepProgress([],5,6),[]);
+assert.ok(html.includes("sweepProgress(markers, t, lineEnd)"),
+  "sweep wired to real markers"); n++;
+assert.ok(html.includes('data-sing='), "punctuation not counted as sung unit"); n++;
+// Alternating KTV layout state
+const ktvLines=[{time:12,text:"line one here"},{time:17,text:"line two here"},
+  {time:22,text:"line three here"},{time:40,text:"after gap line"}];
+eq(ktvLineState(ktvLines,5).mode,"blank","intro: no lyrics");
+eq(ktvLineState(ktvLines,9).mode,"countdown","countdown shows line");
+eq(ktvLineState(ktvLines,9).curSide,"left");
+let ks=ktvLineState(ktvLines,12.5);
+eq([ks.mode,ks.curIdx,ks.curSide,ks.prevIdx,ks.nextIdx],
+   ["singing",0,"left",-1,1],"line1 left, next preview right");
+ks=ktvLineState(ktvLines,17.5);
+eq([ks.curIdx,ks.curSide,ks.prevIdx,ks.nextIdx],
+   [1,"right",0,-1],"line2 right, prev lingers, next delayed");
+ks=ktvLineState(ktvLines,19);
+eq([ks.curIdx,ks.prevIdx,ks.nextIdx],[1,-1,2],"next appears after prev fade");
+eq(ktvLineState(ktvLines,32).mode,"blank","instrumental gap: blank");
+ks=ktvLineState(ktvLines,37);
+eq([ks.mode,ks.curIdx,ks.curSide],["countdown",3,"right"],
+   "gap countdown on alternating side");
+assert.ok(html.includes('id="lineLeft"') && html.includes('id="lineRight"'),
+  "alternating lyric slots"); n++;
+assert.ok(html.includes("transition:opacity 1.1s"),
+  "slower next-line animation"); n++;
+console.log("1.47 batch: " + n + " assertions total");

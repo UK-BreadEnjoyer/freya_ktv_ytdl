@@ -16,15 +16,16 @@ final class Fft7680 {
     private final float[] tmpIm = new float[N1];
     private final float[] midRe = new float[N];
     private final float[] midIm = new float[N];
-    private final float[] cos15 = new float[N2 * N2];
-    private final float[] sin15 = new float[N2 * N2];
-    // Twiddles W_N^(n2*k1) precomputed once: the old code called
-    // Math.cos/sin 7,680 times per transform (512 transforms per
-    // separation chunk), which was a large share of DSP time.
-    private final float[] twCos = new float[N2 * N1];
-    private final float[] twSin = new float[N2 * N1];
+    // Twiddles shared by every instance: a new Fft7680 is created
+    // per thread per separation chunk, and recomputing 7,680
+    // cos/sin values in every constructor was a large share of
+    // separation time on the tablet.
+    private static final float[] cos15 = new float[N2 * N2];
+    private static final float[] sin15 = new float[N2 * N2];
+    private static final float[] twCos = new float[N2 * N1];
+    private static final float[] twSin = new float[N2 * N1];
 
-    Fft7680() {
+    static {
         for (int k = 0; k < N2; k++) {
             for (int n = 0; n < N2; n++) {
                 double a = -2.0 * Math.PI * k * n / N2;

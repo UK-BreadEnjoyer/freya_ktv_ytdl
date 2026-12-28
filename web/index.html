@@ -71,17 +71,20 @@ main{display:grid;grid-template-columns:210px 1fr 320px;gap:14px;padding:14px;al
 #nowPlaying{position:absolute;top:16px;left:16px;z-index:5;max-width:60vw;text-shadow:0 2px 8px #000}
 #nowPlaying b{font-size:1.3rem;display:block}
 #nowPlaying span{color:#ddd}
-#lyricsBox{position:absolute;left:2vw;right:2vw;bottom:104px;z-index:4;text-align:center;pointer-events:auto;touch-action:none;cursor:grab}text-shadow:0 2px 10px #000,0 0 24px #000}
+#lyricsBox{position:absolute;left:2vw;right:2vw;bottom:104px;height:210px;z-index:4;pointer-events:auto;touch-action:none;cursor:grab;text-shadow:0 2px 10px #000,0 0 24px #000}
 #curRoman,#nextRoman{display:none}
-#curLine ruby rt{font-size:.36em;font-weight:700;color:var(--orange2);letter-spacing:0}
-#nextLine ruby rt{font-size:.55em;font-weight:600;color:var(--orange2)}
-#prevLine{font-size:clamp(1.3rem,3.6vw,2.3rem);color:#e8ddd0;min-height:1.3em;margin-bottom:10px}
-#prevLine ruby rt{font-size:.55em;font-weight:600;color:var(--orange2)}
-@keyframes lyricUp{from{transform:translateY(46px);opacity:.25}to{transform:translateY(0);opacity:1}}
-@keyframes lyricOut{from{transform:translateY(30px);opacity:.75}to{transform:translateY(-14px);opacity:0}}
-#curLine.slide-up{animation:lyricUp .65s ease}
-#nextLine.slide-up{animation:lyricUp .65s ease}
-#prevLine.fade-out{animation:lyricOut .65s ease forwards}
+.ktv-line{position:absolute;bottom:0;width:49%;min-height:1.3em;font-weight:800;line-height:1.35;overflow-wrap:anywhere;opacity:0;transition:opacity 1.1s ease,transform 1.1s ease;pointer-events:auto}
+.ktv-line.left{left:0;text-align:left}
+.ktv-line.right{right:0;text-align:right}
+.ktv-line.cur{font-size:clamp(1.9rem,4.8vw,3.7rem);opacity:1}
+.ktv-line.countdown{font-size:clamp(1.9rem,4.8vw,3.7rem);opacity:.92}
+.ktv-line.next{font-size:clamp(1.25rem,3.2vw,2.2rem);color:#e8ddd0;opacity:.78;animation:lyricUp 1.15s ease}
+.ktv-line.prev{font-size:clamp(1.25rem,3.2vw,2.2rem);color:#e8ddd0;animation:lyricOut 1.45s ease forwards}
+.ktv-line.blank{opacity:0}
+.ktv-line ruby rt{font-size:.38em;font-weight:700;color:var(--orange2);letter-spacing:0}
+.ktv-line.next ruby rt,.ktv-line.prev ruby rt{font-size:.55em;font-weight:600}
+@keyframes lyricUp{from{transform:translateY(34px);opacity:0}to{transform:translateY(0);opacity:.78}}
+@keyframes lyricOut{from{opacity:.8}to{opacity:0}}
 #nextBanner{position:absolute;top:0;left:0;right:0;z-index:5;overflow:hidden;background:linear-gradient(rgba(0,0,0,.72),transparent);padding:10px 0 26px;pointer-events:none}
 #nextBanner .track{display:inline-block;white-space:nowrap;font-size:1.25rem;font-weight:700;color:var(--orange2);text-shadow:0 2px 8px #000;animation:bannerScroll 18s linear infinite}
 @keyframes bannerScroll{from{transform:translateX(100vw)}to{transform:translateX(-100%)}}
@@ -90,12 +93,6 @@ main{display:grid;grid-template-columns:210px 1fr 320px;gap:14px;padding:14px;al
 .sync-line small{color:var(--muted);margin-right:10px;font-size:.8rem}
 .sync-line:active{background:rgba(255,138,0,.18)}
 .sync-line ruby rt{font-size:.5em;color:var(--orange2)}
-#curLine{font-size:clamp(2.2rem,6.5vw,4.6rem);font-weight:800;line-height:1.3;overflow-wrap:anywhere}
-#curLine .w{opacity:.45;transition:opacity .12s,color .12s}
-#curLine .w.sung{opacity:1;color:var(--orange2)}
-#curLine.line-mode .w{opacity:1;color:var(--orange2)}
-#curLine.line-mode ruby rt{color:#ffd9a8}
-#nextLine{font-size:clamp(1.3rem,3.6vw,2.3rem);color:#e8ddd0;opacity:.85;margin-top:10px;min-height:1.3em}
 /* Big centre transport, transparent over video/lyrics */
 #centreControls{position:absolute;inset:0;z-index:6;display:flex;pointer-events:none;align-items:center;justify-content:center;gap:5vw;transition:opacity .25s}
 .centre-btn{pointer-events:auto;width:clamp(76px,13vw,128px);height:clamp(76px,13vw,128px);border-radius:50%;background:rgba(0,0,0,.18);border:2px solid transparent;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-shadow:0 2px 10px #000;backdrop-filter:blur(2px)}
@@ -187,11 +184,15 @@ details.import-options{flex-basis:100%}
 details.import-options summary{color:var(--muted);cursor:pointer;padding:6px 0}
 #tapSyncBtn{background:var(--orange);color:#140a00;font-weight:800;border-color:var(--orange);width:100%;padding:14px;font-size:1.05rem}
 /* Gradual sweep highlight: fill travels through each character */
-#curLine .w{background:linear-gradient(90deg,var(--orange2) calc(var(--p,0)*100%),rgba(245,239,232,.42) 0);-webkit-background-clip:text;background-clip:text;color:transparent;opacity:1;transition:none}
-#curLine .w ruby rt{color:var(--orange2);-webkit-text-fill-color:var(--orange2);opacity:calc(.35 + .65*var(--p,0))}
-#curLine.line-mode .w{--p:1}
+.ktv-line .w{background:linear-gradient(90deg,var(--orange2) calc(var(--p,0)*100%),rgba(245,239,232,.45) 0);-webkit-background-clip:text;background-clip:text;color:transparent;opacity:1;transition:none}
+.ktv-line .w ruby rt{color:var(--orange2);-webkit-text-fill-color:var(--orange2);opacity:calc(.35 + .65*var(--p,0))}
+.ktv-line.line-mode .w{--p:1}
+.ktv-line.next .w,.ktv-line.countdown .w{--p:0}
+.ktv-line.prev .w{--p:1}
 /* Intro countdown cue line sweeping toward the lyric */
-#cueBar{display:none;max-width:min(720px,80vw);margin:14px auto 4px;height:8px;border-radius:999px;background:rgba(245,239,232,.18);overflow:hidden;position:relative}
+#cueBar{display:none;position:absolute;bottom:150px;width:46%;height:8px;border-radius:999px;background:rgba(245,239,232,.18);overflow:hidden}
+#cueBar.left{left:0}
+#cueBar.right{right:0}
 #cueBar.show{display:block}
 #cueFill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,var(--orange),var(--orange2));box-shadow:0 0 14px rgba(255,122,0,.9)}
 /* Plus/minus steppers: big square percentage box in the centre */
@@ -207,7 +208,7 @@ details.import-options summary{color:var(--muted);cursor:pointer;padding:6px 0}
 <body>
 <header>
   <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-    <h1>Freya <span>KTV</span> <small style="color:var(--muted);font-size:.95rem">v1.46</small></h1>
+    <h1>Freya <span>KTV</span> <small style="color:var(--muted);font-size:.95rem">v1.48</small></h1>
     <button class="btn" id="checkUpdateBtn" type="button">Check for updates</button>
     <button class="ghost" id="downloadsBtn" type="button">Download settings</button>
     <span id="updateStatus" role="status" style="color:var(--muted)"></span>
@@ -332,12 +333,9 @@ details.import-options summary{color:var(--muted);cursor:pointer;padding:6px 0}
   <div id="waitBox" role="status" style="display:none;position:absolute;left:0;right:0;bottom:30%;z-index:5;text-align:center;font-size:1.8rem;font-weight:800;color:var(--orange2)"></div>
   <div id="lyricsBox">
     <div id="dragOffset" style="display:none;color:var(--orange2);font-weight:800;font-size:1.2rem"></div>
-    <div id="prevLine"></div>
-    <div id="curRoman"></div>
-    <div id="curLine"></div>
+    <div id="lineLeft" class="ktv-line left blank"></div>
+    <div id="lineRight" class="ktv-line right blank"></div>
     <div id="cueBar" aria-hidden="true"><div id="cueFill"></div></div>
-    <div id="nextRoman"></div>
-    <div id="nextLine"></div>
   </div>
   <div id="centreControls">
     <button class="centre-btn" id="back10Btn" type="button" aria-label="Back 10 seconds"></button>
@@ -374,6 +372,7 @@ details.import-options summary{color:var(--muted);cursor:pointer;padding:6px 0}
     <div class="row">
       <button class="ghost" id="stemBtn" type="button">Separate vocals (AI)</button>
       <p class="note" id="stemNote"></p>
+      <p class="note" id="routingNote"></p>
     </div>
     <h3>Playback</h3>
     <div class="row"><label>Key</label>
@@ -766,8 +765,11 @@ function stemButtonLabel(modelState, stemState){
   if(modelState && modelState.startsWith("error"))
     return "AI model download failed - tap to retry";
   if(stemState === "ready") return "AI vocals ready";
-  if(stemState && stemState.startsWith("processing"))
-    return "Separating vocals " + (stemState.split(":")[1] || "0") + "%";
+  if(stemState && stemState.startsWith("processing")){
+    const parts = stemState.split(":");
+    return "Separating vocals " + (parts[1] || "0") + "%" +
+      (parts[2] ? " (" + parts[2] + ")" : "");
+  }
   if(stemState && stemState.startsWith("error"))
     return "Separate vocals (AI) - tap to retry";
   return "Separate vocals (AI)";
@@ -1052,18 +1054,18 @@ function wordTimingPlan(env, hopSec, lines, unitCounts, offsetSec, scale){
   const sorted = [...env].sort((a,b)=>a-b);
   const p90 = sorted[Math.floor(sorted.length*0.9)] || 0;
   if(!p90) return empty;
-  const actThresh = p90 * 0.16;
-  const back = Math.max(1, Math.round(0.08/hop));
+  const actThresh = p90 * 0.10;
+  const back = Math.max(1, Math.round(0.06/hop));
   // Vocal onsets: energy rise into voiced territory, min gap 90ms.
   const onsets = [];
   for(let i = back; i < env.length; i++){
     const rise = env[i] - env[i-back];
-    if(env[i] > actThresh && rise > p90 * 0.09){
+    if(env[i] > actThresh && rise > p90 * 0.045){
       const t = i * hop;
-      if(!onsets.length || t - onsets[onsets.length-1].t >= 0.09)
-        onsets.push({ t, strength: Math.min(1, rise / p90) });
-      else if(rise / p90 > onsets[onsets.length-1].strength)
-        onsets[onsets.length-1] = { t, strength: Math.min(1, rise/p90) };
+      if(!onsets.length || t - onsets[onsets.length-1].t >= 0.07)
+        onsets.push({ t, strength: Math.min(1, rise / (p90 * 0.5)) });
+      else if(Math.min(1, rise/(p90*0.5)) > onsets[onsets.length-1].strength)
+        onsets[onsets.length-1] = { t, strength: Math.min(1, rise/(p90*0.5)) };
     }
   }
   return lines.map((line, li) => {
@@ -1078,7 +1080,7 @@ function wordTimingPlan(env, hopSec, lines, unitCounts, offsetSec, scale){
     // First onset must land near the line start, else sync is off
     // and per-unit times would be fiction.
     const startErr = Math.abs(inLine[0].t - start);
-    if(startErr > 0.45) return { times: null, confidence: 0 };
+    if(startErr > 0.7) return { times: null, confidence: 0 };
     let chosen;
     if(inLine.length >= n){
       // More onsets than units: keep the strongest, in time order,
@@ -1092,10 +1094,10 @@ function wordTimingPlan(env, hopSec, lines, unitCounts, offsetSec, scale){
     }
     const coverage = chosen.length / n;
     const strength = chosen.reduce((a,o)=>a+o.strength,0) / chosen.length;
-    const startAlign = Math.max(0, 1 - startErr / 0.45);
+    const startAlign = Math.max(0, 1 - startErr / 0.7);
     const confidence = Math.round(
-      (coverage*0.6 + strength*0.2 + startAlign*0.2) * 100) / 100;
-    if(coverage < 0.6 || confidence < 0.55)
+      (coverage*0.55 + strength*0.2 + startAlign*0.25) * 100) / 100;
+    if(coverage < 0.5 || confidence < 0.48)
       return { times: null, confidence };
     // Assign units to real onsets in order. Missing units between
     // two real onsets are interpolated between those anchors only
@@ -1185,16 +1187,99 @@ function vocalGainsFromPercent(percent, hasStems){
      + stems together is the echoing double-vocal bug. */
   if(hasStems)
     return { mode:"stems", path:"stems", vocalGain:p, instGain:1,
-             dry:0, wet:0, stemsAudible:true, originalAudible:false };
+             dry:0, wet:0, stemsAudible:true, originalAudible:false,
+             mediaMuted:true };
   return { mode:"centre", path:"original", vocalGain:0, instGain:0,
            dry:p, wet:(1-p)*0.9,
-           stemsAudible:false, originalAudible:true };
+           stemsAudible:false, originalAudible:true,
+           mediaMuted:false };
+}
+/* Full routing decision incl. the media element itself.
+   ROOT CAUSE of Cameron's double singer (28 Dec, 1.47): silencing
+   the original relied ONLY on dry/wet graph gains being 0, i.e. on
+   createMediaElementSource capturing the element's audio into the
+   graph. On his tablet the element kept playing direct at
+   media.volume 0.9 underneath the stems, so the percent only
+   changed the ADDED stem singer and a singer was always present.
+   Fix: in stems mode the element is HARD muted (muted + volume 0)
+   as well as graph gains 0 - belt and braces, either mechanism
+   alone is enough. Centre fallback unmutes (graph needs the
+   element); YouTube keeps the local element muted/paused. */
+function audioRouting(percent, hasStems, volumePercent, isYouTube){
+  const vol = Math.max(0, Math.min(100, volumePercent)) / 100;
+  if(isYouTube)
+    return { mode:"youtube", mediaMuted:true, mediaVolume:0,
+             vocalGain:0, instGain:0, dry:0, wet:0, masterGain:vol };
+  const g = vocalGainsFromPercent(percent, hasStems);
+  return { mode:g.mode, mediaMuted:g.mediaMuted,
+           mediaVolume:g.mediaMuted ? 0 : vol,
+           vocalGain:g.vocalGain, instGain:g.instGain,
+           dry:g.dry, wet:g.wet, masterGain:vol };
 }
 function micTogglePercent(percent, lastNonZero){
   if(percent > 0) return { percent: 0, lastNonZero: percent };
   return { percent: lastNonZero > 0 ? lastNonZero : 100,
            lastNonZero: lastNonZero > 0 ? lastNonZero : 100 };
 }
+
+/* Alternating KTV lyric layout (Cameron 28 Dec): line 1 bottom-left,
+   line 2 bottom-right, alternating. Previous line stays ~1.4s while
+   the new line starts on the other side; the next-line preview only
+   appears after that, animating in slowly. During a long instrumental
+   gap no lyrics show at all; the upcoming line appears with the
+   countdown cue in the last 4 seconds. */
+function ktvLineState(lines, t){
+  const blank = { mode:"blank", curIdx:-1, nextIdx:-1, prevIdx:-1,
+                  curSide:"left", cueIdx:-1, cueProgress:0 };
+  if(!lines || !lines.length) return blank;
+  const side = i => i % 2 === 0 ? "left" : "right";
+  const idx = lyricsIndexAt(lines, t);
+  if(idx < 0){
+    const first = lines[0];
+    if(first.time - t <= 4 && first.time >= 1.5)
+      return { mode:"countdown", curIdx:0, nextIdx:-1, prevIdx:-1,
+               curSide:side(0), cueIdx:0,
+               cueProgress:Math.min(1, Math.max(0,
+                 1 - (first.time - t) / Math.min(4, first.time))) };
+    return blank;
+  }
+  const line = lines[idx], next = lines[idx+1] || null;
+  const chars = String(line.text || "").replace(/\s/g, "").length;
+  const estDur = Math.min(8, Math.max(3, chars * 0.32 + 1.2));
+  const holdEnd = line.time + estDur + 1.2;
+  if(next && t > holdEnd){
+    if(next.time - t <= 4)
+      return { mode:"countdown", curIdx:idx+1, nextIdx:-1,
+               prevIdx:(t - holdEnd < 1.4 ? idx : -1),
+               curSide:side(idx+1), cueIdx:idx+1,
+               cueProgress:Math.min(1, Math.max(0,
+                 1 - (next.time - t) / 4)) };
+    return blank; // instrumental: no lyrics on screen
+  }
+  const prevIdx = idx > 0 && t - line.time < 1.4 ? idx - 1 : -1;
+  const nextIdx = next && prevIdx < 0 && next.time - line.time < 12
+    ? idx + 1 : -1;
+  return { mode:"singing", curIdx:idx, nextIdx, prevIdx,
+           curSide:side(idx), cueIdx:-1, cueProgress:0 };
+}
+/* Gradual highlighter sweep: each unit fills left-to-right between
+   its real onset and the next unit's onset. */
+function sweepProgress(markers, t, lineEnd){
+  if(!markers || !markers.length) return [];
+  return markers.map((start, i) => {
+    const end = i + 1 < markers.length ? markers[i+1] : lineEnd;
+    if(end > start)
+      return Math.min(1, Math.max(0, (t - start) / (end - start)));
+    return t >= start ? 1 : 0;
+  });
+}
+/* Separation watchdog: stuck when percent has not moved for 90s. */
+function stemWatchdogStuck(lastChangeAt, now, percent){
+  return percent < 100 && now - lastChangeAt > 90000;
+}
+/* Queue separation priorities: next-up first, then queue order;
+   newly imported files wait behind the whole queue. */
+function queueStemPriority(queueIndex){ return queueIndex; }
 /*PURE_END*/
 
 /* ---------- State ---------- */
@@ -1384,6 +1469,7 @@ function pollRequests(){
     queue.push(song.id);
     toast((r.name ? r.name + " added: " : "Guest added: ") + song.title);
     ensureLyrics(song);   // deferred fetch starts on first queue
+    autoSeparate(song, queue.length - 1); // guest local songs too
   }
   if(reqs.length){ saveQueue(); renderQueue(); maybeAutoPlay(); }
 }
@@ -1709,7 +1795,7 @@ async function importFiles(fileList){
   syncCatalogue(); renderAll();
   // New files separate in the background straight away, ready
   // before first play (queued songs still jump ahead of them).
-  if(added) if(added) for(const song of songs.slice(-added)) autoSeparate(song, 2);
+  if(added) if(added) for(const song of songs.slice(-added)) autoSeparate(song, 100);
   // One song with no artist found: let Cameron check/correct it now,
   // before a lyrics search with wrong names. Bulk imports: no pop-up.
   if(added === 1 && lastAdded && !lastAdded.artist) openEditMeta(lastAdded);
@@ -1775,7 +1861,7 @@ window.__ktvScanWatch = async () => {
     if(added){ setStatus(added + " new song(s) from watched folder."); }
     renderAll(); syncCatalogue();
     // New watched files: separate in background, ready to sing.
-    if(added) for(const song of songs.slice(-added)) autoSeparate(song, 2);
+    if(added) for(const song of songs.slice(-added)) autoSeparate(song, 100);
   } catch(e){} finally { watchScanBusy = false; }
 };
 $("watchFolderBtn").onclick = () => {
@@ -1899,6 +1985,20 @@ function refreshNextBanner(){
     ? "Next up: " + (next.artist ? next.artist + " – " : "") + next.title : "";
   $("nextBanner").style.display = next ? "" : "none";
 }
+/* Every queued local song separates in the background in queue
+   order (next-up first), however it got into the queue: host,
+   guest QR, restored queue, or reorder. */
+let ensuringQueueSep = false;
+function ensureQueueSeparation(){
+  if(ensuringQueueSep) return;
+  ensuringQueueSep = true;
+  try {
+    queue.forEach((id, i) => {
+      const qs = byId(id);
+      if(qs) autoSeparate(qs, queueStemPriority(i));
+    });
+  } finally { ensuringQueueSep = false; }
+}
 function renderQueue(){
   refreshNextBanner(); syncCompanion();
   queue = queue.filter(id => byId(id));
@@ -1920,6 +2020,7 @@ function renderQueue(){
       saveQueue(); renderQueue();
     };
   renderPlayerQueue();
+  ensureQueueSeparation();
 }
 function renderPlayerQueue(){
   const el = $("playerQueueList"); if(!el) return;
@@ -2056,6 +2157,7 @@ async function ensureLyrics(song, force, exact, manual){
         toast("Lyrics added: " + song.title);
       }
     }
+  if(song.lyrics && !isYt(song)) analyseLocalAudio(song);
   } finally { lyricsInFlight.delete(song.id); }
 }
 /* Songs added from a phone: only that phone is asked, so nothing covers the
@@ -2160,6 +2262,7 @@ $("lyricsSave").onclick = async () => {
   const s = byId(editingSongId); if(!s) return;
   applyMetaEdit(s, $("lyricsArtist").value, $("lyricsSongTitle").value);
   s.lyrics = $("lyricsText").value; s.provisionalLyrics = false; s.lyricsChecked = true; s.romanCache = null;
+  s.wordTimes = null; s.analysed = false; s.syncVersion = 2;
   await idbPut(s); $("lyricsModal").classList.remove("open"); renderAll(); syncCatalogue();
   if(s.id === currentId) buildLyricsLines(s);
   toast("Lyrics saved");
@@ -2267,69 +2370,88 @@ function renderLyricLine(text, language){
       ? "<ruby>" + esc(display) + "<rt>" + esc(u.roman) + "</rt></ruby>"
       : esc(display);
     out += (u.space ? " " : "") +
-      '<span class="w" data-len="' + u.unit.length + '">' + inner + "</span>";
+      '<span class="w" data-sing="' +
+      (/[\p{L}\p{N}]/u.test(u.unit) ? 1 : 0) + '">' + inner + "</span>";
   }
   return out;
 }
 let lastLineIdx = -2;
+let lastLyricSig = "";
 function updateLyrics(force){
   const song = byId(currentId);
+  const left = $("lineLeft"), right = $("lineRight"), cueBar = $("cueBar");
   if(!song || !lyricsLines.length){
-    if(force || lastLineIdx !== -1){
-      $("curLine").textContent = "";
-      $("curRoman").textContent = ""; $("nextLine").textContent = ""; $("nextRoman").textContent = "";
-      $("cueBar").classList.remove("show");
-      lastLineIdx = -1;
+    if(force || lastLyricSig !== "empty"){
+      for(const el of [left, right]){
+        el.textContent = ""; el.className =
+          "ktv-line " + (el === left ? "left" : "right") + " blank";
+        delete el.dataset.idx;
+      }
+      cueBar.classList.remove("show");
+      lastLyricSig = "empty"; lastLineIdx = -1;
     }
     return;
   }
   const t = currentTimeSec() * (song.lyricsScale || 1) + (song.lyricsOffset || 0)/1000;
-  const idx = lyricsIndexAt(lyricsLines, t);
+  const st = ktvLineState(lyricsLines, t);
+  lastLineIdx = st.mode === "singing" ? st.curIdx
+    : st.mode === "countdown" ? st.curIdx - 1 : lyricsIndexAt(lyricsLines, t);
   // Word-by-word only where real vocal-stem timings exist for this
   // line (wordTimingPlan confidence gate). Otherwise line-by-line:
   // never equal-split guessing.
-  const markers = (wordMode && !isYt(song) && idx >= 0 &&
-                   song.wordTimes && song.wordTimes[idx]) || null;
+  const markers = (wordMode && !isYt(song) && st.mode === "singing" &&
+                   song.wordTimes && song.wordTimes[st.curIdx]) || null;
   const wordOk = !!(markers && markers.length);
-  if(idx !== lastLineIdx || force){
-    lastLineIdx = idx;
-    const cur = lyricsLines[idx], next = lyricsLines[idx+1];
-    const prev = idx > 0 ? lyricsLines[idx-1] : null;
-    const prevEl = $("prevLine");
-    prevEl.innerHTML = prev ? renderLyricLine(prev.text, prev.lang) : "";
-    prevEl.classList.remove("fade-out"); void prevEl.offsetWidth;
-    if(prev) prevEl.classList.add("fade-out");
-    const nextEl = $("nextLine");
-    nextEl.innerHTML = next ? renderLyricLine(next.text, next.lang) : "";
-    nextEl.classList.remove("slide-up"); void nextEl.offsetWidth;
-    nextEl.classList.add("slide-up");
-    const el = $("curLine");
-    el.className = (wordOk ? "" : "line-mode") + " slide-up";
-    el.innerHTML = cur ? renderLyricLine(cur.text, cur.lang) : "";
-  } else {
-    $("curLine").classList.toggle("line-mode", !wordOk);
+  const sig = [st.mode, st.curIdx, st.nextIdx, st.prevIdx, wordOk,
+               lyricsScript, showRoman].join("|");
+  if(sig !== lastLyricSig || force){
+    lastLyricSig = sig;
+    const slots = { left, right };
+    for(const el of [left, right]){
+      el.textContent = "";
+      el.className = "ktv-line " + (el === left ? "left" : "right") + " blank";
+      delete el.dataset.idx;
+    }
+    const put = (idx, cls) => {
+      if(idx < 0 || !lyricsLines[idx]) return null;
+      const el = slots[idx % 2 === 0 ? "left" : "right"];
+      el.innerHTML = renderLyricLine(lyricsLines[idx].text,
+                                     lyricsLines[idx].lang);
+      el.className = "ktv-line " + (idx % 2 === 0 ? "left" : "right") +
+        " " + cls;
+      el.dataset.idx = idx;
+      return el;
+    };
+    // Previous line lingers on its side; next preview takes that
+    // side only after the previous line has faded (state machine
+    // guarantees they never share the slot at the same time).
+    put(st.prevIdx, "prev");
+    put(st.nextIdx, "next");
+    put(st.curIdx, st.mode === "countdown" ? "countdown"
+        : "cur" + (wordOk ? "" : " line-mode"));
   }
   if(wordOk){
-    // Gradual sweep: fill travels through each character between
-    // its real onset time and the next character's onset.
-    const words = $("curLine").querySelectorAll(".w");
-    const nextLine = lyricsLines[idx+1];
-    const lineEnd = nextLine ? nextLine.time : markers[markers.length-1] + 1;
-    words.forEach((w, wi) => {
-      const start = markers[Math.min(wi, markers.length-1)];
-      const end = wi + 1 < markers.length ? markers[wi+1] : lineEnd;
-      const p = end > start
-        ? Math.min(1, Math.max(0, (t - start) / (end - start)))
-        : (t >= start ? 1 : 0);
-      w.style.setProperty("--p", p.toFixed(3));
+    // Gradual highlighter sweep through each character, driven by
+    // real vocal onsets, smooth into the next character.
+    const curEl = st.curSide === "left" ? left : right;
+    const nextLine = lyricsLines[st.curIdx + 1];
+    const lineEnd = nextLine ? nextLine.time
+      : markers[markers.length-1] + 1;
+    const progress = sweepProgress(markers, t, lineEnd);
+    let si = 0, lastP = 0;
+    curEl.querySelectorAll(".w").forEach(w => {
+      if(w.dataset.sing === "1"){
+        lastP = progress[Math.min(si, progress.length - 1)] || 0;
+        si++;
+      }
+      w.style.setProperty("--p", lastP.toFixed(3));
     });
   }
-  // Intro / gap countdown cue sweeping toward the next sung line.
-  const cue = countdownState(lyricsLines, t);
-  const cueBar = $("cueBar");
-  if(cue.show && isPlayingNow()){
-    cueBar.classList.add("show");
-    $("cueFill").style.width = (cue.progress * 100).toFixed(1) + "%";
+  // Countdown cue sweeps in on the upcoming line's side, arriving
+  // exactly as singing starts; lyrics appear with it, not before.
+  if(st.mode === "countdown" && isPlayingNow()){
+    cueBar.className = "show " + st.curSide;
+    $("cueFill").style.width = (st.cueProgress * 100).toFixed(1) + "%";
   } else {
     cueBar.classList.remove("show");
   }
@@ -2379,9 +2501,17 @@ function envelopeOf(decoded){
      wordTimingPlan's confidence gate. No stems or low confidence
      means wordTimes stays null and the player shows line-by-line.
      Equal-split guessing is gone (Cameron, 28 Dec). */
+function wordTimesInvalidate(song){
+  if(!song) return;
+  song.wordTimes = null; song.analysed = false;
+  if((song.syncVersion || 0) >= 4) song.syncVersion = 3;
+  idbPut(song).catch(()=>{});
+  // Re-analyse from the stem with the new offset/lyrics.
+  setTimeout(() => analyseLocalAudio(song), 300);
+}
 async function analyseLocalAudio(song){
   if(!song || isYt(song) || !song.lyrics) return;
-  if(song.analysed && song.syncVersion >= 3) return;
+  if(song.analysed && song.syncVersion >= 4) return;
   try {
     const lines = lyricsToLines(song.lyrics, song.duration || 0);
     if(!lines.length) return;
@@ -2479,14 +2609,14 @@ async function analyseLocalAudio(song){
     if(stemEnv){
       const unitCounts = lines.map(l =>
         lyricUnits(l.text, lineRomanLanguage(l.text, song.language),
-                   roman).length);
+                   roman).filter(u => /[\p{L}\p{N}]/u.test(u.unit)).length);
       const plan = wordTimingPlan(stemEnv, .02, lines, unitCounts,
         (song.lyricsOffset || 0) / 1000, song.lyricsScale || 1);
       song.wordTimes = plan.map(p => p.times);
       song.wordConfidence = plan.map(p => p.confidence);
-      song.analysed = true; song.syncVersion = 3;
+      song.analysed = true; song.syncVersion = 4;
     } else {
-      // No stems yet: line-by-line only. syncVersion stays below 3
+      // No stems yet: line-by-line only. syncVersion stays below 4
       // so analysis reruns once separation finishes.
       song.wordTimes = null;
       song.wordConfidence = null;
@@ -2631,6 +2761,7 @@ async function playSong(song){
   refreshStemUi(); refreshVocalsBtn(); applyVocal();
   updateIdle(); renderAll();
   pendingChoices.get(song.id)?.provisional();
+  autoSeparate(song, -1); ensureQueueSeparation();
   ensureLyrics(song).then(() => analyseLocalAudio(song));
   if(!isStream(song)){
     try { await media.play(); } catch(e){ if(!isStream(song)) setStatus("Tap play to start: " + e.message); }
@@ -2646,6 +2777,7 @@ function playNext(){
   stopYt(); $("braveBtn").classList.add("hidden");
   $("npTitle").textContent = ""; $("npArtist").textContent = "";
   lyricsLines = []; lastLineIdx = -2; updateLyrics(true); updateIdle(); refreshVocalsBtn();
+  stemBuffers = null; stopStemNodes(); enforceMediaRouting();
 }
 function togglePlay(){
   if(!currentId){ playNext(); return; }
@@ -2667,8 +2799,13 @@ $("restartBtn").onclick = () => {
 };
 media.addEventListener("play", () => { setIcon($("playPauseBtn"),"pause"); initAudioGraph(); applyVocal(); syncStemPlayback(); showControls(); });
 media.addEventListener("pause", () => { setIcon($("playPauseBtn"),"play"); stopStemNodes(); showControls(); });
-media.addEventListener("seeked", () => { if(stemNodes) startStemNodes(); });
-media.addEventListener("ratechange", () => { if(stemNodes) startStemNodes(); });
+media.addEventListener("seeked", () => { enforceMediaRouting(); if(stemNodes) startStemNodes(); });
+media.addEventListener("ratechange", () => { enforceMediaRouting(); if(stemNodes) startStemNodes(); });
+/* If anything unmutes/raises the element in stems mode, re-mute. */
+media.addEventListener("volumechange", () => {
+  if(hasStemsForCurrent() && (!media.muted || media.volume > 0))
+    enforceMediaRouting();
+});
 media.addEventListener("ended", playNext);
 media.addEventListener("loadedmetadata", () => {
   const s = byId(currentId);
@@ -2704,7 +2841,9 @@ function setVolumePercent(p){
   volumePercent = stepPercent(p, 0);
   $("volumeVal").textContent = volumePercent + "%";
   $("barVolumeVal").textContent = volumePercent + "%";
-  media.volume = volumePercent/100;
+  /* Never unmute the original in stems mode: volume is the stem
+     master there. enforceMediaRouting sets element volume/mute. */
+  enforceMediaRouting();
   if(stemNodes) stemNodes.master.gain.value = volumePercent/100;
   if(isStream(byId(currentId))) ytCommand("volume", volumePercent);
 }
@@ -2762,7 +2901,7 @@ $("highlightBtn").onclick = () => {
 $("highlightNote").textContent = "Highlight: word by word";
 async function nudgeOffset(ms){
   const s = byId(currentId); if(!s) return;
-  s.lyricsOffset = (s.lyricsOffset||0) + ms; s.offsetManual = true;
+  s.lyricsOffset = (s.lyricsOffset||0) + ms; s.offsetManual = true; wordTimesInvalidate(s);
   $("offsetVal").textContent = (s.lyricsOffset/1000).toFixed(2) + "s";
   await idbPut(s); updateLyrics(true);
 }
@@ -2775,7 +2914,7 @@ $("offsetUpBig").onclick = () => nudgeOffset(1000);
 $("tapSyncBtn").onclick = async () => {
   const song = byId(currentId);
   if(!song || !lyricsLines.length){ toast("No lyrics loaded yet."); return; }
-  song.lyricsOffset = Math.round((lyricsLines[0].time - currentTimeSec()) * 1000); song.offsetManual = true; song.lyricsScale = 1;
+  song.lyricsOffset = Math.round((lyricsLines[0].time - currentTimeSec()) * 1000); song.offsetManual = true; wordTimesInvalidate(song); song.lyricsScale = 1;
   $("offsetVal").textContent = (song.lyricsOffset/1000).toFixed(2) + "s";
   await idbPut(song); updateLyrics(true);
 };
@@ -2827,7 +2966,7 @@ $("lyricsSyncBtn").onclick = () => {
   for(const b of $("lyricsSyncList").querySelectorAll("[data-sync-line]"))
     b.onclick = async () => {
       const line = lyricsLines[Number(b.dataset.syncLine)];
-      song.lyricsOffset = Math.round((line.time - currentTimeSec()) * 1000); song.offsetManual = true; song.lyricsScale = 1;
+      song.lyricsOffset = Math.round((line.time - currentTimeSec()) * 1000); song.offsetManual = true; wordTimesInvalidate(song); song.lyricsScale = 1;
       $("offsetVal").textContent = (song.lyricsOffset/1000).toFixed(2) + "s";
       await idbPut(song);
       $("lyricsSyncPanel").classList.remove("open");
@@ -2859,9 +2998,9 @@ function seekToTime(sec){
     if(!song || !lyricsLines.length) return;
     e.stopPropagation();
     startY = e.clientY; moved = false;
-    const id = e.target.closest("#prevLine,#curLine,#nextLine")?.id;
-    tapLineIdx = id === "prevLine" ? lastLineIdx - 1
-      : id === "nextLine" ? lastLineIdx + 1 : lastLineIdx;
+    const slot = e.target.closest(".ktv-line");
+    tapLineIdx = slot && slot.dataset.idx != null
+      ? Number(slot.dataset.idx) : lastLineIdx;
     box.setPointerCapture(e.pointerId);
   });
   box.addEventListener("pointermove", e => {
@@ -2938,6 +3077,31 @@ function initAudioGraph(){
 function hasStemsForCurrent(){
   return !!(stemBuffers && stemBuffers.songId === currentId);
 }
+/* HARD-mute the original element whenever stems are the song.
+   Graph gains alone did not silence it on Cameron's tablet
+   (element audio bypassed the graph), giving two singers.
+   Called on every routing transition + once a second from
+   syncStemPlayback, so nothing can quietly unmute it. */
+function enforceMediaRouting(){
+  const song = byId(currentId);
+  const r = audioRouting(vocalPercent, hasStemsForCurrent(),
+                         volumePercent, isYt(song));
+  if(media.muted !== r.mediaMuted) media.muted = r.mediaMuted;
+  if(Math.abs((media.volume || 0) - r.mediaVolume) > 0.001)
+    media.volume = r.mediaVolume;
+  const note = $("routingNote");
+  if(note){
+    note.textContent = !song ? "" :
+      r.mode === "stems"
+        ? "Audio: AI stems only, original muted. Singer " +
+          vocalPercent + "%."
+        : r.mode === "centre"
+          ? "Audio: original with centre vocal cut. Singer " +
+            vocalPercent + "%."
+          : "Audio: YouTube stream.";
+  }
+  return r;
+}
 function stopStemNodes(){
   stemGeneration++;
   if(!stemNodes) return;
@@ -2952,7 +3116,9 @@ function startStemNodes(){
   if(!audioCtx || !hasStemsForCurrent() || media.paused) return;
   stopStemNodes();
   const gen = stemGeneration;
-  /* Silence the original BEFORE stem sources start: one path only. */
+  /* Silence the original BEFORE stem sources start: one path only.
+     Hard mute the element itself, not just graph gains. */
+  enforceMediaRouting();
   if(dryGain) dryGain.gain.value = 0;
   if(wetGain) wetGain.gain.value = 0;
   const g = vocalGainsFromPercent(vocalPercent, true);
@@ -2980,6 +3146,7 @@ function startStemNodes(){
   stemStartOffset = offset;
 }
 function syncStemPlayback(){
+  enforceMediaRouting(); // 1s guard: original can never leak back
   if(!hasStemsForCurrent()){ stopStemNodes(); return; }
   if(media.paused){ stopStemNodes(); return; }
   if(!stemNodes){ startStemNodes(); return; }
@@ -3035,7 +3202,7 @@ window.__ktvStemProgress = (info) => {
   if(info && info.kind === "stem" && info.state === "ready"){
     const done = songs.find(x => stemKeyFor(x) === info.songId || x.id === info.songId);
     pruneStemCache();
-    if(done && (done.syncVersion || 0) < 3)
+    if(done && (done.syncVersion || 0) < 4)
       ensureLyrics(done).then(() => analyseLocalAudio(done));
     renderSongs();
     if(done && done.id === currentId){
@@ -3082,14 +3249,65 @@ function autoSeparate(song, priority){
     song.stemKey = song.id; idbPut(song).catch(()=>{}); return;
   }
   const st = bridge().stemStatus(key);
-  if(st === "ready" || String(st).startsWith("processing") ||
-     stemQueuedKeys.has(key)) return;
+  if(st === "ready" || String(st).startsWith("processing")) return;
+  const prio = priority == null ? 0 : priority;
+  if(stemQueuedKeys.has(key)){
+    // Already waiting (e.g. as a new import): queueing it upgrades
+    // its priority so it separates before its turn, next-up first.
+    const item = stemQueue.find(x => stemKeyFor(x.song) === key);
+    if(item && prio < item.priority){
+      item.priority = prio;
+      stemQueue = orderStemQueue(stemQueue);
+    }
+    return;
+  }
   stemQueuedKeys.add(key);
-  stemQueue.push({ song, priority: priority == null ? 0 : priority,
-                   addedAt: Date.now() });
+  stemQueue.push({ song, priority: prio, addedAt: Date.now() });
   stemQueue = orderStemQueue(stemQueue);
   renderSongs();
   processStemQueue();
+}
+/* Wait for one separation with a watchdog: if the percent has not
+   moved for 90s (Cameron: stuck at 98% for 5+ minutes), cancel the
+   native job and retry once instead of hanging forever. */
+async function waitStemDone(song, key){
+  let lastPercent = -1, lastChangeAt = Date.now(), retried = false;
+  const deadline = Date.now() + 15*60*1000;
+  while(Date.now() < deadline){
+    const now = String(bridge().stemStatus(key) || "");
+    if(now === "ready") return "ready";
+    if(now.startsWith("error")){
+      if(!retried && /cancel|timed out|stalled/i.test(now)){
+        retried = true;
+        await separateSong(song);
+        lastPercent = -1; lastChangeAt = Date.now();
+        continue;
+      }
+      return now;
+    }
+    const percent = now.startsWith("processing")
+      ? Number(now.split(":")[1] || 0) : 0;
+    if(percent !== lastPercent){
+      lastPercent = percent; lastChangeAt = Date.now();
+    } else if(stemWatchdogStuck(lastChangeAt, Date.now(), percent)){
+      if(retried) return "error:separation stalled at " + percent + "%";
+      retried = true;
+      setStatus("Separation stalled at " + percent +
+                "% - cancelling and retrying " + song.title);
+      try { bridge().stemCancel?.(key); } catch(e){}
+      // Give the native side a grace period to actually stop.
+      const graceEnd = Date.now() + 30000;
+      while(Date.now() < graceEnd){
+        const st = String(bridge().stemStatus(key) || "");
+        if(!st.startsWith("processing")) break;
+        await new Promise(r=>setTimeout(r,1000));
+      }
+      await separateSong(song);
+      lastPercent = -1; lastChangeAt = Date.now();
+    }
+    await new Promise(r=>setTimeout(r,1000));
+  }
+  return "error:separation timed out";
 }
 async function processStemQueue(){
   if(stemProcessing) return;
@@ -3101,12 +3319,14 @@ async function processStemQueue(){
       const key = stemKeyFor(song);
       try {
         song.stemKey = key; await idbPut(song).catch(()=>{});
-        await separateSong(song);
-        const deadline = Date.now() + 15*60*1000;
-        while(Date.now() < deadline){
-          const now = bridge().stemStatus(key);
-          if(now === "ready" || String(now).startsWith("error")) break;
-          await new Promise(r=>setTimeout(r,1000));
+        const before = String(bridge().stemStatus(key) || "");
+        if(before !== "ready"){
+          if(!before.startsWith("processing"))
+            await separateSong(song);
+          const result = await waitStemDone(song, key);
+          if(result !== "ready")
+            setStatus("Could not separate " + song.title + ": " +
+                      result.replace(/^error:/, ""));
         }
         pruneStemCache(); refreshStemUi(); renderSongs();
       } catch(e){} finally { stemQueuedKeys.delete(key); }
@@ -3151,7 +3371,10 @@ $("stemBtn").onclick = async () => {
   refreshStemUi();
 };
 function applyVocal(){
-  if(!audioCtx) return;
+  /* Element hard-mute FIRST, even if the graph failed to build:
+     stems mode must never leave the original audible. */
+  enforceMediaRouting();
+  if(!audioCtx || !dryGain || !wetGain) return;
   const g = vocalGainsFromPercent(vocalPercent, hasStemsForCurrent());
   /* Original path gains first: in stems mode this silences the media
      element (dry=wet=0) so it can never double the stem vocal. */
@@ -3574,7 +3797,7 @@ window.addEventListener("message", e => {
 
 
 /* ---------- App updates (public GitHub repo, no token) ---------- */
-const APP_VERSION = "1.46", APP_VERSION_CODE = 47;
+const APP_VERSION = "1.48", APP_VERSION_CODE = 49;
 const UPDATE_REPO = "UK-BreadEnjoyer/freya-ktv";
 function cmpVer(a,b){ const pa=String(a).replace(/^v/,"").split(".").map(Number), pb=String(b).replace(/^v/,"").split(".").map(Number);
   for(let i=0;i<Math.max(pa.length,pb.length);i++){ const d=(pa[i]||0)-(pb[i]||0); if(d) return d; } return 0; }
