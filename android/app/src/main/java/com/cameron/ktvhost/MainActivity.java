@@ -20,6 +20,10 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
 import android.view.View;
+import android.view.KeyEvent;
+import android.app.UiModeManager;
+import android.content.res.Configuration;
+import android.provider.Settings;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
@@ -180,6 +184,9 @@ public class MainActivity extends Activity {
         });
         webView = new WebView(this);
         webView.setBackgroundColor(Color.BLACK);
+        webView.setFocusable(true);
+        webView.setFocusableInTouchMode(true);
+        webView.requestFocus();
         setContentView(webView);
 
         WebSettings settings = webView.getSettings();
@@ -531,6 +538,47 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) { }
     }
 
+    /** TV remote: D-pad spatial focus + Enter in the page, media
+     *  keys drive playback. Volume keys stay with the TV system. */
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        String remote = null;
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_DPAD_LEFT: remote = "ArrowLeft"; break;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: remote = "ArrowRight"; break;
+            case KeyEvent.KEYCODE_DPAD_UP: remote = "ArrowUp"; break;
+            case KeyEvent.KEYCODE_DPAD_DOWN: remote = "ArrowDown"; break;
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+            case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER: remote = "Enter"; break;
+            default: break;
+        }
+        if (remote != null && webView != null) {
+            webView.evaluateJavascript(
+                "window.__ktvRemoteKey && window.__ktvRemoteKey('"
+                        + remote + "')", null);
+            return true;
+        }
+        String media = null;
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: media = "toggle"; break;
+            case KeyEvent.KEYCODE_MEDIA_PLAY: media = "play"; break;
+            case KeyEvent.KEYCODE_MEDIA_PAUSE: media = "pause"; break;
+            case KeyEvent.KEYCODE_MEDIA_NEXT: media = "next"; break;
+            case KeyEvent.KEYCODE_MEDIA_PREVIOUS: media = "restart"; break;
+            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD: media = "fwd"; break;
+            case KeyEvent.KEYCODE_MEDIA_REWIND: media = "back"; break;
+            default: break;
+        }
+        if (media != null && webView != null) {
+            webView.evaluateJavascript(
+                "window.__ktvMediaKey && window.__ktvMediaKey('"
+                        + media + "')", null);
+            return true;
+        }
+        return super.onKeyDown(keyCode, event);
+    }
+
     @Override
     public void onBackPressed() {
         if (webView == null) { super.onBackPressed(); return; }
@@ -585,6 +633,18 @@ public class MainActivity extends Activity {
     // -------------------------------------------------------------- Bridge
 
     private class Bridge {
+
+        /** True on Android TV / Google TV (leanback UI mode). */
+        @JavascriptInterface
+        public boolean isTelevision() {
+            try {
+                UiModeManager ui = (UiModeManager)
+                        getSystemService(Context.UI_MODE_SERVICE);
+                return ui != null && ui.getCurrentModeType()
+                        == Configuration.UI_MODE_TYPE_TELEVISION;
+            } catch (Exception e) { return false; }
+        }
+
 
         /** {"ip":"192.168.1.20","port":8765,"code":"1234","url":"http://.../?code=1234"} */
         @JavascriptInterface
@@ -662,10 +722,32 @@ public class MainActivity extends Activity {
             return array.toString();
         }
 
+        /** TV/phone: unknown-apps install permission, with a route
+         *  to the system toggle when it is not granted yet. */
+        private boolean ensureInstallPermission() {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O
+                    || getPackageManager().canRequestPackageInstalls()) {
+                return true;
+            }
+            try {
+                Intent intent = new Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName()));
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(intent);
+                Toast.makeText(MainActivity.this,
+                        "Allow Freya KTV to install updates, then tap "
+                        + "Download update again.",
+                        Toast.LENGTH_LONG).show();
+            } catch (Exception ignored) { }
+            return false;
+        }
+
         /** Download an update APK in-app and open the installer. */
         @JavascriptInterface
         public void downloadUpdate(String url, String fileName) {
             runOnUiThread(() -> {
+                if (!ensureInstallPermission()) return;
                 try {
                     File dir = new File(getExternalFilesDir(null), "updates");
                     if (!dir.exists()) dir.mkdirs();
@@ -690,6 +772,7 @@ public class MainActivity extends Activity {
                             if (done != id) return;
                             try { unregisterReceiver(this); }
                             catch (Exception ignored) { }
+                            if (!ensureInstallPermission()) return;
                             Uri apk = Uri.parse(
                                     "content://com.cameron.ktvhost.fileprovider"
                                     + "/updates/" + Uri.encode(out.getName()));
@@ -954,6 +1037,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String stemStatus(String songId) {
             return stemSeparator.stemStatus(songId);
+        }
+
+        @JavascriptInterface
+        public String stemInfo(String songId) {
+            return stemSeparator.stemInfo(songId);
         }
 
         @JavascriptInterface

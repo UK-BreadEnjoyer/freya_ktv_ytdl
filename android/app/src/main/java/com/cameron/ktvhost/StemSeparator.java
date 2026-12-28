@@ -106,18 +106,26 @@ final class StemSeparator {
      *  500 MB cache holds roughly 50 songs instead of 6. */
     File stemFile(String songId, String which) {
         File m4a = new File(stemsDir(),
-                sanitize(songId) + "-" + which + ".m4a");
+                sanitize(songId) + "-" + which + "2.m4a");
         if (m4a.exists()) return m4a;
         File wav = new File(stemsDir(),
-                sanitize(songId) + "-" + which + ".wav");
+                sanitize(songId) + "-" + which + "2.wav");
         return wav.exists() ? wav : m4a;
     }
 
     private void deleteStems(String songId) {
+        // Legacy pre-1.50 stems too: they were subtracted 3840
+        // samples out of alignment and must never be reused.
         for (String which : new String[]{"vocal", "inst"}) {
             new File(stemsDir(), sanitize(songId) + "-" + which + ".m4a")
                     .delete();
             new File(stemsDir(), sanitize(songId) + "-" + which + ".wav")
+                    .delete();
+        }
+        for (String which : new String[]{"vocal", "inst"}) {
+            new File(stemsDir(), sanitize(songId) + "-" + which + "2.m4a")
+                    .delete();
+            new File(stemsDir(), sanitize(songId) + "-" + which + "2.wav")
                     .delete();
         }
     }
@@ -126,7 +134,7 @@ final class StemSeparator {
         for (String which : new String[]{"vocal", "inst"}) {
             for (String ext : new String[]{".m4a.tmp", ".wav.tmp"}) {
                 new File(stemsDir(),
-                        sanitize(songId) + "-" + which + ext).delete();
+                        sanitize(songId) + "-" + which + "2" + ext).delete();
             }
         }
     }
@@ -164,7 +172,7 @@ final class StemSeparator {
                 for (File f : files) {
                     String name = f.getName();
                     String key = name.replaceAll(
-                            "-(vocal|inst)\\.(wav|m4a)$", "");
+                            "-(vocal|inst)2?\\.(wav|m4a)$", "");
                     if (key.equals(name)) continue;
                     long[] e = pairs.getOrDefault(key, new long[]{0, 0});
                     e[0] += f.length();
@@ -190,11 +198,23 @@ final class StemSeparator {
     void touch(String songId) {
         long now = System.currentTimeMillis();
         for (String which : new String[]{"vocal", "inst"}) {
-            new File(stemsDir(), sanitize(songId) + "-" + which + ".m4a")
+            new File(stemsDir(), sanitize(songId) + "-" + which + "2.m4a")
                     .setLastModified(now);
-            new File(stemsDir(), sanitize(songId) + "-" + which + ".wav")
+            new File(stemsDir(), sanitize(songId) + "-" + which + "2.wav")
                     .setLastModified(now);
         }
+    }
+
+    /** Diagnostic for settings: stem file names + sizes. */
+    String stemInfo(String songId) {
+        StringBuilder sb = new StringBuilder();
+        for (String which : new String[]{"vocal", "inst"}) {
+            File f = stemFile(songId, which);
+            if (sb.length() > 0) sb.append(", ");
+            sb.append(f.getName()).append(" ")
+              .append(f.exists() ? (f.length() / 1024) + "KB" : "missing");
+        }
+        return sb.toString();
     }
 
     String stemStatus(String songId) {
@@ -405,139 +425,172 @@ final class StemSeparator {
         for (int i = 0; i < N_FFT; i++) {
             window[i] = (float) (0.5 - 0.5 * Math.cos(2.0 * Math.PI * i / N_FFT));
         }
-        // Write to temp files and rename only when both stems are
-        // complete: a hang/kill mid-separation can never leave
-        // partial files that stemStatus() reports as "ready".
         deleteTempStems(songId);
         File vocalFile = new File(stemsDir(),
-                sanitize(songId) + "-vocal.m4a.tmp");
+                sanitize(songId) + "-vocal2.m4a.tmp");
         File instFile = new File(stemsDir(),
-                sanitize(songId) + "-inst.m4a.tmp");
+                sanitize(songId) + "-inst2.m4a.tmp");
         vocalFile.getParentFile().mkdirs();
+        // 1.50 speed: chunks are independent, so run several model
+        // sessions in parallel across cores instead of one session
+        // sequentially. On Cameron's tablet one chunk took ~9.5s
+        // (19%->23% in ~16s of video = 6-7 min/song): the fp16
+        // XNNPACK graph was not using the cores. 4 workers x 2
+        // intra-op threads on an 8-core tablet.
         int cores = Runtime.getRuntime().availableProcessors();
-        int threads = Math.max(2, Math.min(6, cores));
-        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        int workers = cores >= 8 ? 4 : cores >= 6 ? 3 : 2;
+        ExecutorService pool = Executors.newFixedThreadPool(workers);
         busyPool = pool;
         OrtEnvironment env = OrtEnvironment.getEnvironment();
-        OrtSession session = null;
+        ThreadLocal<OrtSession> sessions = new ThreadLocal<>();
+        List<OrtSession> opened = java.util.Collections.synchronizedList(
+                new ArrayList<>());
         try {
-            // XNNPACK has its own thread pool: session intra-op
-            // threads on top oversubscribe the tablet CPU and can
-            // stall. XNNPACK first (its pool = threads, session = 1),
-            // plain CPU session as a real fallback if creation fails.
-            try {
-                OrtSession.SessionOptions opts =
-                        new OrtSession.SessionOptions();
-                opts.setIntraOpNumThreads(1);
-                opts.setInterOpNumThreads(1);
-                opts.setOptimizationLevel(
-                        OrtSession.SessionOptions.OptLevel.ALL_OPT);
-                Map<String, String> xnn = new HashMap<>();
-                xnn.put("intra_op_num_threads", String.valueOf(threads));
-                opts.addXnnpack(xnn);
-                session = env.createSession(
-                        modelFile().getAbsolutePath(), opts);
-            } catch (Throwable xnnFail) {
-                OrtSession.SessionOptions opts =
-                        new OrtSession.SessionOptions();
-                opts.setIntraOpNumThreads(threads);
-                opts.setInterOpNumThreads(1);
-                opts.setOptimizationLevel(
-                        OrtSession.SessionOptions.OptLevel.ALL_OPT);
-                session = env.createSession(
-                        modelFile().getAbsolutePath(), opts);
-            }
-            String inputName = session.getInputNames().iterator().next();
-            float[] spec = new float[4 * DIM_F * DIM_T];
-            float[] vocalSpec = new float[4 * DIM_F * DIM_T];
-            // ISTFT frame buffers, reused every chunk.
-            float[][][] frames = new float[2][DIM_T][N_FFT];
             StemWriter vocalOut;
             StemWriter instOut;
             try {
                 vocalOut = new AacWriter(vocalFile);
                 instOut = new AacWriter(instFile);
             } catch (Exception aacFail) {
-                // Encoder unavailable: fall back to WAV stems.
                 vocalFile = new File(stemsDir(),
-                        sanitize(songId) + "-vocal.wav.tmp");
+                        sanitize(songId) + "-vocal2.wav.tmp");
                 instFile = new File(stemsDir(),
-                        sanitize(songId) + "-inst.wav.tmp");
+                        sanitize(songId) + "-inst2.wav.tmp");
                 vocalOut = new WavWriter(vocalFile);
                 instOut = new WavWriter(instFile);
             }
-            {
-                StemWriter vOut = vocalOut;
-                StemWriter iOut = instOut;
-                int chunks = (int) Math.ceil((double) total / GEN);
-                int written = 0;
-                for (int c = 0; c < chunks; c++) {
-                    checkCancelled(songId);
-                    int start = c * GEN;
-                    stftChunk(padded, paddedLen, start, window, spec,
-                            pool, threads);
-                    try (OnnxTensor tensor = OnnxTensor.createTensor(env,
-                            java.nio.FloatBuffer.wrap(spec),
-                            new long[]{1, 4, DIM_F, DIM_T});
-                         OrtSession.Result result = session.run(
-                                 java.util.Collections.singletonMap(
-                                         inputName, tensor))) {
-                        // Bulk-copy the output tensor. getValue()
-                        // built nested float[][][][] arrays (3.1M
-                        // floats) every chunk - very slow in Java.
-                        java.nio.FloatBuffer buf =
-                                ((OnnxTensor) result.get(0)).getFloatBuffer();
-                        buf.rewind();
-                        buf.get(vocalSpec, 0,
-                                Math.min(vocalSpec.length, buf.remaining()));
-                    }
-                    float[][] vocalChunk = istft(vocalSpec, window, frames,
-                            pool, threads);
-                    int take = Math.min(GEN, total - written);
-                    float[][] instChunk = new float[2][take];
-                    for (int ch = 0; ch < 2; ch++) {
-                        for (int i = 0; i < take; i++) {
-                            float v = vocalChunk[ch][TRIM + i] * COMPENSATE;
-                            vocalChunk[ch][TRIM + i] = v;
-                            instChunk[ch][i] = mix[ch][written + i] - v;
+            int chunks = (int) Math.ceil((double) total / GEN);
+            java.util.concurrent.Semaphore inFlight =
+                    new java.util.concurrent.Semaphore(workers * 2);
+            java.util.concurrent.atomic.AtomicInteger doneChunks =
+                    new java.util.concurrent.atomic.AtomicInteger();
+            List<Future<float[][]>> futs = new ArrayList<>();
+            for (int c = 0; c < chunks; c++) {
+                checkCancelled(songId);
+                inFlight.acquire();
+                final int chunk = c;
+                futs.add(pool.submit(() -> {
+                    try {
+                        checkCancelled(songId);
+                        OrtSession session = sessions.get();
+                        if (session == null) {
+                            session = createSession(env, 2);
+                            sessions.set(session);
+                            opened.add(session);
                         }
+                        String inputName =
+                                session.getInputNames().iterator().next();
+                        float[] spec = new float[4 * DIM_F * DIM_T];
+                        float[] vocalSpec = new float[4 * DIM_F * DIM_T];
+                        float[][][] frames = new float[2][DIM_T][N_FFT];
+                        stftChunk(padded, paddedLen, chunk * GEN, window,
+                                spec, null, 1);
+                        try (OnnxTensor tensor = OnnxTensor.createTensor(
+                                env, java.nio.FloatBuffer.wrap(spec),
+                                new long[]{1, 4, DIM_F, DIM_T});
+                             OrtSession.Result result = session.run(
+                                     java.util.Collections.singletonMap(
+                                             inputName, tensor))) {
+                            java.nio.FloatBuffer buf = ((OnnxTensor)
+                                    result.get(0)).getFloatBuffer();
+                            buf.rewind();
+                            buf.get(vocalSpec, 0, Math.min(
+                                    vocalSpec.length, buf.remaining()));
+                        }
+                        float[][] vocalChunk = istft(vocalSpec, window,
+                                frames, null, 1);
+                        int take = Math.min(GEN, total - chunk * GEN);
+                        float[][] out = new float[2][take];
+                        for (int ch = 0; ch < 2; ch++) {
+                            for (int i = 0; i < take; i++) {
+                                // ALIGNMENT (1.50 root cause): istft()
+                                // already trims TRIM, so vocalChunk[i]
+                                // lines up with mix[chunk*GEN + i].
+                                // The old code took vocalChunk[TRIM+i],
+                                // subtracting the singer 3840 samples
+                                // (87ms) out of alignment - the
+                                // instrumental still contained the
+                                // singer and 100% doubled. Verified
+                                // with a synthetic impulse identity
+                                // test (peak at 96160 vs 100000).
+                                out[ch][i] = vocalChunk[ch][i] * COMPENSATE;
+                            }
+                        }
+                        int done = doneChunks.incrementAndGet();
+                        int pct = 5 + (int) (87.0 * done / chunks);
+                        if (pct != busyPercent) {
+                            setProgress(songId, pct, "separating");
+                        }
+                        return out;
+                    } finally {
+                        // inFlight released by writer after writing
                     }
-                    vOut.write(vocalChunk, TRIM, take);
-                    iOut.write(instChunk, 0, take);
-                    written += take;
-                    // Chunks only reach 92%: the old scale hit 98%
-                    // before AAC finalise, so any stall there looked
-                    // like "stuck at 98%" with no stage shown.
-                    int pct = 5 + (int) (87.0 * (c + 1) / chunks);
-                    if (pct != busyPercent) {
-                        setProgress(songId, pct, "separating");
+                }));
+            }
+            int written = 0;
+            for (int c = 0; c < chunks; c++) {
+                float[][] vocalChunk = futs.get(c).get();
+                int take = vocalChunk[0].length;
+                float[][] instChunk = new float[2][take];
+                for (int ch = 0; ch < 2; ch++) {
+                    for (int i = 0; i < take; i++) {
+                        instChunk[ch][i] =
+                                mix[ch][written + i] - vocalChunk[ch][i];
                     }
                 }
-                checkCancelled(songId);
-                setProgress(songId, 94, "finishing vocal");
-                vOut.close();
-                checkCancelled(songId);
-                setProgress(songId, 97, "finishing instrumental");
-                iOut.close();
-                checkCancelled(songId);
-                setProgress(songId, 99, "saving");
-                String ext = vocalFile.getName().endsWith(".wav.tmp")
-                        ? ".wav" : ".m4a";
-                File vocalFinal = new File(stemsDir(),
-                        sanitize(songId) + "-vocal" + ext);
-                File instFinal = new File(stemsDir(),
-                        sanitize(songId) + "-inst" + ext);
-                deleteStems(songId);
-                if (!vocalFile.renameTo(vocalFinal)
-                        || !instFile.renameTo(instFinal)) {
-                    throw new IOException("could not save stems");
-                }
+                vocalOut.write(vocalChunk, 0, take);
+                instOut.write(instChunk, 0, take);
+                written += take;
+                inFlight.release();
+            }
+            checkCancelled(songId);
+            setProgress(songId, 94, "finishing vocal");
+            vocalOut.close();
+            checkCancelled(songId);
+            setProgress(songId, 97, "finishing instrumental");
+            instOut.close();
+            checkCancelled(songId);
+            setProgress(songId, 99, "saving");
+            String ext = vocalFile.getName().endsWith(".wav.tmp")
+                    ? ".wav" : ".m4a";
+            File vocalFinal = new File(stemsDir(),
+                    sanitize(songId) + "-vocal2" + ext);
+            File instFinal = new File(stemsDir(),
+                    sanitize(songId) + "-inst2" + ext);
+            deleteStems(songId);
+            if (!vocalFile.renameTo(vocalFinal)
+                    || !instFile.renameTo(instFinal)) {
+                throw new IOException("could not save stems");
             }
         } finally {
             pool.shutdownNow();
-            if (session != null) {
-                session.close();
+            for (OrtSession session : opened) {
+                try { session.close(); } catch (Exception ignored) { }
             }
+        }
+    }
+
+    private OrtSession createSession(OrtEnvironment env, int threads)
+            throws Exception {
+        try {
+            OrtSession.SessionOptions opts =
+                    new OrtSession.SessionOptions();
+            opts.setIntraOpNumThreads(1);
+            opts.setInterOpNumThreads(1);
+            opts.setOptimizationLevel(
+                    OrtSession.SessionOptions.OptLevel.ALL_OPT);
+            Map<String, String> xnn = new HashMap<>();
+            xnn.put("intra_op_num_threads", String.valueOf(threads));
+            opts.addXnnpack(xnn);
+            return env.createSession(modelFile().getAbsolutePath(), opts);
+        } catch (Throwable xnnFail) {
+            OrtSession.SessionOptions opts =
+                    new OrtSession.SessionOptions();
+            opts.setIntraOpNumThreads(threads);
+            opts.setInterOpNumThreads(1);
+            opts.setOptimizationLevel(
+                    OrtSession.SessionOptions.OptLevel.ALL_OPT);
+            return env.createSession(modelFile().getAbsolutePath(), opts);
         }
     }
 
@@ -546,6 +599,30 @@ final class StemSeparator {
                            float[] window, float[] spec,
                            ExecutorService pool, int threads)
             throws Exception {
+        if (pool == null) {
+            Fft7680 fft = new Fft7680();
+            float[] frameRe = new float[N_FFT];
+            float[] frameIm = new float[N_FFT];
+            for (int job = 0; job < 2 * DIM_T; job++) {
+                int ch = job / DIM_T;
+                int f = job % DIM_T;
+                int base = start + f * HOP;
+                for (int i = 0; i < N_FFT; i++) {
+                    int idx = base + i;
+                    frameRe[i] = (idx < paddedLen
+                            ? padded[ch][idx] : 0f) * window[i];
+                    frameIm[i] = 0f;
+                }
+                fft.transform(frameRe, frameIm, false);
+                int plane = ch * 2;
+                for (int b = 0; b < DIM_F; b++) {
+                    spec[(plane * DIM_F + b) * DIM_T + f] = frameRe[b];
+                    spec[((plane + 1) * DIM_F + b) * DIM_T + f] =
+                            frameIm[b];
+                }
+            }
+            return;
+        }
         List<Future<?>> futs = new ArrayList<>();
         for (int t = 0; t < threads; t++) {
             final int tt = t;
@@ -580,6 +657,48 @@ final class StemSeparator {
     private float[][] istft(float[] spec, float[] window,
                             float[][][] frames, ExecutorService pool,
                             int threads) throws Exception {
+        if (pool == null) {
+            Fft7680 fft = new Fft7680();
+            float[] frameIm = new float[N_FFT];
+            for (int job = 0; job < 2 * DIM_T; job++) {
+                int ch = job / DIM_T;
+                int f = job % DIM_T;
+                float[] frameRe = frames[ch][f];
+                Arrays.fill(frameRe, 0f);
+                Arrays.fill(frameIm, 0f);
+                int plane = ch * 2;
+                for (int b = 0; b < DIM_F; b++) {
+                    frameRe[b] = spec[(plane * DIM_F + b) * DIM_T + f];
+                    frameIm[b] =
+                            spec[((plane + 1) * DIM_F + b) * DIM_T + f];
+                }
+                for (int b = 1; b < N_FFT / 2; b++) {
+                    frameRe[N_FFT - b] = frameRe[b];
+                    frameIm[N_FFT - b] = -frameIm[b];
+                }
+                fft.transform(frameRe, frameIm, true);
+            }
+            float[][] out1 = new float[2][CHUNK + 2 * TRIM];
+            for (int ch = 0; ch < 2; ch++) {
+                float[] env = new float[CHUNK + 2 * TRIM];
+                for (int f = 0; f < DIM_T; f++) {
+                    int base = f * HOP;
+                    float[] frame = frames[ch][f];
+                    for (int i = 0; i < N_FFT; i++) {
+                        out1[ch][base + i] += frame[i] * window[i];
+                        env[base + i] += window[i] * window[i];
+                    }
+                }
+                for (int i = 0; i < out1[ch].length; i++) {
+                    if (env[i] > 1e-8f) out1[ch][i] /= env[i];
+                }
+            }
+            float[][] trimmed1 = new float[2][CHUNK];
+            for (int ch = 0; ch < 2; ch++) {
+                System.arraycopy(out1[ch], TRIM, trimmed1[ch], 0, CHUNK);
+            }
+            return trimmed1;
+        }
         // Inverse FFTs in parallel into per-frame buffers, then the
         // overlap-add (which has sequential dependencies) per channel.
         List<Future<?>> futs = new ArrayList<>();
