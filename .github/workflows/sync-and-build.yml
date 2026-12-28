@@ -9,6 +9,7 @@ on:
 permissions:
   contents: write
   issues: write
+  pull-requests: write
 concurrency:
   group: sync-and-build
 jobs:
@@ -20,36 +21,10 @@ jobs:
           fetch-depth: 0
       - name: Merge the original
         id: sync
-        run: |
-          git config user.name "ktv-sync"
-          git config user.email "ktv-sync@users.noreply.github.com"
-          git fetch -q https://github.com/UK-BreadEnjoyer/freya-ktv main
-          if git merge-base --is-ancestor FETCH_HEAD HEAD; then
-            echo "Nothing new."
-            if [ "${{ github.event_name }}" != "push" ]; then echo "build=no" >> "$GITHUB_OUTPUT"; exit 0; fi
-          else
-            git merge --no-commit --no-ff FETCH_HEAD || true
-            # Keep our own workflow files; the job token may not change them.
-            git rm -rqf --ignore-unmatch .github
-            git checkout HEAD -- .github
-            # web/index.html is a copy of the app page.
-            if git ls-files -u | grep -q 'web/index.html' && ! git ls-files -u | grep -q 'assets/index.html'; then
-              cp android/app/src/main/assets/index.html web/index.html && git add web/index.html
-            fi
-            if [ -n "$(git ls-files -u)" ]; then
-              echo "::error::The original changed the same lines as the downloader. Merge by hand."
-              echo "conflict=yes" >> "$GITHUB_OUTPUT"; exit 1
-            fi
-            git commit -qm "Merge original Freya KTV"
-            echo "merged=yes" >> "$GITHUB_OUTPUT"
-          fi
-          # A merge that silently dropped the downloader must never ship.
-          test -f android/app/src/main/java/com/cameron/ktvhost/VideoDownloader.java
-          grep -q 'youtubedl-android' android/app/build.gradle
-          grep -q 'downloadVideo' android/app/src/main/assets/index.html
-          test -f android/app/src/main/assets/ytdl-update.js
-          grep -q 'PrivateUpdater' android/app/src/main/java/com/cameron/ktvhost/MainActivity.java
-          echo "build=yes" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: scripts/sync.sh
       - uses: actions/setup-java@v4
         if: steps.sync.outputs.build == 'yes'
         with:
@@ -90,7 +65,9 @@ jobs:
           MERGED: ${{ steps.sync.outputs.merged }}
         run: |
           # Push only after a successful build, so a broken merge is retried and never kept.
-          if [ "$MERGED" = "yes" ]; then git push origin HEAD:main; fi
+          git push origin HEAD:main
+          # The original's update is in; the pull request branch is no longer needed.
+          git push origin --delete sync-incoming 2>/dev/null || true
           V=$(grep -oP 'versionName "\K[^"]+' android/app/build.gradle)
           TAG="v$V-ytdl.${{ github.run_number }}"
           cp android/app/build/outputs/apk/release/app-release.apk "freya-ktv-ytdl-$V.apk"

@@ -721,6 +721,11 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void openPrivateMerge() {
+            runOnUiThread(() -> updater.openMerge());
+        }
+
+        @JavascriptInterface
         public void installPrivateUpdate() {
             updater.install();
         }

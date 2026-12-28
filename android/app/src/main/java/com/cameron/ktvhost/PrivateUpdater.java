@@ -99,6 +99,10 @@ final class PrivateUpdater {
         if (repo.getResponseCode() == 404) {
             throw new IOException("The key works but cannot see freya_ktv_ytdl. Its resource owner or repository access excludes it.");
         }
+        if (conflictPending()) {
+            sendConflict();
+            return;
+        }
         String gradle = read(open(ORIGINAL_GRADLE, false, "GET"));
         String original = find(gradle, "versionName\\s+\"([^\"]+)\"");
         JSONObject release = latestRelease();
@@ -140,6 +144,10 @@ final class PrivateUpdater {
             if (!"completed".equals(now.getString("status"))) continue;
             if ("success".equals(now.optString("conclusion"))) {
                 prefs().edit().remove("failed").apply();
+                if (conflictPending()) {
+                    sendConflict();
+                    return false;
+                }
                 return true;
             }
             prefs().edit().putString("failed", version).apply();
@@ -148,6 +156,26 @@ final class PrivateUpdater {
         }
         send("error", "The build is taking a long time. Check again later.");
         return false;
+    }
+
+    /** The original's update clashed; it waits on the branch "sync-incoming" for a hand merge. */
+    private boolean conflictPending() throws Exception {
+        HttpURLConnection c = open(REPO + "/compare/main...sync-incoming", true, "GET");
+        if (c.getResponseCode() == 404) return false;
+        return new JSONObject(read(c)).optInt("ahead_by") > 0;
+    }
+
+    private void sendConflict() {
+        send("conflict", "The original's update clashes with the downloader. "
+                + "Open GitHub, tap Resolve conflicts, choose what to keep, then Merge. "
+                + "Come back and press Check for updates.");
+    }
+
+    void openMerge() {
+        Intent intent = new Intent(Intent.ACTION_VIEW,
+                Uri.parse("https://github.com/UK-BreadEnjoyer/freya_ktv_ytdl/pulls"));
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        activity.startActivity(intent);
     }
 
     private JSONObject latestRun() throws Exception {
