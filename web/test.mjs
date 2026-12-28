@@ -183,7 +183,7 @@ assert.ok(html.includes("https://api.piped.private.coffee"),
           "proven search instance present"); n++;
 assert.ok(html.includes('"https://com.cameron.ktvhost"'),
           "embed loads from app-ID origin"); n++;
-assert.ok(html.includes('APP_VERSION = "1.44"'), "version label current"); n++;
+assert.ok(html.includes('APP_VERSION = "1.46"'), "version label current"); n++;
 const embedPage = readFileSync(join(here, "yt-embed.html"), "utf8");
 assert.ok(embedPage.includes('APP_ORIGIN'), "embed sets origin identity"); n++;
 assert.ok(!/attempt === 2[\\s\\S]{0,80}plainFallback/.test(embedPage),
@@ -230,8 +230,7 @@ assert.ok(embedPage.includes("iv_load_policy"), "annotations off in embed"); n++
 
 assert.ok(html.includes("dragOffset"), "drag-to-scrub lyric sync"); n++;
 
-assert.ok(html.includes("offsetModeBtn") && html.includes("__ktvBack"),
-          "offset mode + back handling"); n++;
+assert.ok(html.includes("__ktvBack"), "back handling"); n++;
 
 assert.ok(html.includes("analyseLocalAudio") && html.includes("altTitle"),
           "local analysis + smart filename"); n++;
@@ -241,13 +240,41 @@ assert.ok(!/yt-dlp|youtube-dl|videoplayback|googlevideo/.test(html),
           "no download/rip endpoints"); n++;
 
 
-// Vocal percent (single source of truth, 1.44)
-eq(vocalGainsFromPercent(0, true), {mode:"stems", vocalGain:0, instGain:1, dry:0, wet:0});
-eq(vocalGainsFromPercent(100, true), {mode:"stems", vocalGain:1, instGain:1, dry:0, wet:0});
-eq(vocalGainsFromPercent(15, true).vocalGain, 0.15);
-eq(vocalGainsFromPercent(100, false), {mode:"centre", vocalGain:0, instGain:0, dry:1, wet:0});
-eq(vocalGainsFromPercent(0, false), {mode:"centre", vocalGain:0, instGain:0, dry:0, wet:0.9});
+// Vocal percent gain matrix (1.45 double-vocal / 100%-mute fix):
+// exactly one audible path at every percent, both modes.
+for (const pct of [0, 15, 50, 85, 100]) {
+  const st = vocalGainsFromPercent(pct, true);
+  eq([st.mode, st.path, st.vocalGain, st.instGain, st.dry, st.wet,
+      st.stemsAudible, st.originalAudible],
+     ["stems", "stems", pct/100, 1, 0, 0, true, false]);
+  const ce = vocalGainsFromPercent(pct, false);
+  eq([ce.mode, ce.path, ce.vocalGain, ce.instGain, ce.dry,
+      ce.stemsAudible, ce.originalAudible],
+     ["centre", "original", 0, 0, pct/100, false, true]);
+  assert.ok(Math.abs(ce.wet - (1-pct/100)*0.9) < 1e-9,
+            "centre wet at " + pct); n++;
+  // Never both paths, never neither path (silence bug).
+  assert.ok(st.stemsAudible !== st.originalAudible &&
+            ce.stemsAudible !== ce.originalAudible,
+            "single audible path at " + pct); n++;
+}
+// 100% stems = full singer + instrumental, NOT silence.
+eq(vocalGainsFromPercent(100, true).vocalGain, 1);
+eq(vocalGainsFromPercent(100, true).instGain, 1);
+// 0% stems = instrumental only, still audible.
+eq(vocalGainsFromPercent(0, true).instGain, 1);
 eq(vocalGainsFromPercent(150, true).vocalGain, 1);
+eq(vocalGainsFromPercent(-20, true).vocalGain, 0);
+// Source guards: no percent>=100 stem stop (the mute bug), original
+// silenced before stem sources start, gains set before start.
+assert.ok(!html.includes("vocalPercent >= 100"),
+          "stems never stopped at 100%"); n++;
+assert.ok(html.includes("dryGain.gain.value = 0") &&
+          html.indexOf("Silence the original BEFORE") <
+          html.indexOf("v.src.start"),
+          "original silenced before stems start"); n++;
+assert.ok(html.includes("gain.gain.value = gainValue"),
+          "stem gains set before start"); n++;
 eq(stemButtonLabel("missing", "none"), "Download AI vocal model (33 MB)");
 eq(stemButtonLabel("downloading:42", "none"), "Downloading AI model 42%");
 eq(stemButtonLabel("ready", "none"), "Separate vocals (AI)");
@@ -363,11 +390,41 @@ eq(romanizeLine("肆無忌憚", "Mandarin", realRoman), "sì wú jì dàn");
 for (const c of "啊畔肆惮裡") { assert.ok(realRoman.jyutping[c], "jyutping for " + c); n++; }
 eq(romanizeLine("塞納河畔", "Cantonese", realRoman), "coi3 naap6 ho4 bun6");
 
-// Bottom-bar vocals on/off toggle (1.42)
-assert.ok(html.includes('id="vocalsToggleBtn"'), "vocals toggle on bottom bar"); n++;
-assert.ok(html.indexOf('id="vocalsToggleBtn"') < html.indexOf('id="settingsBtn"'),
-          "vocals toggle before settings cog"); n++;
-assert.ok(html.includes("btn.disabled = !usable"), "vocals toggle disabled for YouTube"); n++;
+// Bottom-bar percentage steppers (1.46): vocal + volume boxes with
+// minus/plus, synced with settings; no +-s, script or X on the bar.
+const controlsHtml = html.slice(html.indexOf('id="controls"'),
+                                html.indexOf('id="settingsPanel"'));
+const settingsHtml = html.slice(html.indexOf('id="settingsPanel"'),
+                                html.indexOf('id="lyricsSyncPanel"'));
+for (const id of ["queueBtn","romanToggleBtn","restartBtn","nextBtn",
+                  "barVocalDownBtn","barVocalBox","barVocalVal",
+                  "barVocalUpBtn","barVolumeDownBtn","barVolumeVal",
+                  "barVolumeUpBtn","settingsBtn"]) {
+  assert.ok(controlsHtml.includes('id="'+id+'"'), "bottom bar has "+id); n++;
+}
+for (const id of ["offsetModeBtn","scriptBtn","exitPlayerBtn",
+                  "vocalsToggleBtn"]) {
+  assert.ok(!controlsHtml.includes('id="'+id+'"'),
+            "bottom bar has no "+id); n++;
+}
+assert.ok(settingsHtml.includes('id="scriptBtn"'),
+          "script switch in settings"); n++;
+assert.ok(settingsHtml.includes('id="tapSyncBtn"') &&
+          settingsHtml.includes('id="lyricsSyncBtn"'),
+          "lyric sync stays in settings"); n++;
+assert.ok(html.indexOf('id="restartBtn"') < html.indexOf('id="nextBtn"'),
+          "restart before skip"); n++;
+// Both steppers write through the single setters (sync by construction).
+assert.ok(html.includes('$("barVocalVal").textContent = vocalPercent') &&
+          html.includes('$("vocalVal").textContent = vocalPercent'),
+          "vocal percent syncs bar + settings"); n++;
+assert.ok(html.includes('$("barVolumeVal").textContent = volumePercent') &&
+          html.includes('$("volumeVal").textContent = volumePercent'),
+          "volume percent syncs bar + settings"); n++;
+assert.ok(html.includes('$("barVocalBox").onclick'),
+          "vocal box tap toggles 0/restore"); n++;
+assert.ok(html.includes("box.disabled = !usable"),
+          "vocal box disabled for YouTube"); n++;
 eq(micTogglePercent(100, 100), {percent:0, lastNonZero:100});
 eq(micTogglePercent(0, 15), {percent:15, lastNonZero:15});
 eq(micTogglePercent(0, 0), {percent:100, lastNonZero:100});
@@ -512,9 +569,9 @@ assert.ok(html.includes('id="vocalDownBtn"') && html.includes('id="vocalUpBtn"')
 assert.ok(!html.includes('id="vocalBtn"'), "settings vocal toggle removed (mic is truth)"); n++;
 assert.ok(html.indexOf('id="qrToggleBtn"') > html.indexOf('id="settingsPanel"'),
   "QR toggle lives in settings"); n++;
-const controlsHtml=html.slice(html.indexOf('id="controls"'), html.indexOf('id="settingsPanel"'));
-assert.ok(!controlsHtml.includes("qrToggleBtn"), "QR not in bottom bar"); n++;
-assert.ok(controlsHtml.indexOf('id="restartBtn"') < controlsHtml.indexOf('id="nextBtn"'),
+const barHtml146=html.slice(html.indexOf('id="controls"'), html.indexOf('id="settingsPanel"'));
+assert.ok(!barHtml146.includes("qrToggleBtn"), "QR not in bottom bar"); n++;
+assert.ok(barHtml146.indexOf('id="restartBtn"') < barHtml146.indexOf('id="nextBtn"'),
   "restart before skip"); n++;
 assert.ok(html.includes("function setVocalPercent"), "single vocal percent setter"); n++;
 assert.ok(html.includes("autoSeparate(song, 2)"), "new files auto-separate"); n++;

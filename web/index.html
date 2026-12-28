@@ -105,13 +105,25 @@ main{display:grid;grid-template-columns:210px 1fr 320px;gap:14px;padding:14px;al
 .centre-btn:focus,.centre-btn:focus-visible{outline:none;box-shadow:0 0 0 2px rgba(245,239,232,.7),0 0 18px rgba(245,239,232,.35)}
 #playPauseBtn{width:clamp(104px,17vw,168px);height:clamp(104px,17vw,168px)}
 /* Bottom big transparent icon bar */
-#controls{position:absolute;left:0;right:0;bottom:0;z-index:7;padding:14px 18px 18px;display:flex;align-items:center;justify-content:center;gap:clamp(10px,4vw,48px);background:linear-gradient(transparent,rgba(0,0,0,.72));transition:opacity .25s}
+#controls{position:absolute;left:0;right:0;bottom:0;z-index:7;padding:12px 10px 16px;display:flex;align-items:center;justify-content:center;gap:clamp(4px,1.6vw,22px);flex-wrap:wrap;background:linear-gradient(transparent,rgba(0,0,0,.72));transition:opacity .25s}
 #controls .icon-btn{min-width:64px;min-height:64px;border-radius:50%;background:transparent;color:#fff}
 #controls .icon-btn svg{width:34px;height:34px}
 #controls .icon-btn:disabled{opacity:.35}
 @media(hover:hover) and (pointer:fine){#controls .icon-btn:hover{background:rgba(255,122,0,.16)}}
 #controls .icon-btn:focus,#controls .icon-btn:focus-visible{outline:none}
 #player.hide-controls #controls,#player.hide-controls #centreControls,#player.hide-controls #nowPlaying{opacity:0;pointer-events:none}
+.bar-stepper{display:flex;align-items:center;gap:4px}
+.bar-stepper .step-btn{width:44px;height:56px;min-width:44px;border:1px solid rgba(245,239,232,.35);border-radius:12px;background:transparent;color:#fff;display:inline-flex;align-items:center;justify-content:center}
+.bar-stepper .step-btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.bar-stepper .step-btn:disabled{opacity:.35}
+.bar-stepper .step-box{width:60px;height:60px;border:2px solid var(--orange);border-radius:14px;background:rgba(255,122,0,.14);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#fff}
+.bar-stepper .step-box svg{width:20px;height:20px;fill:none;stroke:var(--orange2);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.bar-stepper .step-val{font-size:1rem;font-weight:800;color:var(--orange2);line-height:1}
+.bar-stepper .step-box.active{background:var(--orange);box-shadow:0 0 16px rgba(255,122,0,.65)}
+.bar-stepper .step-box.active svg{stroke:#140a00}
+.bar-stepper .step-box.active .step-val{color:#140a00}
+.bar-stepper .step-box:disabled{opacity:.4}
+.bar-stepper button:focus,.bar-stepper button:focus-visible{outline:none;box-shadow:0 0 0 2px rgba(245,239,232,.7),0 0 14px rgba(245,239,232,.35)}
 #player.hide-controls .centre-btn,#player.hide-controls #controls .icon-btn{pointer-events:none}
 #player.idle #controls,#player.idle #centreControls,#player.idle #nowPlaying{display:none}
 input[type=range]{accent-color:var(--orange);padding:0;border:none;background:transparent;width:100%}
@@ -195,7 +207,7 @@ details.import-options summary{color:var(--muted);cursor:pointer;padding:6px 0}
 <body>
 <header>
   <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-    <h1>Freya <span>KTV</span> <small style="color:var(--muted);font-size:.95rem">v1.44</small></h1>
+    <h1>Freya <span>KTV</span> <small style="color:var(--muted);font-size:.95rem">v1.46</small></h1>
     <button class="btn" id="checkUpdateBtn" type="button">Check for updates</button>
     <button class="ghost" id="downloadsBtn" type="button">Download settings</button>
     <span id="updateStatus" role="status" style="color:var(--muted)"></span>
@@ -335,13 +347,19 @@ details.import-options summary{color:var(--muted);cursor:pointer;padding:6px 0}
   <div id="controls">
     <button class="icon-btn" id="queueBtn" type="button" aria-label="Queue" title="Queue"></button>
     <button class="icon-btn" id="romanToggleBtn" type="button" aria-label="Toggle pinyin" title="Pinyin / Jyutping"></button>
-    <button class="icon-btn" id="scriptBtn" type="button" aria-label="Lyrics script: original, simplified or traditional" title="Simplified / Traditional" style="font-size:30px;font-weight:800">原</button>
     <button class="icon-btn" id="restartBtn" type="button" aria-label="Restart song" title="Restart"></button>
     <button class="icon-btn" id="nextBtn" type="button" aria-label="Next song" title="Next"></button>
-    <button class="icon-btn" id="offsetModeBtn" type="button" aria-label="Tap the line being sung to sync" title="Line sync" style="font-size:26px;font-weight:800">±s</button>
-    <button class="icon-btn active" id="vocalsToggleBtn" type="button" aria-label="Toggle vocals on or off" aria-pressed="true" title="Vocals on/off"></button>
+    <div class="bar-stepper" aria-label="Vocal volume">
+      <button class="step-btn" id="barVocalDownBtn" type="button" aria-label="Vocal volume down"></button>
+      <button class="step-box active" id="barVocalBox" type="button" aria-label="Toggle vocals on or off" aria-pressed="true" title="Vocals"><span id="barVocalIcon"></span><span class="step-val" id="barVocalVal">100%</span></button>
+      <button class="step-btn" id="barVocalUpBtn" type="button" aria-label="Vocal volume up"></button>
+    </div>
+    <div class="bar-stepper" aria-label="Volume">
+      <button class="step-btn" id="barVolumeDownBtn" type="button" aria-label="Volume down"></button>
+      <div class="step-box" title="Volume"><span id="barVolumeIcon"></span><span class="step-val" id="barVolumeVal">90%</span></div>
+      <button class="step-btn" id="barVolumeUpBtn" type="button" aria-label="Volume up"></button>
+    </div>
     <button class="icon-btn" id="settingsBtn" type="button" aria-label="Settings" title="Settings"></button>
-    <button class="icon-btn" id="exitPlayerBtn" type="button" aria-label="Exit player" title="Exit"></button>
   </div>
   <aside class="side-panel" id="settingsPanel" aria-label="Player settings">
     <button class="icon-btn panel-close" id="settingsCloseBtn" type="button" aria-label="Close settings"></button>
@@ -391,6 +409,8 @@ details.import-options summary{color:var(--muted);cursor:pointer;padding:6px 0}
       </div></div>
     <div class="row"><label>Lyrics display</label>
       <div class="toggle-row">
+        <button class="icon-btn" id="scriptBtn" type="button" aria-label="Lyrics script: original, simplified or traditional" title="Simplified / Traditional" style="font-size:28px;font-weight:800">原</button>
+        <span>Lyrics script</span>
         <button class="icon-btn" id="highlightBtn" type="button" aria-label="Toggle word by word highlight" title="Word / line highlight"></button>
         <button class="icon-btn" id="editLyricsBtn" type="button" aria-label="Edit lyrics" title="Edit lyrics"></button>
       </div>
@@ -1158,10 +1178,17 @@ function stepPercent(current, delta){
    Mic off = 0%, mic on = restore previous percent. */
 function vocalGainsFromPercent(percent, hasStems){
   const p = Math.max(0, Math.min(100, percent)) / 100;
+  /* Exactly ONE audible path. With stems, the stems are the song at
+     every percent including 100 (vocal p + instrumental 1) and the
+     original media element is silenced (dry=wet=0). Without stems,
+     only the original plays, centre-processed. Never both: original
+     + stems together is the echoing double-vocal bug. */
   if(hasStems)
-    return { mode:"stems", vocalGain:p, instGain:1, dry:0, wet:0 };
-  return { mode:"centre", vocalGain:0, instGain:0,
-           dry:p, wet:(1-p)*0.9 };
+    return { mode:"stems", path:"stems", vocalGain:p, instGain:1,
+             dry:0, wet:0, stemsAudible:true, originalAudible:false };
+  return { mode:"centre", path:"original", vocalGain:0, instGain:0,
+           dry:p, wet:(1-p)*0.9,
+           stemsAudible:false, originalAudible:true };
 }
 function micTogglePercent(percent, lastNonZero){
   if(percent > 0) return { percent: 0, lastNonZero: percent };
@@ -1271,13 +1298,17 @@ setIcon($("nextBtn"),"next"); setIcon($("restartBtn"),"restart"); setIcon($("qrT
 setIcon($("settingsBtn"),"gear"); setIcon($("queueBtn"),"queue");
 setIcon($("back10Btn"),"back10"); setIcon($("fwd10Btn"),"fwd10");
 setIcon($("settingsCloseBtn"),"exit"); setIcon($("queueCloseBtn"),"exit");
-setIcon($("highlightBtn"),"highlight"); setIcon($("vocalsToggleBtn"),"vocalOn");
+setIcon($("highlightBtn"),"highlight");
+setIcon($("barVocalDownBtn"),"minus"); setIcon($("barVocalUpBtn"),"plus");
+setIcon($("barVolumeDownBtn"),"minus"); setIcon($("barVolumeUpBtn"),"plus");
+$("barVocalIcon").innerHTML = ICONS.vocalOn;
+$("barVolumeIcon").innerHTML = ICONS.headphones;
 setIcon($("vocalDownBtn"),"minus"); setIcon($("vocalUpBtn"),"plus");
 setIcon($("volumeDownBtn"),"minus"); setIcon($("volumeUpBtn"),"plus");
 $("vocalBoxIcon").innerHTML = ICONS.vocalOn;
 $("volumeBoxIcon").innerHTML = ICONS.headphones;
 setIcon($("keyDownBtn"),"minus"); setIcon($("keyUpBtn"),"plus");
-setIcon($("editLyricsBtn"),"edit"); setIcon($("exitPlayerBtn"),"exit");
+setIcon($("editLyricsBtn"),"edit");
 setIcon($("playPauseBtn"),"play");
 $("romanToggleBtn").classList.add("active"); $("highlightBtn").classList.add("active");
 $("qrToggleBtn").classList.add("active");
@@ -2482,7 +2513,6 @@ function closePlayer(){
   if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
 }
 $("openPlayerBtn").onclick = openPlayer;
-$("exitPlayerBtn").onclick = closePlayer;
 $("exitIdleBtn").onclick = closePlayer;
 /* Queue finished + idle QR showing: first song added starts playing. */
 function maybeAutoPlay(){
@@ -2598,7 +2628,7 @@ async function playSong(song){
   }
   buildLyricsLines(song);
   try { if(!isYt(song)) bridge()?.stemTouch?.(stemKeyFor(song)); } catch(e){}
-  refreshStemUi(); refreshVocalsBtn();
+  refreshStemUi(); refreshVocalsBtn(); applyVocal();
   updateIdle(); renderAll();
   pendingChoices.get(song.id)?.provisional();
   ensureLyrics(song).then(() => analyseLocalAudio(song));
@@ -2635,7 +2665,7 @@ $("restartBtn").onclick = () => {
   else media.play().catch(()=>{});
   showControls();
 };
-media.addEventListener("play", () => { setIcon($("playPauseBtn"),"pause"); initAudioGraph(); syncStemPlayback(); showControls(); });
+media.addEventListener("play", () => { setIcon($("playPauseBtn"),"pause"); initAudioGraph(); applyVocal(); syncStemPlayback(); showControls(); });
 media.addEventListener("pause", () => { setIcon($("playPauseBtn"),"play"); stopStemNodes(); showControls(); });
 media.addEventListener("seeked", () => { if(stemNodes) startStemNodes(); });
 media.addEventListener("ratechange", () => { if(stemNodes) startStemNodes(); });
@@ -2673,12 +2703,15 @@ $("queueCloseBtn").onclick = () => togglePanel("");
 function setVolumePercent(p){
   volumePercent = stepPercent(p, 0);
   $("volumeVal").textContent = volumePercent + "%";
+  $("barVolumeVal").textContent = volumePercent + "%";
   media.volume = volumePercent/100;
   if(stemNodes) stemNodes.master.gain.value = volumePercent/100;
   if(isStream(byId(currentId))) ytCommand("volume", volumePercent);
 }
 $("volumeDownBtn").onclick = () => setVolumePercent(stepPercent(volumePercent, -5));
 $("volumeUpBtn").onclick = () => setVolumePercent(stepPercent(volumePercent, 5));
+$("barVolumeDownBtn").onclick = () => setVolumePercent(stepPercent(volumePercent, -5));
+$("barVolumeUpBtn").onclick = () => setVolumePercent(stepPercent(volumePercent, 5));
 media.volume = .9;
 
 /* Key only (playback speed removed: it messed up lyric sync).
@@ -2809,7 +2842,6 @@ document.addEventListener("click", e => {
 });
 /* ±s opens tap-the-line sync (scroll fine-tune removed: Cameron
    disliked it in practice). Fine tune is ±0.1s in settings. */
-$("offsetModeBtn").onclick = () => $("lyricsSyncBtn").click();
 function seekToTime(sec){
   const song = byId(currentId); if(!song) return;
   const t = Math.max(0, sec);
@@ -2885,6 +2917,7 @@ let audioCtx = null, dryGain = null, wetGain = null;
 let stemBuffers = null;      // {songId, vocal, inst}
 let stemNodes = null;        // {vocalSrc, instSrc, vocalGain, instGain, master}
 let stemStartCtx = 0, stemStartOffset = 0, stemLoadingFor = null;
+let stemGeneration = 0; // stale stem sets can never overlap a new set
 function initAudioGraph(){
   if(audioCtx) { audioCtx.resume().catch(()=>{}); return; }
   try {
@@ -2906,39 +2939,48 @@ function hasStemsForCurrent(){
   return !!(stemBuffers && stemBuffers.songId === currentId);
 }
 function stopStemNodes(){
+  stemGeneration++;
   if(!stemNodes) return;
-  for(const src of [stemNodes.vocalSrc, stemNodes.instSrc]){
-    try { src.stop(); } catch(e){}
-    try { src.disconnect(); } catch(e){}
+  const nodes = stemNodes; stemNodes = null;
+  for(const node of [nodes.vocalSrc, nodes.instSrc,
+                     nodes.vocalGain, nodes.instGain, nodes.master]){
+    try { if(node.stop) node.stop(); } catch(e){}
+    try { node.disconnect(); } catch(e){}
   }
-  stemNodes = null;
 }
 function startStemNodes(){
   if(!audioCtx || !hasStemsForCurrent() || media.paused) return;
   stopStemNodes();
+  const gen = stemGeneration;
+  /* Silence the original BEFORE stem sources start: one path only. */
+  if(dryGain) dryGain.gain.value = 0;
+  if(wetGain) wetGain.gain.value = 0;
+  const g = vocalGainsFromPercent(vocalPercent, true);
   const master = audioCtx.createGain();
   master.gain.value = volumePercent/100;
   master.connect(audioCtx.destination);
-  const mk = (buffer) => {
+  const mk = (buffer, gainValue) => {
     const src = audioCtx.createBufferSource();
     src.buffer = buffer;
     src.playbackRate.value = media.playbackRate || 1;
     const gain = audioCtx.createGain();
+    gain.gain.value = gainValue; // set before start, never full-blast
     src.connect(gain); gain.connect(master);
     return {src, gain};
   };
-  const v = mk(stemBuffers.vocal), i = mk(stemBuffers.inst);
+  const v = mk(stemBuffers.vocal, g.vocalGain);
+  const i = mk(stemBuffers.inst, g.instGain);
   stemNodes = {vocalSrc:v.src, instSrc:i.src, vocalGain:v.gain,
                instGain:i.gain, master};
   const offset = Math.max(0, Math.min(media.currentTime || 0,
                                       stemBuffers.vocal.duration - 0.05));
+  if(gen !== stemGeneration){ stopStemNodes(); return; }
   v.src.start(0, offset); i.src.start(0, offset);
   stemStartCtx = audioCtx.currentTime;
   stemStartOffset = offset;
-  applyVocal();
 }
 function syncStemPlayback(){
-  if(vocalPercent >= 100 || !hasStemsForCurrent()){ stopStemNodes(); return; }
+  if(!hasStemsForCurrent()){ stopStemNodes(); return; }
   if(media.paused){ stopStemNodes(); return; }
   if(!stemNodes){ startStemNodes(); return; }
   const expected = stemStartOffset +
@@ -3111,12 +3153,18 @@ $("stemBtn").onclick = async () => {
 function applyVocal(){
   if(!audioCtx) return;
   const g = vocalGainsFromPercent(vocalPercent, hasStemsForCurrent());
+  /* Original path gains first: in stems mode this silences the media
+     element (dry=wet=0) so it can never double the stem vocal. */
   dryGain.gain.value = g.dry;
   wetGain.gain.value = g.wet;
-  if(g.mode === "stems" && vocalPercent < 100){
+  if(g.mode === "stems"){
+    /* Stems are the song at EVERY percent: 100 = full singer +
+       instrumental, 0 = instrumental only. Never stop stems at 100
+       while the original is muted - that was total silence. */
     if(stemNodes){
       stemNodes.vocalGain.gain.value = g.vocalGain;
       stemNodes.instGain.gain.value = g.instGain;
+      stemNodes.master.gain.value = volumePercent/100;
     } else syncStemPlayback();
   } else stopStemNodes();
 }
@@ -3126,7 +3174,10 @@ function setVocalPercent(p){
   vocalPercent = stepPercent(p, 0);
   if(vocalPercent > 0) lastNonZeroVocal = vocalPercent;
   $("vocalVal").textContent = vocalPercent + "%";
+  $("barVocalVal").textContent = vocalPercent + "%";
   $("vocalBoxIcon").innerHTML =
+    vocalPercent > 0 ? ICONS.vocalOn : ICONS.vocal;
+  $("barVocalIcon").innerHTML =
     vocalPercent > 0 ? ICONS.vocalOn : ICONS.vocal;
   refreshVocalsBtn();
   initAudioGraph(); applyVocal();
@@ -3135,16 +3186,21 @@ $("vocalDownBtn").onclick = () =>
   setVocalPercent(stepPercent(vocalPercent, -5));
 $("vocalUpBtn").onclick = () =>
   setVocalPercent(stepPercent(vocalPercent, 5));
+$("barVocalDownBtn").onclick = () =>
+  setVocalPercent(stepPercent(vocalPercent, -5));
+$("barVocalUpBtn").onclick = () =>
+  setVocalPercent(stepPercent(vocalPercent, 5));
 function refreshVocalsBtn(){
-  const btn = $("vocalsToggleBtn"), song = byId(currentId);
+  const box = $("barVocalBox"), song = byId(currentId);
   const usable = !!song && !isStream(song);
   const on = vocalPercent > 0;
-  btn.disabled = !usable;
-  btn.classList.toggle("active", usable && on);
-  btn.setAttribute("aria-pressed", String(on));
-  setIcon(btn, on ? "vocalOn" : "vocal");
+  box.disabled = !usable;
+  $("barVocalDownBtn").disabled = !usable;
+  $("barVocalUpBtn").disabled = !usable;
+  box.classList.toggle("active", usable && on);
+  box.setAttribute("aria-pressed", String(on));
 }
-$("vocalsToggleBtn").onclick = () => {
+$("barVocalBox").onclick = () => {
   if(isStream(byId(currentId)) || !currentId) return; // disabled state says it; no pop-up
   const next = micTogglePercent(vocalPercent, lastNonZeroVocal);
   lastNonZeroVocal = next.lastNonZero;
@@ -3518,7 +3574,7 @@ window.addEventListener("message", e => {
 
 
 /* ---------- App updates (public GitHub repo, no token) ---------- */
-const APP_VERSION = "1.44", APP_VERSION_CODE = 45;
+const APP_VERSION = "1.46", APP_VERSION_CODE = 47;
 const UPDATE_REPO = "UK-BreadEnjoyer/freya-ktv";
 function cmpVer(a,b){ const pa=String(a).replace(/^v/,"").split(".").map(Number), pb=String(b).replace(/^v/,"").split(".").map(Number);
   for(let i=0;i<Math.max(pa.length,pb.length);i++){ const d=(pa[i]||0)-(pb[i]||0); if(d) return d; } return 0; }
