@@ -118,6 +118,7 @@ public class MainActivity extends Activity {
     private WebView webView;
     private StemSeparator stemSeparator;
     private VideoDownloader downloader;
+    private PrivateUpdater updater;
 
     // Per guest request: lyrics/download status polled by the phone.
     private final Map<String, String> requestStatus = Collections.synchronizedMap(
@@ -200,6 +201,19 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
 
         webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                // Private copy updater, injected so index.html stays as the original's.
+                if (!"file:///android_asset/index.html".equals(url)) return;
+                try (InputStream in = getAssets().open("ytdl-update.js")) {
+                    ByteArrayOutputStream out = new ByteArrayOutputStream();
+                    byte[] buf = new byte[4096];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    view.evaluateJavascript(out.toString("UTF-8"), null);
+                } catch (IOException ignored) { }
+            }
+
             @Override
             public WebResourceResponse shouldInterceptRequest(
                     WebView view, WebResourceRequest request) {
@@ -355,6 +369,7 @@ public class MainActivity extends Activity {
             }
         });
 
+        updater = new PrivateUpdater(this, webView);
         webView.addJavascriptInterface(new Bridge(), "KtvHost");
         handleImportIntent(getIntent());
         webView.loadUrl("file:///android_asset/index.html");
@@ -691,6 +706,23 @@ public class MainActivity extends Activity {
                             Context.RECEIVER_EXPORTED);
                 } catch (Exception ignored) { }
             });
+        }
+
+        // ---- Private copy updates ----
+
+        @JavascriptInterface
+        public void checkPrivateUpdate(boolean manual) {
+            updater.check(manual);
+        }
+
+        @JavascriptInterface
+        public void setUpdateKey() {
+            updater.askKey();
+        }
+
+        @JavascriptInterface
+        public void installPrivateUpdate() {
+            updater.install();
         }
 
         // ---- YouTube downloads ----

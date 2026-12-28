@@ -66,4 +66,7 @@ dependencies {
 android.packagingOptions.jniLibs.useLegacyPackaging = true
 // Always newer than the previous build, even when upstream's number is unchanged.
 def build = System.getenv("YTDL_BUILD")
-if (build) android.defaultConfig.versionCode = android.defaultConfig.versionCode * 1000 + build.toInteger()
+if (build) {
+    android.defaultConfig.versionCode = android.defaultConfig.versionCode * 1000 + build.toInteger()
+    android.defaultConfig.resValue "string", "ytdl_build", build
+}

@@ -1,10 +1,8 @@
 # Private copy of Freya KTV with YouTube downloads.
-# Twice an hour: merge new commits from the original, then build and release if anything changed.
+# Started by the app: merge new commits from the original, then build and release.
 # Nothing is ever written back to the original repository.
 name: Sync and build
 on:
-  schedule:
-    - cron: '7,37 * * * *'
   push:
     branches: [main]
   workflow_dispatch:
@@ -28,7 +26,7 @@ jobs:
           git fetch -q https://github.com/UK-BreadEnjoyer/freya-ktv main
           if git merge-base --is-ancestor FETCH_HEAD HEAD; then
             echo "Nothing new."
-            if [ "${{ github.event_name }}" = "schedule" ]; then echo "build=no" >> "$GITHUB_OUTPUT"; exit 0; fi
+            if [ "${{ github.event_name }}" != "push" ]; then echo "build=no" >> "$GITHUB_OUTPUT"; exit 0; fi
           else
             git merge --no-commit --no-ff FETCH_HEAD || true
             # Keep our own workflow files; the job token may not change them.
@@ -49,7 +47,8 @@ jobs:
           test -f android/app/src/main/java/com/cameron/ktvhost/VideoDownloader.java
           grep -q 'youtubedl-android' android/app/build.gradle
           grep -q 'downloadVideo' android/app/src/main/assets/index.html
-          grep -q 'const UPDATE_REPO = "";' android/app/src/main/assets/index.html
+          test -f android/app/src/main/assets/ytdl-update.js
+          grep -q 'PrivateUpdater' android/app/src/main/java/com/cameron/ktvhost/MainActivity.java
           echo "build=yes" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v4
         if: steps.sync.outputs.build == 'yes'
