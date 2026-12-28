@@ -181,6 +181,7 @@ details.import-options summary{color:var(--muted);cursor:pointer;padding:6px 0}
   <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
     <h1>Freya <span>KTV</span> <small style="color:var(--muted);font-size:.95rem">v1.43</small></h1>
     <button class="btn" id="checkUpdateBtn" type="button">Check for updates</button>
+    <button class="ghost" id="downloadsBtn" type="button">Download settings</button>
     <span id="updateStatus" role="status" style="color:var(--muted)"></span>
     <span id="updateAction"></span>
   </div>
@@ -253,8 +254,8 @@ details.import-options summary{color:var(--muted);cursor:pointer;padding:6px 0}
       <button class="ghost" id="ytSaveKeyBtn" type="button">Save key</button>
     </div>
   </details>
-  <p id="ytNote">Songs stream in the official YouTube embed &mdash; nothing is downloaded.
-  This app's WebView cannot use Brave's ad-blocking, so ads may show in the embed.
+  <p id="ytNote">Queued videos are downloaded (see Download settings) and played from the saved file.
+  Songs play only from the downloaded file.
   <button class="ghost" id="braveSearchBtn" type="button">Open in Brave</button>
   plays on youtube.com with Brave Shields instead, but the queue and lyrics overlay
   will not follow there.</p>
@@ -300,6 +301,7 @@ details.import-options summary{color:var(--muted);cursor:pointer;padding:6px 0}
     <div class="qr-url" id="idleQrUrl"></div>
     <button class="btn" id="exitIdleBtn" type="button">Exit player</button>
   </div>
+  <div id="waitBox" role="status" style="display:none;position:absolute;left:0;right:0;bottom:30%;z-index:5;text-align:center;font-size:1.8rem;font-weight:800;color:var(--orange2)"></div>
   <div id="lyricsBox">
     <div id="dragOffset" style="display:none;color:var(--orange2);font-weight:800;font-size:1.2rem"></div>
     <div id="prevLine"></div>
@@ -373,6 +375,7 @@ details.import-options summary{color:var(--muted);cursor:pointer;padding:6px 0}
     <h3>Song</h3>
     <div class="row">
       <button class="ghost" id="editMetaBtn" type="button">Edit name / artist</button>
+      <button class="ghost" id="playerDownloadsBtn" type="button">Download settings</button>
       <button class="ghost hidden" id="braveBtn" type="button">Open in Brave</button>
       <button class="ghost hidden" id="copyLinkBtn" type="button">Copy YouTube link</button>
       <button class="ghost" id="companionBtn" type="button">Copy Now Playing screen link</button>
@@ -403,6 +406,39 @@ details.import-options summary{color:var(--muted);cursor:pointer;padding:6px 0}
     <div id="candidateList"></div>
     <div class="modal-actions">
       <button class="ghost" id="chooserSkip" type="button">No lyrics</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="qualityModal" role="dialog" aria-modal="true" aria-labelledby="qualityTitle">
+  <div class="modal-card">
+    <h2 id="qualityTitle">Download quality</h2>
+    <p id="qualityText" style="color:var(--muted)"></p>
+    <div id="qualityList"></div>
+  </div>
+</div>
+
+<div class="modal" id="downloadsModal" role="dialog" aria-modal="true" aria-labelledby="downloadsTitle">
+  <div class="modal-card">
+    <h2 id="downloadsTitle">Download settings</h2>
+    <p><label>Save videos to
+      <select id="dlLocation">
+        <option value="app">Inside the app</option>
+        <option value="folder">A folder on this device</option>
+      </select></label></p>
+    <p><span id="dlFolderName" style="color:var(--muted)"></span>
+      <button class="ghost" id="dlPickFolder" type="button">Choose folder</button></p>
+    <p><label>Default quality
+      <select id="dlQuality">
+        <option value="1080">1080p</option><option value="720">720p</option>
+        <option value="480">480p</option><option value="360">360p</option>
+      </select></label></p>
+    <p><label style="flex-direction:row;gap:10px;align-items:center">
+      <input id="dlAsk" type="checkbox"> Ask me the quality for songs I queue here</label></p>
+    <p id="dlUsage" style="color:var(--muted)"></p>
+    <div class="modal-actions">
+      <button class="ghost" id="dlDeleteAll" type="button">Delete all downloads</button>
+      <button class="btn" id="dlClose" type="button">Done</button>
     </div>
   </div>
 </div>
@@ -1066,6 +1102,7 @@ function refreshQr(){
   $("qrBox").style.display = (qrVisible && currentId) ? "" : "none";
 }
 function pollRequests(){
+  pollLyricPicks();
   let reqs;
   try { reqs = parseBridgeJson(bridge()?.getPendingRequests?.()); } catch(e){ return; }
   if(!Array.isArray(reqs)) return;
@@ -1073,6 +1110,8 @@ function pollRequests(){
     if(r.youtube && isValidVideoId(r.youtube.videoId)){
       ensureYtSong(r.youtube).then(song => {
         if(!song) return;
+        trackRequest(r.requestId, song);
+        guestDownload(song, r.quality);   // chosen on the phone, never ask the host
         queue.push(song.id); saveQueue(); renderQueue(); maybeAutoPlay();
         toast((r.name ? r.name + " added: " : "Guest added: ") + song.title);
         ensureLyrics(song); autoSeparate(song);
@@ -1081,12 +1120,197 @@ function pollRequests(){
     }
     const song = songs.find(s => s.id === (r.songId || r.id));
     if(!song) continue;
+    trackRequest(r.requestId, song);
+    if(isYt(song)) guestDownload(song, r.quality);
     queue.push(song.id);
     toast((r.name ? r.name + " added: " : "Guest added: ") + song.title);
     ensureLyrics(song);   // deferred fetch starts on first queue
   }
   if(reqs.length){ saveQueue(); renderQueue(); maybeAutoPlay(); }
 }
+
+/* ---------- Guest request status (lyrics + download shown on the phone) ---------- */
+const guestRequests = new Map();   // requestId -> {songId, status}
+function hasGuests(songId){
+  return [...guestRequests.values()].some(g => g.songId === songId);
+}
+function trackRequest(requestId, song){
+  if(!requestId) return;
+  guestRequests.set(requestId, { songId: song.id, status: { song: song.title, lyrics: "searching" } });
+  if(guestRequests.size > 100) guestRequests.delete(guestRequests.keys().next().value);
+  if(pendingChoices.has(song.id))
+    publish(song.id, { lyrics: "choose", options: pendingChoices.get(song.id).options });
+  else if(song.lyrics) publish(song.id, { lyrics: "ready" });
+  else if(song.lyricsChecked) publish(song.id, { lyrics: "none" });
+  else publish(song.id, {});
+}
+function publish(songId, patch){
+  for(const [id, g] of guestRequests){
+    if(g.songId !== songId) continue;
+    Object.assign(g.status, patch);
+    g.status.song = byId(songId)?.title || g.status.song;
+    bridge()?.setRequestStatus?.(id, JSON.stringify(g.status));
+  }
+}
+function pollLyricPicks(){
+  const picks = parseBridgeJson(bridge()?.getPendingLyricPicks?.());
+  if(!Array.isArray(picks)) return;
+  for(const p of picks){
+    const g = guestRequests.get(p.id);
+    const pending = g && pendingChoices.get(g.songId);
+    if(!pending || !(p.index >= -1 && p.index < pending.candidates.length)) continue;
+    pending.finish(p.index < 0 ? null : pending.candidates[p.index]);
+  }
+}
+
+/* ---------- YouTube downloads ---------- */
+const videoStates = {};   // videoId -> {state, percent}
+function videoStatus(videoId){
+  try { return parseBridgeJson(bridge()?.videoStatus?.(videoId)) || { state: "none" }; }
+  catch(e){ return { state: "none" }; }
+}
+function downloadSettings(){
+  try {
+    return parseBridgeJson(bridge()?.getDownloadSettings?.()) ||
+      { auto: false, quality: 1080, ask: false };
+  } catch(e){ return { auto: false, quality: 1080, ask: false }; }
+}
+function dlLabel(song){
+  const v = videoStates[song.youtubeId] || (videoStates[song.youtubeId] = videoStatus(song.youtubeId));
+  if(v.state === "ready") return " · Downloaded";
+  if(v.state === "downloading") return " · Downloading " + (v.percent || 0) + "%";
+  if(v.state === "queued") return " · Waiting to download";
+  if(v.state === "error") return " · Download failed";
+  return "";
+}
+function startDownload(song, quality){
+  if(!bridge()?.downloadVideo) return;
+  bridge().downloadVideo(song.youtubeId, quality,
+    ((song.artist ? song.artist + " - " : "") + song.title));
+}
+function guestDownload(song, quality){
+  const st = downloadSettings();
+  const q = quality > 0 ? quality : st.quality;
+  const v = videoStatus(song.youtubeId);
+  if(v.state === "ready" && v.quality >= q) publish(song.id, { download: { state: "ready" } });
+  else startDownload(song, q);
+}
+let qualityPrompts = Promise.resolve(), qualityResolve = null;
+function closeQuality(value){
+  $("qualityModal").classList.remove("open");
+  if(qualityResolve){ qualityResolve(value); qualityResolve = null; }
+}
+function askQuality(song, preferred){
+  return new Promise(resolve => {
+    qualityResolve = resolve;
+    $("qualityText").textContent = song.title + (song.artist ? " - " + song.artist : "");
+    $("qualityList").innerHTML = [1080,720,480,360].map(q =>
+      '<button type="button" class="candidate" data-q-pick="' + q + '"><b>' + q + 'p</b>' +
+      (q === preferred ? '<small>Default</small>' : '') + '</button>').join("");
+    for(const b of $("qualityList").querySelectorAll("[data-q-pick]"))
+      b.onclick = () => closeQuality(Number(b.dataset.qPick));
+    $("qualityModal").classList.add("open");
+    $("qualityList").querySelector('[data-q-pick="' + preferred + '"]')?.focus();
+  });
+}
+/* Host queued a YouTube song: ask (if wanted) then download. */
+function hostDownload(song){
+  if(!isYt(song)) return;
+  const needed = () => {
+    const state = videoStatus(song.youtubeId).state;
+    return !["ready","downloading","queued"].includes(state);
+  };
+  if(!needed()) return;
+  deciding.add(song.id);   // the player waits for this answer
+  qualityPrompts = qualityPrompts.then(async () => {
+    if(needed()){
+      const st = downloadSettings();
+      const q = st.ask ? await askQuality(song, st.quality) : st.quality;
+      startDownload(song, q || st.quality);
+    }
+  }).catch(()=>{}).then(() => { deciding.delete(song.id); resumeWaiting(song.id); });
+}
+/* A song whose video is on its way waits for it rather than streaming. */
+const deciding = new Set();
+let waitingFor = null;
+function stillComing(song){
+  return deciding.has(song.id) ||
+    ["downloading","queued"].includes(videoStatus(song.youtubeId).state);
+}
+function showWaiting(song){
+  const on = !!song && waitingFor === song.id;
+  $("waitBox").style.display = on ? "" : "none";
+  $("lyricsBox").style.visibility = on ? "hidden" : "";
+  if(!on) return;
+  const v = videoStatus(song.youtubeId);
+  $("waitBox").textContent = v.state === "downloading"
+    ? "Downloading video " + (v.percent || 0) + "%"
+    : v.state === "error" ? "Download failed - tap here to try again, or Next to skip"
+    : "Waiting to download";
+  $("waitBox").onclick = () => {
+    if(videoStatus(song.youtubeId).state !== "error") return;
+    startDownload(song, downloadSettings().quality);
+    showWaiting(song);
+  };
+}
+function resumeWaiting(songId){
+  if(waitingFor !== songId) return;
+  const song = byId(songId);
+  if(!song || currentId !== songId) return;
+  if(videoStatus(song.youtubeId).state === "ready") playSong(song);
+  else showWaiting(song);
+}
+let dlRenderTimer = null;
+window.__ktvVideoProgress = info => {
+  const before = videoStates[info.videoId];
+  videoStates[info.videoId] = { state: info.state, percent: info.percent };
+  const song = songs.find(s => isYt(s) && s.youtubeId === info.videoId);
+  if(song) publish(song.id, { download: { state: info.state, percent: info.percent } });
+  if(info.state === "error") toast("Download failed: " + info.message);
+  if(song) resumeWaiting(song.id);
+  else if(info.state === "ready" && info.message) toast(info.message);
+  if($("downloadsModal").classList.contains("open") && info.state !== "downloading") showDownloadSettings();
+  // Percent ticks often; redraw at most once a second so taps are not swallowed.
+  if(!before || before.state !== info.state){ renderSongs(); renderQueue(); }
+  else if(!dlRenderTimer)
+    dlRenderTimer = setTimeout(() => { dlRenderTimer = null; renderQueue(); }, 1000);
+};
+function fmtBytes(n){
+  return n >= 1e9 ? (n/1e9).toFixed(1) + " GB" : Math.round((n||0)/1e6) + " MB";
+}
+function showDownloadSettings(){
+  const st = downloadSettings();
+  $("dlAsk").checked = !!st.ask;
+  $("dlQuality").value = String(st.quality);
+  $("dlLocation").value = st.location || "app";
+  const folder = st.location === "folder";
+  $("dlPickFolder").classList.toggle("hidden", !folder);
+  $("dlFolderName").textContent = folder
+    ? (st.folderName ? "Folder: " + st.folderName : "No folder chosen yet (saving inside the app).") : "";
+  $("dlUsage").textContent = (st.count || 0) + " downloaded videos, " + fmtBytes(st.bytes);
+  $("downloadsModal").classList.add("open");
+}
+function saveDownloadSettings(patch){
+  bridge()?.setDownloadSettings?.(JSON.stringify(patch));
+  showDownloadSettings();
+}
+$("downloadsBtn").onclick = showDownloadSettings;
+$("playerDownloadsBtn").onclick = showDownloadSettings;
+$("dlClose").onclick = () => $("downloadsModal").classList.remove("open");
+$("dlAsk").onchange = e => saveDownloadSettings({ ask: e.target.checked });
+$("dlQuality").onchange = e => saveDownloadSettings({ quality: Number(e.target.value) });
+$("dlLocation").onchange = e => {
+  saveDownloadSettings({ location: e.target.value });
+  if(e.target.value === "folder" && !downloadSettings().folderName) bridge()?.pickDownloadFolder?.();
+};
+$("dlPickFolder").onclick = () => bridge()?.pickDownloadFolder?.();
+window.__ktvDownloadSettingsChanged = showDownloadSettings;
+$("dlDeleteAll").onclick = () => {
+  if(!confirm("Delete all downloaded videos? Songs stay in the library and will stream.")) return;
+  bridge()?.deleteAllVideos?.();
+  showDownloadSettings();
+};
+
 setInterval(pollRequests, 2000);
 setInterval(refreshQr, 5000);
 
@@ -1354,7 +1578,7 @@ function renderSongs(){
     '<article class="song"><h3>' + esc(s.title) + '</h3>' +
     '<div class="artist">' + esc(s.artist || "Unknown artist") + '</div>' +
     '<div class="meta"><span class="tag">' + esc(s.language) + '</span>' +
-    (isYt(s) ? '<span class="tag">YouTube</span>' : "") +
+    (isYt(s) ? '<span class="tag">YouTube' + esc(dlLabel(s)) + '</span>' : "") +
     '<span class="tag dim">' + esc(s.folder || "") + '</span>' +
     (s.duration ? '<span class="tag dim">' + fmtTime(s.duration) + '</span>' : "") +
     (s.lyrics ? '<span class="tag dim">Lyrics</span>' : "") +
@@ -1382,14 +1606,15 @@ function renderSongs(){
 function byId(id){ return songs.find(s=>s.id===id); }
 async function songAction(act, id){
   const s = byId(id); if(!s) return;
-  if(act === "queue"){ queue.push(id); saveQueue(); renderQueue(); maybeAutoPlay(); toast("Queued: " + s.title); ensureLyrics(s); autoSeparate(s); }
-  else if(act === "play"){ queue.unshift(id); saveQueue(); renderQueue(); ensureLyrics(s); autoSeparate(s); openPlayer(); playNext(); }
+  if(act === "queue"){ hostDownload(s); queue.push(id); saveQueue(); renderQueue(); maybeAutoPlay(); toast("Queued: " + s.title); ensureLyrics(s); autoSeparate(s); }
+  else if(act === "play"){ hostDownload(s); queue.unshift(id); saveQueue(); renderQueue(); ensureLyrics(s); autoSeparate(s); openPlayer(); playNext(); }
   else if(act === "lyrics"){ openLyricsEditor(s); }
   else if(act === "edit"){ openEditMeta(s); }
   else if(act === "delete"){
     if(!confirm("Delete \"" + s.title + "\" from this device?")) return;
     songs = songs.filter(x=>x.id!==id);
     queue = queue.filter(q=>q!==id);
+    if(isYt(s)) bridge()?.deleteVideo?.(s.youtubeId);
     await idbDelete(id); saveQueue(); syncCatalogue(); renderAll();
   }
 }
@@ -1407,7 +1632,7 @@ function renderQueue(){
   $("queueList").innerHTML = queue.map((id,i) => {
     const s = byId(id);
     return '<div class="queue-item"><div class="qtext"><b>' + (i+1) + ". " + esc(s.title) +
-      '</b><span>' + esc(s.artist || "") + (isYt(s) ? " · YouTube" : "") + '</span></div>' +
+      '</b><span>' + esc(s.artist || "") + (isYt(s) ? " · YouTube" + dlLabel(s) : "") + '</span></div>' +
       '<button type="button" class="icon-btn" data-q="up" data-i="'+i+'" aria-label="Move up">'+ICONS.up+'</button>' +
       '<button type="button" class="icon-btn" data-q="down" data-i="'+i+'" aria-label="Move down">'+ICONS.down+'</button>' +
       '<button type="button" class="icon-btn" data-q="remove" data-i="'+i+'" aria-label="Remove from queue">'+ICONS.remove+'</button></div>';
@@ -1427,7 +1652,7 @@ function renderPlayerQueue(){
   el.innerHTML = queue.length ? queue.map((id,i) => {
     const s = byId(id); if(!s) return "";
     return '<div class="queue-item"><div class="qtext"><b>' + (i+1) + ". " + esc(s.title) +
-      '</b><span>' + esc(s.artist || "") + (isYt(s) ? " · YouTube" : "") + '</span></div></div>';
+      '</b><span>' + esc(s.artist || "") + (isYt(s) ? " · YouTube" + dlLabel(s) : "") + '</span></div></div>';
   }).join("") : '<div class="empty">Queue is empty. Scan the QR code to add songs.</div>';
 }
 function renderBrowse(){
@@ -1482,8 +1707,10 @@ async function ensureLyrics(song, force, exact, manual){
       return;
     }
   }
-  if(song.lyrics && !force) return;
-  if(!shouldRetryLyrics(song, Date.now(), force)) return;
+  if(song.lyrics && !force){ publish(song.id, { lyrics: "ready" }); return; }
+  if(!shouldRetryLyrics(song, Date.now(), force)){
+    publish(song.id, { lyrics: song.lyrics ? "ready" : "none" }); return;
+  }
   lyricsInFlight.add(song.id);
   try {
     const combos = lyricsSearchCombos(song, exact);
@@ -1503,7 +1730,7 @@ async function ensureLyrics(song, force, exact, manual){
                                           (song.id === currentId ? currentDurationSec() : 0));
     let chosen = confident;
     if(!chosen && withLyrics.length)
-      chosen = await showChooser(song, withLyrics.slice(0, 8));
+      chosen = await (manual ? showChooser : chooseLyrics)(song, withLyrics.slice(0, 8));
     else if(!chosen && manual)
       // Manual search must always show the search UI, even with no
       // results - previously this silently did nothing visible.
@@ -1511,6 +1738,10 @@ async function ensureLyrics(song, force, exact, manual){
         "No lyrics found for \"" + song.title + "\"" +
         (song.artist ? " by " + song.artist : "") +
         ". Check the names and search again:");
+    if(chosen === undefined && !confident && withLyrics.length) return;
+    if(song.provisionalLyrics){ song.lyrics = ""; song.provisionalLyrics = false; song.romanCache = null; }
+    // Lyrics typed in by hand while we were waiting for a pick win.
+    if(song.lyrics && !force){ publish(song.id, { lyrics: "ready", options: [] }); return; }
     song.lyricsTryAt = Date.now();
     // Only mark checked when lyrics landed or the user explicitly
     // skipped a chooser that had candidates. A no-result search
@@ -1527,12 +1758,14 @@ async function ensureLyrics(song, force, exact, manual){
     } else if(manual && !withLyrics.length){
       toast("No lyrics found - check artist and song name");
     }
+    publish(song.id, { lyrics: song.lyrics ? "ready" : "none", options: [] });
     await idbPut(song); renderAll(); syncCatalogue();
     if(song.id === currentId){ buildLyricsLines(song); refreshNowPlaying(song); }
   } catch(e){
     song.lyricsTryAt = Date.now();
     song.lyricsChecked = false;
     idbPut(song).catch(()=>{});
+    publish(song.id, { lyrics: "failed" });
     const busy = /429/.test(e.message);
     setStatus("Lyrics lookup failed for " + song.title + " (" + e.message + "). Will retry next time.");
     if(manual){
@@ -1550,6 +1783,40 @@ async function ensureLyrics(song, force, exact, manual){
       }
     }
   } finally { lyricsInFlight.delete(song.id); }
+}
+/* Songs added from a phone: only that phone is asked, so nothing covers the
+   lyrics on the host. If the song starts first, the top match is shown
+   meanwhile and the phone can still change it. */
+const pendingChoices = new Map();  // songId -> {candidates, options, finish, provisional}
+function lyricPreview(c){
+  return String(c.syncedLyrics || c.plainLyrics || "").replace(/\[[^\]]*\]/g, "")
+    .split(/\r?\n/).map(x => x.trim()).filter(Boolean).slice(0, 2).join(" / ").slice(0, 90);
+}
+function chooseLyrics(song, candidates){
+  if(!hasGuests(song.id)){
+    // Never pop up over a song being sung; undefined = ask again another time.
+    if($("player").classList.contains("open") && currentId){
+      toast("Unsure of lyrics for " + song.title + " - pick them with the Lyrics button.");
+      return Promise.resolve(undefined);
+    }
+    return showChooser(song, candidates);
+  }
+  return new Promise(resolve => {
+    const finish = value => { pendingChoices.delete(song.id); resolve(value); };
+    const provisional = () => {
+      if(song.lyrics) return;
+      const best = candidates.find(c => c.syncedLyrics) || candidates[0];
+      song.lyrics = best.syncedLyrics || best.plainLyrics || "";
+      song.provisionalLyrics = true; song.romanCache = null;
+      if(song.id === currentId) buildLyricsLines(song);
+    };
+    const options = candidates.map(c => ({
+      title: c.trackName || c.name || "", artist: c.artistName || c.artist || "",
+      duration: c.duration || 0, synced: !!c.syncedLyrics, preview: lyricPreview(c) }));
+    pendingChoices.set(song.id, { candidates, options, finish, provisional });
+    publish(song.id, { lyrics: "choose", options });
+    if(currentId === song.id) provisional();
+  });
 }
 function showChooser(song, candidates, message){
   return new Promise(resolve => {
@@ -1618,7 +1885,7 @@ $("lyricsCancel").onclick = () => $("lyricsModal").classList.remove("open");
 $("lyricsSave").onclick = async () => {
   const s = byId(editingSongId); if(!s) return;
   applyMetaEdit(s, $("lyricsArtist").value, $("lyricsSongTitle").value);
-  s.lyrics = $("lyricsText").value; s.lyricsChecked = true; s.romanCache = null;
+  s.lyrics = $("lyricsText").value; s.provisionalLyrics = false; s.lyricsChecked = true; s.romanCache = null;
   await idbPut(s); $("lyricsModal").classList.remove("open"); renderAll(); syncCatalogue();
   if(s.id === currentId) buildLyricsLines(s);
   toast("Lyrics saved");
@@ -1984,12 +2251,19 @@ document.addEventListener("keydown", e => {
 async function playSong(song){
   if(song.id !== currentId){ stopStemNodes(); stemBuffers = null; }
   currentId = song.id;
+  const saved = isYt(song) ? videoStatus(song.youtubeId) : null;
+  playingLocal = !!(saved && saved.state === "ready");
+  localUri = playingLocal ? saved.uri : "";
+  waitingFor = isYt(song) && !playingLocal ? song.id : null;
+  if(waitingFor && !stillComing(song) && saved.state === "none")
+    startDownload(song, downloadSettings().quality);
+  showWaiting(song);
   clearTimeout(ytErrorTimer);
   $("npTitle").textContent = song.title;
-  $("npArtist").textContent = (song.artist || "") + (isYt(song) ? " · YouTube" : "");
+  $("npArtist").textContent = (song.artist || "") + (isStream(song) ? " · YouTube" : "");
   $("braveBtn").classList.toggle("hidden", !isYt(song));
   $("copyLinkBtn").classList.toggle("hidden", !isYt(song));
-  $("rateNote").textContent = isYt(song)
+  $("rateNote").textContent = isStream(song)
     ? "YouTube embed: ads may show (WebView has no Brave ad-blocking). Vocal cut and key change do not apply to streams."
     : "Key +/- changes playback rate (tempo follows pitch).";
   song.lastPlayed = Date.now(); song.playCount = (song.playCount||0) + 1;
@@ -2000,13 +2274,27 @@ async function playSong(song){
     savePlayHistory();
   }
   await idbPut(song);
-  if(isYt(song)){
+  if(currentId !== song.id) return;
+  if(waitingFor === song.id){
+    stopYt(); media.pause(); media.removeAttribute("src"); media.load();
+    buildLyricsLines(song); refreshStemUi(); updateIdle(); renderAll(); showControls();
+    pendingChoices.get(song.id)?.provisional();
+    ensureLyrics(song);
+    return;
+  }
+  if(isStream(song)){
     media.pause(); media.removeAttribute("src"); media.load();
     startYt(song);
   } else {
     stopYt();
     if(objectUrl) URL.revokeObjectURL(objectUrl);
-    if(song.blob){
+    objectUrl = null;
+    media.removeAttribute("crossorigin");
+    if(playingLocal){
+      // CORS mode, otherwise WebAudio (vocal cut) is silent.
+      media.crossOrigin = "anonymous";
+      media.src = localVideoUrl(song.youtubeId);
+    } else if(song.blob){
       objectUrl = URL.createObjectURL(song.blob);
       media.src = objectUrl;
     } else if(song.docUri){
@@ -2033,9 +2321,10 @@ async function playSong(song){
   try { if(!isYt(song)) bridge()?.stemTouch?.(stemKeyFor(song)); } catch(e){}
   refreshStemUi(); refreshVocalsBtn();
   updateIdle(); renderAll();
+  pendingChoices.get(song.id)?.provisional();
   ensureLyrics(song).then(() => analyseLocalAudio(song));
-  if(!isYt(song)){
-    try { await media.play(); } catch(e){ setStatus("Tap play to start: " + e.message); }
+  if(!isStream(song)){
+    try { await media.play(); } catch(e){ if(!isStream(song)) setStatus("Tap play to start: " + e.message); }
   }
   showControls();
 }
@@ -2044,14 +2333,15 @@ function playNext(){
   saveQueue(); renderQueue();
   const song = byId(nextId);
   if(song){ playSong(song); return; }
-  currentId = null; media.pause(); media.removeAttribute("src"); media.load();
+  currentId = null; playingLocal = false; waitingFor = null; showWaiting(null); media.pause(); media.removeAttribute("src"); media.load();
   stopYt(); $("braveBtn").classList.add("hidden");
   $("npTitle").textContent = ""; $("npArtist").textContent = "";
   lyricsLines = []; lastLineIdx = -2; updateLyrics(true); updateIdle(); refreshVocalsBtn();
 }
 function togglePlay(){
   if(!currentId){ playNext(); return; }
-  if(isYt(byId(currentId))){
+  if(waitingFor) return;
+  if(isStream(byId(currentId))){
     if(ytErrored){ startYt(byId(currentId)); }  // tap play = retry embed
     else ytCommand(ytPlaying ? "pause" : "play");
   } else if(media.paused) media.play().catch(()=>{}); else media.pause();
@@ -2068,11 +2358,12 @@ media.addEventListener("loadedmetadata", () => {
   const s = byId(currentId);
   if(s && !s.duration && isFinite(media.duration)){ s.duration = media.duration; idbPut(s).catch(()=>{}); }
   if(s) buildLyricsLines(s);
+  if(s && playingLocal) maybeAutoIntroOffset(s, false);
 });
 media.addEventListener("timeupdate", () => updateLyrics(false));
 function seekBy(delta){
-  const song = byId(currentId); if(!song) return;
-  if(isYt(song)){
+  const song = byId(currentId); if(!song || waitingFor) return;
+  if(isStream(song)){
     const t = Math.max(0, currentTimeSec() + delta);
     if(ytFallback){ ytTime = t; ytFallbackStart = Date.now(); }
     else ytCommand("seek", t);
@@ -2097,13 +2388,13 @@ $("volume").addEventListener("input", e => {
   $("volumeVal").textContent = e.target.value + "%";
   media.volume = Number(e.target.value)/100;
   if(stemNodes) stemNodes.master.gain.value = Number(e.target.value)/100;
-  if(isYt(byId(currentId))) ytCommand("volume", Number(e.target.value));
+  if(isStream(byId(currentId))) ytCommand("volume", Number(e.target.value));
 });
 media.volume = .9;
 
 /* Speed + key (combined playbackRate; tempo follows pitch when key != 0) */
 function applyRate(){
-  if(isYt(byId(currentId))) ytCommand("rate", speed);  // key change N/A on streams
+  if(isStream(byId(currentId))) ytCommand("rate", speed);  // key change N/A on streams
   media.playbackRate = speed * Math.pow(2, keySemis/12);
   try { media.preservesPitch = keySemis === 0; } catch(e){}
   $("speedVal").textContent = speed.toFixed(2) + "x";
@@ -2175,7 +2466,7 @@ let autoIntroBusy = false;
 async function maybeAutoIntroOffset(song, force){
   if(!song || !isYt(song) || !song.lyrics || autoIntroBusy) return;
   if(!force && (song.autoIntroTried || song.lyricsOffset)) return;
-  const mvDur = Math.round(ytDuration || song.duration || 0);
+  const mvDur = Math.round((song.id === currentId && currentDurationSec()) || song.duration || 0);
   if(mvDur < 60) return;
   autoIntroBusy = true;
   try {
@@ -2235,7 +2526,7 @@ $("offsetModeBtn").onclick = () => $("lyricsSyncBtn").click();
 function seekToTime(sec){
   const song = byId(currentId); if(!song) return;
   const t = Math.max(0, sec);
-  if(isYt(song)){ ytTime = t; ytCommand("seek", t); }
+  if(isStream(song)){ ytTime = t; ytCommand("seek", t); }
   else media.currentTime = t;
   updateLyrics(true);
 }
@@ -2289,6 +2580,7 @@ function seekToTime(sec){
 window.__ktvBack = () => {
   for(const pid of ["lyricsSyncPanel","settingsPanel","queuePanelPlayer"])
     if($(pid).classList.contains("open")){ $(pid).classList.remove("open"); return true; }
+  if($("qualityModal").classList.contains("open")){ closeQuality(0); return true; }
   if($("chooserModal").classList.contains("open")){ closeChooser(null); return true; }
   for(const m of document.querySelectorAll(".modal.open")){
     m.classList.remove("open"); return true;
@@ -2368,7 +2660,7 @@ function syncStemPlayback(){
 }
 setInterval(syncStemPlayback, 1000);
 async function loadStemBuffers(song){
-  if(!song || isYt(song) || stemLoadingFor === song.id) return;
+  if(!song || isStream(song) || stemLoadingFor === song.id) return;
   if(hasStemsForCurrent()) return;
   if(bridge()?.stemStatus?.(stemKeyFor(song)) !== "ready") return;
   stemLoadingFor = song.id;
@@ -2393,7 +2685,7 @@ function refreshStemUi(){
   const song = byId(currentId);
   const btn = $("stemBtn"), note = $("stemNote");
   if(!btn) return;
-  const local = song && !isYt(song) && bridge()?.stemStatus;
+  const local = song && !isStream(song) && bridge()?.stemStatus;
   btn.style.display = local ? "" : "none";
   note.style.display = local ? "" : "none";
   if(!local) return;
@@ -2425,7 +2717,7 @@ window.__ktvStemProgress = (info) => {
 function pruneStemCache(){
   try {
     const keep = [byId(currentId), ...queue.map(id=>byId(id))]
-      .filter(Boolean).filter(x=>!isYt(x)).map(x=>stemKeyFor(x));
+      .filter(Boolean).map(x=>stemKeyFor(x));
     bridge()?.stemPrune?.(keep.join(","), STEM_CACHE_CAP_BYTES);
   } catch(e){}
 }
@@ -2463,7 +2755,8 @@ function autoSeparate(song){
 }
 async function separateSong(song){
   const key = stemKeyFor(song);
-  if(song.docUri && !song.blob){
+  if(isYt(song)){ bridge().stemSeparateDoc?.(key, localUri); }
+  else if(song.docUri && !song.blob){
     bridge().stemSeparateDoc?.(key, song.docUri);
   } else if(song.blob){
     bridge().stemUploadBegin?.(key);
@@ -2484,7 +2777,7 @@ async function separateSong(song){
 }
 $("stemBtn").onclick = async () => {
   const song = byId(currentId);
-  if(!song || isYt(song) || !bridge()?.stemStatus) return;
+  if(!song || isStream(song) || !bridge()?.stemStatus) return;
   const modelState = bridge().stemModelStatus?.() || "missing";
   if(modelState !== "ready"){
     bridge().stemDownloadModel?.();
@@ -2511,7 +2804,7 @@ function applyVocal(){
   } else stopStemNodes();
 }
 $("vocalBtn").onclick = () => {
-  if(isYt(byId(currentId))){ toast("Vocal removal does not apply to YouTube streams."); return; }
+  if(isStream(byId(currentId))){ toast("Vocal removal does not apply to YouTube streams."); return; }
   vocalOn = !vocalOn;
   $("vocalBtn").classList.toggle("active", vocalOn);
   $("vocalBtn").setAttribute("aria-pressed", String(vocalOn));
@@ -2519,14 +2812,14 @@ $("vocalBtn").onclick = () => {
 };
 function refreshVocalsBtn(){
   const btn = $("vocalsToggleBtn"), song = byId(currentId);
-  const usable = !!song && !isYt(song);
+  const usable = !!song && !isStream(song);
   btn.disabled = !usable;
   btn.classList.toggle("active", usable && !vocalsMuted);
   btn.setAttribute("aria-pressed", String(!vocalsMuted));
   setIcon(btn, vocalsMuted ? "vocal" : "vocalOn");
 }
 $("vocalsToggleBtn").onclick = () => {
-  if(isYt(byId(currentId)) || !currentId) return; // disabled state says it; no pop-up
+  if(isStream(byId(currentId)) || !currentId) return; // disabled state says it; no pop-up
   vocalsMuted = !vocalsMuted;
   refreshVocalsBtn();
   initAudioGraph(); applyVocal();
@@ -2536,18 +2829,50 @@ $("vocalStrength").addEventListener("input", e => { $("vocalVal").textContent = 
 
 /* ---------- YouTube: search, queue, official IFrame embed ---------- */
 function isYt(song){ return !!(song && song.source === "youtube" && song.youtubeId); }
+/* A YouTube song plays through the embed unless its saved file is playing. */
+let playingLocal = false, localUri = "";
+function isStream(song){ return isYt(song) && !(playingLocal && song.id === currentId); }
+function localVideoUrl(videoId){
+  const info = parseBridgeJson(bridge()?.getServerInfo?.()) || {};
+  return "http://127.0.0.1:" + (info.port || 8765) + "/video/" + videoId +
+    "?code=" + encodeURIComponent(info.code || "");
+}
+// A saved file that will not play: reload once, then let the host decide.
+// Never streams, and never deletes a file without being asked.
+let reloadedFor = null;
+$("media").addEventListener("error", () => {
+  const song = byId(currentId);
+  if(!playingLocal || !isYt(song)) return;
+  if(reloadedFor !== song.id){
+    reloadedFor = song.id;
+    media.src = localVideoUrl(song.youtubeId); media.load();
+    media.play().catch(()=>{});
+    return;
+  }
+  playingLocal = false; waitingFor = song.id;
+  media.removeAttribute("src"); media.load();
+  showWaiting(song); refreshStemUi();
+  $("waitBox").textContent = "Saved video would not play - tap here to download it again, or Next to skip";
+  $("waitBox").onclick = () => {
+    bridge()?.deleteVideo?.(song.youtubeId);
+    reloadedFor = null;
+    startDownload(song, downloadSettings().quality);
+    showWaiting(song);
+  };
+});
+
 function currentTimeSec(){
-  if(!isYt(byId(currentId))) return media.currentTime || 0;
+  if(!isStream(byId(currentId))) return media.currentTime || 0;
   // Plain-iframe fallback has no JS API time; estimate from start.
   if(ytFallback && ytPlaying) return ytTime + (Date.now() - ytFallbackStart) / 1000 * speed;
   return ytTime;
 }
 function currentDurationSec(){
   const s = byId(currentId);
-  return isYt(s) ? (ytDuration || s.duration || 0) : (media.duration || 0);
+  return isStream(s) ? (ytDuration || s.duration || 0) : (media.duration || 0);
 }
 function isPlayingNow(){
-  return isYt(byId(currentId)) ? ytPlaying : !media.paused;
+  return isStream(byId(currentId)) ? ytPlaying : !media.paused;
 }
 function ytWatchUrl(videoId){ return "https://www.youtube.com/watch?v=" + videoId; }
 function openInBrave(url){
@@ -2657,6 +2982,7 @@ async function ensureYtSong(meta){
 async function queueYt(meta, playNow){
   const song = await ensureYtSong(meta);
   if(!song){ setYtStatus("That does not look like a YouTube video link."); return; }
+  hostDownload(song);
   if(playNow){ queue.unshift(song.id); saveQueue(); renderQueue(); openPlayer(); playNext(); }
   else {
     queue.push(song.id); saveQueue(); renderQueue(); maybeAutoPlay();
@@ -2811,7 +3137,7 @@ window.addEventListener("message", e => {
   const d = e.data;
   if(!d || d.type !== "ktv-yt") return;
   const song = byId(currentId);
-  if(!isYt(song) || d.videoId !== song.youtubeId) return;
+  if(!isStream(song) || d.videoId !== song.youtubeId) return;
   if(d.event === "ready"){
     if(d.duration) ytDuration = d.duration;
     if(d.title && isPlaceholderYtTitle(song.title)){
@@ -2869,7 +3195,7 @@ window.addEventListener("message", e => {
 
 /* ---------- App updates (public GitHub repo, no token) ---------- */
 const APP_VERSION = "1.43", APP_VERSION_CODE = 44;
-const UPDATE_REPO = "UK-BreadEnjoyer/freya-ktv";
+const UPDATE_REPO = "";  // private copy: install new APKs from its releases page
 function cmpVer(a,b){ const pa=String(a).replace(/^v/,"").split(".").map(Number), pb=String(b).replace(/^v/,"").split(".").map(Number);
   for(let i=0;i<Math.max(pa.length,pb.length);i++){ const d=(pa[i]||0)-(pb[i]||0); if(d) return d; } return 0; }
 let updateDownloadUrl = "", updateTag = "";
@@ -2885,6 +3211,7 @@ function startUpdateDownload(){
   }
 }
 async function checkForUpdates(auto){
+  if(!UPDATE_REPO){ $("checkUpdateBtn").style.display = "none"; return; }
   const st = $("updateStatus"), act = $("updateAction");
   if(!auto){ act.innerHTML = ""; st.textContent = "Checking " + UPDATE_REPO + "..."; }
   let rel;
@@ -2936,7 +3263,11 @@ $("updateLaterBtn").onclick = () => {
   renderAll(); refreshQr(); syncCatalogue();
   for(const id of queue){ const qs=byId(id); if(qs) autoSeparate(qs); }
   loadRoman();
+  const st = downloadSettings();
+  for(const s of queue.map(byId))
+    if(isYt(s) && videoStatus(s.youtubeId).state === "none") startDownload(s, st.quality);
   pollRequests();
+  $("checkUpdateBtn").style.display = "none";
   setTimeout(() => checkForUpdates(true), 1200);
   setInterval(() => checkForUpdates(true), 10 * 60 * 1000);
   document.addEventListener("visibilitychange", () => {

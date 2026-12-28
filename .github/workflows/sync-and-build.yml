@@ -1,0 +1,107 @@
+# Private copy of Freya KTV with YouTube downloads.
+# Hourly: merge new commits from the original, then build and release if anything changed.
+# Nothing is ever written back to the original repository.
+name: Sync and build
+on:
+  schedule:
+    - cron: '17 * * * *'
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+  issues: write
+concurrency:
+  group: sync-and-build
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Merge the original
+        id: sync
+        run: |
+          git config user.name "ktv-sync"
+          git config user.email "ktv-sync@users.noreply.github.com"
+          git fetch -q https://github.com/UK-BreadEnjoyer/freya-ktv main
+          if git merge-base --is-ancestor FETCH_HEAD HEAD; then
+            echo "Nothing new."
+            if [ "${{ github.event_name }}" = "schedule" ]; then echo "build=no" >> "$GITHUB_OUTPUT"; exit 0; fi
+          else
+            git merge --no-commit --no-ff FETCH_HEAD || true
+            # Keep our own workflow files; the job token may not change them.
+            git rm -rqf --ignore-unmatch .github
+            git checkout HEAD -- .github
+            # web/index.html is a copy of the app page.
+            if git ls-files -u | grep -q 'web/index.html' && ! git ls-files -u | grep -q 'assets/index.html'; then
+              cp android/app/src/main/assets/index.html web/index.html && git add web/index.html
+            fi
+            if [ -n "$(git ls-files -u)" ]; then
+              echo "::error::The original changed the same lines as the downloader. Merge by hand."
+              echo "conflict=yes" >> "$GITHUB_OUTPUT"; exit 1
+            fi
+            git commit -qm "Merge original Freya KTV"
+            echo "merged=yes" >> "$GITHUB_OUTPUT"
+          fi
+          # A merge that silently dropped the downloader must never ship.
+          test -f android/app/src/main/java/com/cameron/ktvhost/VideoDownloader.java
+          grep -q 'youtubedl-android' android/app/build.gradle
+          grep -q 'downloadVideo' android/app/src/main/assets/index.html
+          grep -q 'const UPDATE_REPO = "";' android/app/src/main/assets/index.html
+          echo "build=yes" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v4
+        if: steps.sync.outputs.build == 'yes'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up signing
+        if: steps.sync.outputs.build == 'yes'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Add the four signing secrets to this repository first."; exit 1
+          fi
+          mkdir -p "$HOME/android-sdk"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$HOME/android-sdk/release.keystore"
+          {
+            echo "storeFile=$HOME/android-sdk/release.keystore"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > "$HOME/android-sdk/keystore.properties"
+      - name: Build release APK
+        if: steps.sync.outputs.build == 'yes'
+        working-directory: android
+        env:
+          YTDL_BUILD: ${{ github.run_number }}
+        run: |
+          curl -sL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.11.1-bin.zip
+          unzip -q /tmp/gradle.zip -d /tmp
+          /tmp/gradle-8.11.1/bin/gradle assembleRelease --console=plain
+      - name: Publish
+        if: steps.sync.outputs.build == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MERGED: ${{ steps.sync.outputs.merged }}
+        run: |
+          # Push only after a successful build, so a broken merge is retried and never kept.
+          if [ "$MERGED" = "yes" ]; then git push origin HEAD:main; fi
+          V=$(grep -oP 'versionName "\K[^"]+' android/app/build.gradle)
+          TAG="v$V-ytdl.${{ github.run_number }}"
+          cp android/app/build/outputs/apk/release/app-release.apk "freya-ktv-ytdl-$V.apk"
+          gh release create "$TAG" "freya-ktv-ytdl-$V.apk" --target "$(git rev-parse HEAD)" \
+            --title "Freya KTV $V with downloads" --notes "Commit $(git rev-parse --short HEAD)"
+      - name: Tell the owner when it fails
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(gh issue list --state open --search 'Sync failed in:title' --json number -q length)" = "0" ]; then
+            gh issue create --title "Sync failed" --body "See $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          fi

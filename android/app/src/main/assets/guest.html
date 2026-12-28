@@ -50,6 +50,15 @@
   }
   .row button:disabled { background: #555; color: #ccc; }
   .note { color: #bbb; font-size: 14px; line-height: 1.45; }
+  #sheet { position: fixed; inset: 0; background: rgba(0,0,0,.75); display: none; align-items: flex-end; z-index: 10; }
+  #sheet.open { display: flex; }
+  #sheet .card { width: 100%; background: #141414; border-top: 2px solid #ff7a00; border-radius: 16px 16px 0 0; padding: 16px; }
+  .choice { display: block; width: 100%; text-align: left; background: #1a1a1a; color: #fff; border: 1px solid #444;
+    border-radius: 10px; padding: 12px; margin-top: 8px; font-size: 16px; }
+  .choice.default { border-color: #ff7a00; }
+  .choice small { display: block; color: #aaa; font-size: 13px; margin-top: 3px; }
+  .mine { background: #141414; border: 1px solid #2c2c2c; border-radius: 12px; padding: 12px 14px; margin: 10px 0; overflow-wrap: anywhere; }
+  .mine.choose { border-color: #ff7a00; }
   .song img { width: 96px; height: 54px; object-fit: cover; border-radius: 8px; flex: none; }
 </style>
 </head>
@@ -64,6 +73,8 @@
   <label for="name">Your name (optional)</label>
   <input id="name" autocomplete="name" maxlength="40" placeholder="Name">
 
+  <div id="mine" aria-live="polite"></div>
+
   <label for="search">Search songs</label>
   <input id="search" type="search" placeholder="Title or artist">
 
@@ -72,8 +83,8 @@
   <div id="list"></div>
 
   <h2>Add from YouTube</h2>
-  <p class="note">YouTube songs stream on the host screen in the official embed
-    (ads may show there). Search, or paste a YouTube link.</p>
+  <p class="note">Search, or paste a YouTube link. You can pick the video quality
+    the host downloads.</p>
   <label for="ytSearch">Search YouTube</label>
   <div class="row">
     <input id="ytSearch" type="search" placeholder="Song or artist">
@@ -86,6 +97,14 @@
   </div>
   <p id="ytStatus" role="status"></p>
   <div id="ytList"></div>
+
+  <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="card">
+      <strong id="sheetTitle">Download quality</strong>
+      <div id="sheetList"></div>
+      <button type="button" class="choice" id="sheetCancel">Cancel</button>
+    </div>
+  </div>
 
 <script>
 (function () {
@@ -191,6 +210,7 @@
     }).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) {
         if (res.ok && data.ok) {
+          track(data.id, code, songTitle(song));
           button.textContent = 'Added';
           setStatus('Added "' + songTitle(song) + '" to the queue.', 'ok');
           setTimeout(function () {
@@ -255,7 +275,39 @@
         /^[A-Za-z0-9_-]{11}$/.test(parts[1] || '')) return parts[1];
     return '';
   }
+  /* Ask which quality the host should download, then queue. */
+  var sheetEl = document.getElementById('sheet');
+  var sheetListEl = document.getElementById('sheetList');
+  function closeSheet() { sheetEl.classList.remove('open'); }
+  document.getElementById('sheetCancel').addEventListener('click', closeSheet);
   function addYouTube(meta, button) {
+    if (!validCode()) return;
+    fetch('/api/settings')
+      .then(function (r) { return r.json(); })
+      .catch(function () { return { quality: 1080 }; })
+      .then(function (st) {
+                sheetListEl.innerHTML = '';
+        [[1080, '1080p', 'Best picture, biggest file'], [720, '720p', ''],
+         [480, '480p', ''], [360, '360p', 'Fastest download']].forEach(function (o) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'choice' + (o[0] === st.quality ? ' default' : '');
+          b.textContent = o[1] + (o[0] === st.quality ? ' (default)' : '');
+          if (o[2]) {
+            var small = document.createElement('small');
+            small.textContent = o[2];
+            b.appendChild(small);
+          }
+          b.addEventListener('click', function () {
+            closeSheet();
+            sendYouTube(meta, button, o[0]);
+          });
+          sheetListEl.appendChild(b);
+        });
+        sheetEl.classList.add('open');
+      });
+  }
+  function sendYouTube(meta, button, quality) {
     var code = validCode();
     if (!code) return;
     var name = nameEl.value.trim();
@@ -264,10 +316,11 @@
     fetch('/api/queue', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code: code, name: name, youtube: meta })
+      body: JSON.stringify({ code: code, name: name, youtube: meta, quality: quality })
     }).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) {
         if (res.ok && data.ok) {
+          track(data.id, code, meta.title || 'YouTube song');
           if (button) button.textContent = 'Added';
           setYtStatus('Added "' + (meta.title || 'YouTube song') + '" to the queue.', 'ok');
           setTimeout(function () {
@@ -371,6 +424,101 @@
                      channel: (d && d.author_name) || '', duration: 0 }, ytAddLinkBtn);
       });
   });
+
+  /* ---- My songs: download progress and "which lyrics?" ---- */
+  var mineEl = document.getElementById('mine');
+  var mine = [];
+  function save() {
+    try {
+      localStorage.setItem('ktv-mine', JSON.stringify(mine.slice(-10).map(function (m) {
+        return { id: m.id, code: m.code, title: m.title, until: m.until };
+      })));
+    } catch (e) {}
+  }
+  function track(id, code, title, until) {
+    if (!id) return;
+    var el = document.createElement('div');
+    el.className = 'mine';
+    mineEl.insertBefore(el, mineEl.firstChild);
+    var item = { id: id, code: code, title: title, el: el, shown: '', until: until || Date.now() + 3 * 3600000 };
+    mine.push(item);
+    draw(item, {});
+    save();
+  }
+  function line(parent, text) {
+    var d = document.createElement('div');
+    d.className = 'note';
+    d.textContent = text;
+    parent.appendChild(d);
+  }
+  function draw(item, st) {
+    var key = JSON.stringify(st);
+    if (item.shown === key) return;
+    item.shown = key;
+    var el = item.el;
+    el.innerHTML = '';
+    el.className = 'mine' + (st.lyrics === 'choose' ? ' choose' : '');
+    var h = document.createElement('strong');
+    h.textContent = st.song || item.title;
+    el.appendChild(h);
+    var d = st.download;
+    if (d) {
+      line(el, d.state === 'ready' ? 'Video downloaded'
+        : d.state === 'downloading' ? 'Downloading video ' + (d.percent || 0) + '%'
+        : d.state === 'queued' ? 'Waiting to download'
+        : d.state === 'error' ? 'Download failed, it will stream instead'
+        : 'Will stream');
+    }
+    if (st.lyrics === 'choose') {
+      line(el, 'Not sure about the lyrics. Which is right?');
+      (st.options || []).forEach(function (o, i) {
+        var dur = o.duration ? ' · ' + fmtDur(o.duration) : '';
+        addChoice(item, el, i, o.title + ' - ' + o.artist,
+          (o.synced ? 'timed' : 'not timed') + dur + (o.preview ? ' · ' + o.preview : ''));
+      });
+      addChoice(item, el, -1, 'None of these', '');
+    } else {
+      line(el, st.lyrics === 'ready' ? 'Lyrics ready'
+        : st.lyrics === 'none' ? 'No lyrics found'
+        : st.lyrics === 'failed' ? 'Lyrics search failed'
+        : 'Looking for lyrics...');
+    }
+  }
+  function addChoice(item, el, index, text, small) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'choice';
+    b.textContent = text;
+    if (small) {
+      var s = document.createElement('small');
+      s.textContent = small;
+      b.appendChild(s);
+    }
+    b.addEventListener('click', function () {
+      [].forEach.call(el.querySelectorAll('button'), function (x) { x.disabled = true; });
+      fetch('/api/lyrics-choice', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: item.code, id: item.id, index: index })
+      }).then(function (r) { if (!r.ok) throw new Error(); })
+        .catch(function () { item.shown = ''; setStatus('Could not send that. Try again.', 'err'); });
+    });
+    el.appendChild(b);
+  }
+  try {
+    JSON.parse(localStorage.getItem('ktv-mine') || '[]').forEach(function (m) {
+      if (m.until > Date.now() && m.code === codeEl.value) track(m.id, m.code, m.title, m.until);
+    });
+  } catch (e) {}
+  setInterval(function () {
+    mine.forEach(function (item) {
+      if (Date.now() > item.until) return;
+      fetch('/api/request?code=' + encodeURIComponent(item.code) + '&id=' + encodeURIComponent(item.id))
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (st) { if (st) draw(item, st); })
+        .catch(function () {});
+    });
+  }, 3000);
 
   searchEl.addEventListener('input', render);
 
