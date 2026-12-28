@@ -90,6 +90,15 @@ final class PrivateUpdater {
             return;
         }
         if (manual) send("working", "Checking for updates...");
+        HttpURLConnection who = open("https://api.github.com/user", true, "GET");
+        int whoCode = who.getResponseCode();
+        if (whoCode == 401) {
+            throw new IOException("GitHub does not accept this key (expired, or copied wrongly). Add a new one.");
+        }
+        HttpURLConnection repo = open(REPO, true, "GET");
+        if (repo.getResponseCode() == 404) {
+            throw new IOException("The key works but cannot see freya_ktv_ytdl. Its resource owner or repository access excludes it.");
+        }
         String gradle = read(open(ORIGINAL_GRADLE, false, "GET"));
         String original = find(gradle, "versionName\\s+\"([^\"]+)\"");
         JSONObject release = latestRelease();
@@ -235,7 +244,22 @@ final class PrivateUpdater {
     private static String read(HttpURLConnection c) throws IOException {
         int code = c.getResponseCode();
         if (code == 401 || code == 403 || code == 404) {
-            throw new IOException("GitHub refused (" + code + "). Check your update key.");
+            // Say which request failed and what GitHub says it needs.
+            String path = c.getURL().getHost() + c.getURL().getPath();
+            String needs = c.getHeaderField("X-Accepted-GitHub-Permissions");
+            String why = "";
+            try (InputStream err = c.getErrorStream()) {
+                if (err != null) {
+                    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[2048];
+                    int n = err.read(buf);
+                    if (n > 0) out.write(buf, 0, n);
+                    why = new JSONObject(out.toString("UTF-8")).optString("message");
+                }
+            } catch (Exception ignored) { }
+            throw new IOException("GitHub refused (" + code + ") " + path
+                    + (why.isEmpty() ? "" : ": " + why)
+                    + (needs == null ? "" : ". Needs: " + needs));
         }
         if (code >= 300) throw new IOException("GitHub error " + code);
         if (code == 204) return "";
