@@ -27,7 +27,10 @@ else
     git merge --abort
     git checkout -q -B sync-incoming FETCH_HEAD
     git checkout "$OURS" -- web/index.html
-    git commit -qm "Keep the downloader copy of web/index.html (it is recopied at build)" || true
+    # The job token may not push workflow changes, so the branch keeps our .github exactly.
+    git rm -rqf --ignore-unmatch .github
+    git checkout "$OURS" -- .github
+    git commit -qm "Keep the downloader's web/index.html and .github (recopied or kept at build)" || true
     git push -f origin sync-incoming
     gh pr create --base main --head sync-incoming \
       --title "Merge the original's update" \
