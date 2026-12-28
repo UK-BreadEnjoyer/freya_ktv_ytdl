@@ -56,4 +56,17 @@ dependencies {
     // On-device AI vocal separation (UVR MDX-Net ONNX model,
     // downloaded in-app on first use, not bundled).
     implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.20.0'
+    // YouTube downloads (this copy only)
+    implementation "io.github.junkfood02.youtubedl-android:library:0.18.1"
+    implementation "io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1"
+    implementation "org.jetbrains.kotlin:kotlin-stdlib:1.9.24"
+}
+
+// ---- freya_ktv_ytdl only ----
+android.packagingOptions.jniLibs.useLegacyPackaging = true
+// Always newer than the previous build, even when upstream's number is unchanged.
+def build = System.getenv("YTDL_BUILD")
+if (build) {
+    android.defaultConfig.versionCode = android.defaultConfig.versionCode * 1000 + build.toInteger()
+    android.defaultConfig.resValue "string", "ytdl_build", build
 }
