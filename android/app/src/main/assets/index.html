@@ -406,7 +406,7 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
 </head>
 <body>
 <header>
-  <h1>FREYA <span>KTV</span> <small style="color:var(--muted);font-size:.95rem">v1.53</small></h1>
+  <h1>FREYA <span>KTV</span> <small style="color:var(--muted);font-size:.95rem">v1.54</small></h1>
   <button class="btn" id="checkUpdateBtn" type="button">Check for updates</button>
   <span id="updateStatus" role="status" style="color:var(--muted)"></span>
   <span id="updateAction"></span>
@@ -4769,7 +4769,7 @@ window.addEventListener("message", e => {
 
 
 /* ---------- App updates (public GitHub repo, no token) ---------- */
-const APP_VERSION = "1.53", APP_VERSION_CODE = 54;
+const APP_VERSION = "1.54", APP_VERSION_CODE = 55;
 const UPDATE_REPO = "UK-BreadEnjoyer/freya-ktv";
 function cmpVer(a,b){ const pa=String(a).replace(/^v/,"").split(".").map(Number), pb=String(b).replace(/^v/,"").split(".").map(Number);
   for(let i=0;i<Math.max(pa.length,pb.length);i++){ const d=(pa[i]||0)-(pb[i]||0); if(d) return d; } return 0; }

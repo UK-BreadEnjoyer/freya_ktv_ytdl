@@ -183,7 +183,7 @@ assert.ok(html.includes("https://api.piped.private.coffee"),
           "proven search instance present"); n++;
 assert.ok(html.includes('"https://com.cameron.ktvhost"'),
           "embed loads from app-ID origin"); n++;
-assert.ok(html.includes('APP_VERSION = "1.53"'), "version label current"); n++;
+assert.ok(html.includes('APP_VERSION = "1.54"'), "version label current"); n++;
 const embedPage = readFileSync(join(here, "yt-embed.html"), "utf8");
 assert.ok(embedPage.includes('APP_ORIGIN'), "embed sets origin identity"); n++;
 assert.ok(!/attempt === 2[\\s\\S]{0,80}plainFallback/.test(embedPage),
@@ -924,11 +924,15 @@ eq(ARTIST_LANG_CHIPS, ["All","CN","HK","KR","JP","EN","Other"]);
             html.includes("runYtSearch(q)"), "live search as typing"); n++;
 }
 // Version strings
-assert.ok(html.includes("v1.53") && html.includes('APP_VERSION = "1.53"') &&
-          html.includes("APP_VERSION_CODE = 54"), "1.53 version strings"); n++;
+assert.ok(html.includes("v1.54") && html.includes('APP_VERSION = "1.54"') &&
+          html.includes("APP_VERSION_CODE = 55"), "1.54 version strings"); n++;
 const gradle152 = readFileSync(join(here, "../android/app/build.gradle"), "utf8");
-assert.ok(gradle152.includes("versionCode 54") &&
-          gradle152.includes('versionName "1.53"'), "gradle 1.53 vc54"); n++;
+assert.ok(gradle152.includes("versionCode 55") &&
+          gradle152.includes('versionName "1.54"'), "gradle 1.54 vc55"); n++;
+// 1.54: a cancelled separation (InterruptedException) is not an error.
+const stemJava154 = readFileSync(join(here, "../android/app/src/main/java/com/cameron/ktvhost/StemSeparator.java"), "utf8");
+assert.ok(/instanceof InterruptedException[\s\S]{0,200}return "cancelled"/.test(stemJava154),
+          "interrupt reads as cancelled"); n++;
 console.log("1.53 batch: " + n + " assertions total");
 
 // 1.53 centre cut: p=1 identity, p=0 side only, routing modes.

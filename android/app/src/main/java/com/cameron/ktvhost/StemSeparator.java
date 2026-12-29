@@ -1105,6 +1105,16 @@ final class StemSeparator {
     }
 
     private static String friendly(Throwable e) {
+        // A cancel (user, delete, or the queue making room) interrupts the
+        // worker. That is a cancel, not an error to show ("InterruptedException").
+        for (Throwable c = e; c != null; c = c.getCause()) {
+            if (c instanceof InterruptedException
+                    || c instanceof java.util.concurrent.CancellationException
+                    || c instanceof java.util.concurrent.RejectedExecutionException) {
+                return "cancelled";
+            }
+            if (c.getCause() == c) break;
+        }
         String m = e.getMessage();
         return m == null || m.isEmpty() ? e.getClass().getSimpleName() : m;
     }
