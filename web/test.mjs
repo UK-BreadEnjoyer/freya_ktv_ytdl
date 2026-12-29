@@ -183,7 +183,7 @@ assert.ok(html.includes("https://api.piped.private.coffee"),
           "proven search instance present"); n++;
 assert.ok(html.includes('"https://com.cameron.ktvhost"'),
           "embed loads from app-ID origin"); n++;
-assert.ok(html.includes('APP_VERSION = "1.54"'), "version label current"); n++;
+assert.ok(html.includes('APP_VERSION = "1.55"'), "version label current"); n++;
 const embedPage = readFileSync(join(here, "yt-embed.html"), "utf8");
 assert.ok(embedPage.includes('APP_ORIGIN'), "embed sets origin identity"); n++;
 assert.ok(!/attempt === 2[\\s\\S]{0,80}plainFallback/.test(embedPage),
@@ -774,10 +774,10 @@ eq(sepProviderChoice(0, 9000), "xnnpack");
 eq(sepProviderChoice(NaN, 9000), "xnnpack");
 eq(sepProviderChoice(1000, 0), "nnapi");
 // 1.51 lyric contrast: unsung full white, scrim present, equal sizes
-assert.ok(html.includes("#ffffff 0)"), "unsung lyrics bright white"); n++;
+assert.ok(html.includes("color:#ffffff;-webkit-text-fill-color:#ffffff"), "unsung lyrics bright white"); n++;
 assert.ok(html.includes("#lyricsBox::before"), "lyric scrim"); n++;
 assert.ok(!html.includes("rgba(245,239,232,.5)"), "no 50% unsung"); n++;
-assert.ok(html.includes("drop-shadow(0 2px 3px"), "lyric outline shadow"); n++;
+assert.ok(html.includes("text-shadow:0 2px 3px #000"), "lyric outline shadow"); n++;
 console.log("1.50 batch: " + n + " assertions total");
 
 
@@ -924,15 +924,11 @@ eq(ARTIST_LANG_CHIPS, ["All","CN","HK","KR","JP","EN","Other"]);
             html.includes("runYtSearch(q)"), "live search as typing"); n++;
 }
 // Version strings
-assert.ok(html.includes("v1.54") && html.includes('APP_VERSION = "1.54"') &&
-          html.includes("APP_VERSION_CODE = 55"), "1.54 version strings"); n++;
+assert.ok(html.includes("v1.55") && html.includes('APP_VERSION = "1.55"') &&
+          html.includes("APP_VERSION_CODE = 56"), "1.55 version strings"); n++;
 const gradle152 = readFileSync(join(here, "../android/app/build.gradle"), "utf8");
-assert.ok(gradle152.includes("versionCode 55") &&
-          gradle152.includes('versionName "1.54"'), "gradle 1.54 vc55"); n++;
-// 1.54: a cancelled separation (InterruptedException) is not an error.
-const stemJava154 = readFileSync(join(here, "../android/app/src/main/java/com/cameron/ktvhost/StemSeparator.java"), "utf8");
-assert.ok(/instanceof InterruptedException[\s\S]{0,200}return "cancelled"/.test(stemJava154),
-          "interrupt reads as cancelled"); n++;
+assert.ok(gradle152.includes("versionCode 56") &&
+          gradle152.includes('versionName "1.55"'), "gradle 1.55 vc56"); n++;
 console.log("1.53 batch: " + n + " assertions total");
 
 // 1.53 centre cut: p=1 identity, p=0 side only, routing modes.
@@ -957,3 +953,21 @@ assert.ok(!html.includes("createMediaElementSource"),
 assert.ok(html.includes("left:50%;top:44%"),
           "tile icon centred"); n++;
 console.log("centre-cut tests ok");
+
+// 1.54 (Cameron's change, preserved): cancelled separation is not an error.
+const stemJava154 = readFileSync(join(here, "../android/app/src/main/java/com/cameron/ktvhost/StemSeparator.java"), "utf8");
+assert.ok(/instanceof InterruptedException[\s\S]{0,200}return "cancelled"/.test(stemJava154),
+          "interrupt reads as cancelled"); n++;
+// 1.55 black lyrics: no transparent text / background-clip:text on
+// lyric characters (WebView showed only black shadow silhouette).
+assert.ok(!/\.ktv-line \.w \.base\{[^}]*background-clip/.test(html),
+          "no background-clip on lyric base"); n++;
+assert.ok(!/\.ktv-line \.w \.base\{[^}]*color:transparent/.test(html),
+          "lyric base not transparent"); n++;
+assert.ok(html.includes(".ktv-line .w .base{position:relative;display:inline-block;color:#ffffff"),
+          "unsung lyric solid white"); n++;
+assert.ok(html.includes(".base::after{content:attr(data-t)") &&
+          html.includes("width:calc(var(--p,0)*100%)"),
+          "orange sweep overlay clipped by width"); n++;
+assert.ok(html.includes('data-t="'), "overlay copy data-t rendered"); n++;
+console.log("1.55 black-lyric tests ok, " + n + " assertions total");

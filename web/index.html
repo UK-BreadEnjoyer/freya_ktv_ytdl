@@ -196,7 +196,12 @@ details.import-options summary{color:var(--muted);cursor:pointer;padding:6px 0}
    orange line in the tablet WebView - 1.50 fix.) */
 /* Unsung = full bright white (was 50% cream = dark on video);
    sung sweep = orange. Drop-shadows give the dark outline. */
-.ktv-line .w .base{background:linear-gradient(90deg,var(--orange2) calc(var(--p,0)*100%),#ffffff 0);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 2px 3px rgba(0,0,0,.95)) drop-shadow(0 0 14px rgba(0,0,0,.85))}
+/* 1.55: NO background-clip:text / transparent fill - on Cameron's
+   tablet WebView the clipped gradient failed and only the black
+   drop-shadow/text-shadow silhouette showed = black lyrics.
+   Solid white base + orange overlay copy clipped by width. */
+.ktv-line .w .base{position:relative;display:inline-block;color:#ffffff;-webkit-text-fill-color:#ffffff;text-shadow:0 2px 3px #000,0 0 14px rgba(0,0,0,.9)}
+.ktv-line .w .base::after{content:attr(data-t);position:absolute;left:0;top:0;width:calc(var(--p,0)*100%);overflow:hidden;white-space:nowrap;color:var(--orange2);-webkit-text-fill-color:var(--orange2);text-shadow:0 2px 3px #000,0 0 14px rgba(0,0,0,.9)}
 .ktv-line .w ruby rt{color:#ffd9a8;-webkit-text-fill-color:#ffd9a8;opacity:calc(.88 + .12*var(--p,0))}
 .ktv-line.next .w,.ktv-line.countdown .w{--p:0}
 .ktv-line.prev .w{--p:1}
@@ -406,7 +411,7 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
 </head>
 <body>
 <header>
-  <h1>FREYA <span>KTV</span> <small style="color:var(--muted);font-size:.95rem">v1.54</small></h1>
+  <h1>FREYA <span>KTV</span> <small style="color:var(--muted);font-size:.95rem">v1.55</small></h1>
   <button class="btn" id="checkUpdateBtn" type="button">Check for updates</button>
   <span id="updateStatus" role="status" style="color:var(--muted)"></span>
   <span id="updateAction"></span>
@@ -2950,9 +2955,9 @@ function renderLyricLine(text, language){
         display = [...u.unit].map(c => roman.zhS2T[c] || c).join("");
     }
     const inner = (showRoman && u.roman)
-      ? '<ruby><span class="base">' + esc(display) + "</span><rt>" +
+      ? '<ruby><span class="base" data-t="' + esc(display) + '">' + esc(display) + "</span><rt>" +
         esc(u.roman) + "</rt></ruby>"
-      : '<span class="base">' + esc(display) + "</span>";
+      : '<span class="base" data-t="' + esc(display) + '">' + esc(display) + "</span>";
     out += (u.space ? " " : "") +
       '<span class="w" data-sing="' +
       (/[\p{L}\p{N}]/u.test(u.unit) ? 1 : 0) + '">' + inner + "</span>";
@@ -4771,7 +4776,7 @@ window.addEventListener("message", e => {
 
 
 /* ---------- App updates (public GitHub repo, no token) ---------- */
-const APP_VERSION = "1.54", APP_VERSION_CODE = 55;
+const APP_VERSION = "1.55", APP_VERSION_CODE = 56;
 const UPDATE_REPO = "UK-BreadEnjoyer/freya-ktv";
 function cmpVer(a,b){ const pa=String(a).replace(/^v/,"").split(".").map(Number), pb=String(b).replace(/^v/,"").split(".").map(Number);
   for(let i=0;i<Math.max(pa.length,pb.length);i++){ const d=(pa[i]||0)-(pb[i]||0); if(d) return d; } return 0; }
