@@ -196,7 +196,12 @@ details.import-options summary{color:var(--muted);cursor:pointer;padding:6px 0}
    orange line in the tablet WebView - 1.50 fix.) */
 /* Unsung = full bright white (was 50% cream = dark on video);
    sung sweep = orange. Drop-shadows give the dark outline. */
-.ktv-line .w .base{background:linear-gradient(90deg,var(--orange2) calc(var(--p,0)*100%),#ffffff 0);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 2px 3px rgba(0,0,0,.95)) drop-shadow(0 0 14px rgba(0,0,0,.85))}
+/* 1.55: NO background-clip:text / transparent fill - on Cameron's
+   tablet WebView the clipped gradient failed and only the black
+   drop-shadow/text-shadow silhouette showed = black lyrics.
+   Solid white base + orange overlay copy clipped by width. */
+.ktv-line .w .base{position:relative;display:inline-block;color:#ffffff;-webkit-text-fill-color:#ffffff;text-shadow:0 2px 3px #000,0 0 14px rgba(0,0,0,.9)}
+.ktv-line .w .base::after{content:attr(data-t);position:absolute;left:0;top:0;width:calc(var(--p,0)*100%);overflow:hidden;white-space:nowrap;color:var(--orange2);-webkit-text-fill-color:var(--orange2);text-shadow:0 2px 3px #000,0 0 14px rgba(0,0,0,.9)}
 .ktv-line .w ruby rt{color:#ffd9a8;-webkit-text-fill-color:#ffd9a8;opacity:calc(.88 + .12*var(--p,0))}
 .ktv-line.next .w,.ktv-line.countdown .w{--p:0}
 .ktv-line.prev .w{--p:1}
@@ -406,7 +411,7 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
 </head>
 <body>
 <header>
-  <h1>FREYA <span>KTV</span> <small style="color:var(--muted);font-size:.95rem">v1.54</small></h1>
+  <h1>FREYA <span>KTV</span> <small style="color:var(--muted);font-size:.95rem">v1.57</small></h1>
   <button class="btn" id="checkUpdateBtn" type="button">Check for updates</button>
   <span id="updateStatus" role="status" style="color:var(--muted)"></span>
   <span id="updateAction"></span>
@@ -728,6 +733,8 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
     <div class="meta-fields">
       <label>Artist<input id="editArtist" type="text" autocomplete="off"></label>
       <label>Song name<input id="editTitle" type="text" autocomplete="off"></label>
+      <label>YouTube link (picture only)<input id="editYtLink" type="text" autocomplete="off" placeholder="Paste link or leave blank"></label>
+      <label>Video offset seconds<input id="editYtOffset" type="number" step="0.5" autocomplete="off"></label>
     </div>
     <div class="modal-actions">
       <button class="ghost" id="editMetaCancel" type="button">Cancel</button>
@@ -1478,6 +1485,40 @@ function centreCutGains(percent){
   const p = Math.max(0, Math.min(100, percent)) / 100;
   return { ll:(1+p)/2, rl:(p-1)/2, lr:(p-1)/2, rr:(1+p)/2 };
 }
+/* Improved instant cut (1.56): frequency-selective. Below the
+   crossover (bass/kick) the original passes untouched at every
+   percent; above it only the centre component scales with vocal
+   percent, side (stereo instruments) stays full - so the backing
+   does not go hollow. Echo gate: shortly after centre vocal stops,
+   side gain dips to pull down the stereo reverb tail; during long
+   instrumental passages (no recent vocal) side stays full. */
+function improvedCentreParams(percent){
+  const p = Math.max(0, Math.min(100, percent)) / 100;
+  return { centre:p, side:1, low:1, crossoverHz:180 };
+}
+function echoGateGain(vocalRms, msSinceVocal, percent){
+  const p = Math.max(0, Math.min(100, percent)) / 100;
+  if(p >= 1) return 1;
+  if(vocalRms > 0.02) return 1;            // singing: no ducking
+  if(msSinceVocal > 1800) return 1;        // instrumental: full
+  const depth = 0.45 * (1 - p);            // 0% -> side 0.55 in tail
+  return 1 - depth;
+}
+/* Paired songs (1.57): local audio file + YouTube link for the
+   picture. Video streams muted, local audio is the clock and the
+   vocal-cut/stem source. Saves storing the video file. */
+function pairedYtId(song){
+  return (song && song.source !== "youtube" && song.pairedYtId &&
+          isValidVideoId(song.pairedYtId)) ? song.pairedYtId : "";
+}
+function pairedVideoTime(audioTime, offsetSec){
+  return Math.max(0, (audioTime || 0) + (offsetSec || 0));
+}
+function parseLinkSidecar(text){
+  const m = String(text || "").match(
+    /(?:youtube\.com\/(?:watch\?[^\s]*v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+  return m && isValidVideoId(m[1]) ? m[1] : "";
+}
 function micTogglePercent(percent, lastNonZero){
   if(percent > 0) return { percent: 0, lastNonZero: percent };
   return { percent: lastNonZero > 0 ? lastNonZero : 100,
@@ -1512,7 +1553,7 @@ function ktvLineState(lines, t){
   if(next && t > holdEnd){
     if(next.time - t <= 4)
       return { mode:"countdown", curIdx:idx+1, nextIdx:-1,
-               prevIdx:(t - holdEnd < 1.4 ? idx : -1),
+               prevIdx:idx,
                curSide:side(idx+1), cueIdx:idx+1,
                cueProgress:Math.min(1, Math.max(0,
                  1 - (next.time - t) / 4)) };
@@ -1521,8 +1562,16 @@ function ktvLineState(lines, t){
   const prevIdx = idx > 0 && t - line.time < 1.4 ? idx - 1 : -1;
   const nextIdx = next && prevIdx < 0 && next.time - line.time < 12
     ? idx + 1 : -1;
+  /* Countdown runs SIMULTANEOUSLY with the current line's sweep
+     (Cameron 29 Dec): cue appearing must never finish/jump the
+     highlight. Cue shows in the last 4s before the next line while
+     mode stays "singing" and the sweep continues normally. */
+  const cueOn = next && next.time - t <= 4 && next.time > t;
   return { mode:"singing", curIdx:idx, nextIdx, prevIdx,
-           curSide:side(idx), cueIdx:-1, cueProgress:0 };
+           curSide:side(idx),
+           cueIdx: cueOn ? idx + 1 : -1,
+           cueProgress: cueOn
+             ? Math.min(1, Math.max(0, 1 - (next.time - t) / 4)) : 0 };
 }
 /* Gradual highlighter sweep: each unit fills left-to-right between
    its real onset and the next unit's onset. */
@@ -2199,6 +2248,31 @@ function probeDuration(file){
   });
 }
 
+/* Decode a video file's audio track and re-encode as 16-bit WAV.
+   User-supplied files only. */
+async function extractAudioWav(blob){
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  try {
+    const buf = await ctx.decodeAudioData(await blob.arrayBuffer());
+    const ch = Math.min(2, buf.numberOfChannels);
+    const len = buf.length, bytes = 44 + len * ch * 2;
+    const out = new DataView(new ArrayBuffer(bytes));
+    const wstr = (o, t) => { for(let i=0;i<t.length;i++) out.setUint8(o+i, t.charCodeAt(i)); };
+    wstr(0,"RIFF"); out.setUint32(4, bytes-8, true); wstr(8,"WAVEfmt ");
+    out.setUint32(16,16,true); out.setUint16(20,1,true);
+    out.setUint16(22,ch,true); out.setUint32(24,buf.sampleRate,true);
+    out.setUint32(28,buf.sampleRate*ch*2,true);
+    out.setUint16(32,ch*2,true); out.setUint16(34,16,true);
+    wstr(36,"data"); out.setUint32(40,len*ch*2,true);
+    const chans = [...Array(ch)].map((_,c)=>buf.getChannelData(c));
+    let o = 44;
+    for(let i=0;i<len;i++) for(let c=0;c<ch;c++){
+      const v = Math.max(-1, Math.min(1, chans[c][i]));
+      out.setInt16(o, v*32767, true); o += 2;
+    }
+    return new Blob([out.buffer], { type:"audio/wav" });
+  } finally { try { ctx.close(); } catch(e){} }
+}
 /* ---------- Import ---------- */
 async function importFiles(fileList){
   const files = [...fileList];
@@ -2206,7 +2280,7 @@ async function importFiles(fileList){
   const sidecars = new Map();
   for(const f of files){
     const ext = extOf(f.name);
-    if(ext === "lrc" || ext === "txt"){
+    if(ext === "lrc" || ext === "txt" || ext === "url"){
       try { sidecars.set(baseOf(f.name).toLowerCase(), await f.text()); } catch(e){}
     }
   }
@@ -2231,7 +2305,10 @@ async function importFiles(fileList){
       folder: customFolder || pathFolder || "Imported",
       duration: await probeDuration(f),
       blob: f, mime: f.type || "", fileName: f.name,
-      lyrics: sidecars.get(baseOf(f.name).toLowerCase()) || id3.lyrics || "",
+      lyrics: (() => { const sc = sidecars.get(baseOf(f.name).toLowerCase()) || "";
+        return parseLinkSidecar(sc) && !/\[\d+:\d+/.test(sc) ? "" : sc; })() || id3.lyrics || "",
+      pairedYtId: parseLinkSidecar(sidecars.get(baseOf(f.name).toLowerCase()) || ""),
+      pairedOffsetSec: 0,
       lyricsOffset: 0, lyricsChecked: false, romanCache: null,
       addedAt: Date.now(), lastPlayed: 0, playCount: 0
     };
@@ -2239,6 +2316,27 @@ async function importFiles(fileList){
     watchExclusions = removeWatchExclusionForName(watchExclusions, f.name);
     await idbPut(song);
     songs.push(song); added++; lastAdded = song;
+  }
+  /* MP4 batch: offer audio-only extraction to save storage; the
+     picture can stream from a paired YouTube link instead. Only
+     the imported copy is replaced, never the user's source file. */
+  const mp4s = songs.slice(-added).filter(x =>
+    ["mp4","mkv","webm"].includes(extOf(x.fileName)));
+  if(mp4s.length && confirm("Extract audio only from " + mp4s.length +
+      " video file(s) and delete the imported video copy? " +
+      "You can pair a YouTube link for the picture in Edit.")){
+    for(const song of mp4s){
+      try {
+        const before = song.blob.size;
+        song.blob = await extractAudioWav(song.blob);
+        song.fileName = baseOf(song.fileName) + ".wav";
+        song.mime = "audio/wav";
+        await idbPut(song);
+        toast(song.title + ": " + Math.round(before/1048576) + "MB video -> " +
+              Math.round(song.blob.size/1048576) + "MB audio");
+      } catch(e){ toast("Audio extraction failed for " + song.title); }
+    }
+    if(mp4s.length === 1) openEditMeta(mp4s[0]);
   }
   setStatus("Imported " + added + " song" + (added === 1 ? "" : "s") +
     ". Lyrics are fetched when a song is first queued or played.");
@@ -2871,12 +2969,21 @@ function openEditMeta(song){
   editMetaSongId = song.id;
   $("editArtist").value = song.artist || "";
   $("editTitle").value = song.title || "";
+  $("editYtLink").value = song.pairedYtId
+    ? "https://youtu.be/" + song.pairedYtId : "";
+  $("editYtOffset").value = song.pairedOffsetSec || 0;
   $("editMetaModal").classList.add("open");
   $("editArtist").focus();
 }
 async function saveEditMeta(searchLyrics){
   const s = byId(editMetaSongId); if(!s) return;
   const changed = applyMetaEdit(s, $("editArtist").value, $("editTitle").value);
+  if(!isYt(s)){
+    const link = $("editYtLink").value.trim();
+    s.pairedYtId = link ? (parseYouTubeId(link) || "") : "";
+    s.pairedOffsetSec = Number($("editYtOffset").value) || 0;
+    if(link && !s.pairedYtId) toast("That YouTube link was not recognised.");
+  }
   if(!s.title) return;
   s.language = detectLanguage(s.title + " " + s.artist) === "English" && s.language !== "English"
     ? s.language : detectLanguage(s.title + " " + s.artist);
@@ -2950,9 +3057,9 @@ function renderLyricLine(text, language){
         display = [...u.unit].map(c => roman.zhS2T[c] || c).join("");
     }
     const inner = (showRoman && u.roman)
-      ? '<ruby><span class="base">' + esc(display) + "</span><rt>" +
+      ? '<ruby><span class="base" data-t="' + esc(display) + '">' + esc(display) + "</span><rt>" +
         esc(u.roman) + "</rt></ruby>"
-      : '<span class="base">' + esc(display) + "</span>";
+      : '<span class="base" data-t="' + esc(display) + '">' + esc(display) + "</span>";
     out += (u.space ? " " : "") +
       '<span class="w" data-sing="' +
       (/[\p{L}\p{N}]/u.test(u.unit) ? 1 : 0) + '">' + inner + "</span>";
@@ -2983,10 +3090,12 @@ function updateLyrics(force){
   // Word-by-word only where real vocal-stem timings exist for this
   // line (wordTimingPlan confidence gate). Otherwise line-by-line:
   // never equal-split guessing.
-  const markers = (wordMode && !isStream(song) && st.mode === "singing" &&
-                   song.wordTimes && song.wordTimes[st.curIdx]) || null;
+  const sweepIdx = st.mode === "singing" ? st.curIdx
+    : (st.mode === "countdown" && st.prevIdx >= 0 ? st.prevIdx : -1);
+  const markers = (wordMode && !isStream(song) && sweepIdx >= 0 &&
+                   song.wordTimes && song.wordTimes[sweepIdx]) || null;
   const wordOk = !!(markers && markers.length);
-  const sweeping = st.mode === "singing";
+  const sweeping = sweepIdx >= 0;
   const sig = [st.mode, st.curIdx, st.nextIdx, st.prevIdx, sweeping,
                lyricsScript, showRoman].join("|");
   if(sig !== lastLyricSig || force){
@@ -3021,9 +3130,9 @@ function updateLyrics(force){
     // them it sweeps by line progress (line start to next line
     // start) - still a travelling highlight, never a whole orange
     // line and never invented word timings.
-    const curEl = st.curSide === "left" ? left : right;
-    const nextLine = lyricsLines[st.curIdx + 1];
-    const lineStart = lyricsLines[st.curIdx].time;
+    const curEl = sweepIdx % 2 === 0 ? left : right;
+    const nextLine = lyricsLines[sweepIdx + 1];
+    const lineStart = lyricsLines[sweepIdx].time;
     const lineEnd = nextLine ? nextLine.time
       : (wordOk ? markers[markers.length-1] + 1 : lineStart + 4);
     const singCount = curEl.querySelectorAll('.w[data-sing="1"]').length;
@@ -3041,7 +3150,7 @@ function updateLyrics(force){
   }
   // Countdown cue sweeps in on the upcoming line's side, arriving
   // exactly as singing starts; lyrics appear with it, not before.
-  if(st.mode === "countdown" && isPlayingNow()){
+  if(st.cueIdx >= 0 && isPlayingNow()){
     cueBar.className = "show";
     $("cueFill").style.width = (st.cueProgress * 100).toFixed(1) + "%";
   } else {
@@ -3328,7 +3437,7 @@ async function playSong(song){
     media.pause(); media.removeAttribute("src"); media.load();
     startYt(song);
   } else {
-    stopYt();
+    if(pairedYtId(song)) startPairedYt(song); else stopYt();
     if(objectUrl) URL.revokeObjectURL(objectUrl);
     objectUrl = null;
     media.removeAttribute("crossorigin");
@@ -3401,9 +3510,9 @@ $("restartBtn").onclick = () => {
   else media.play().catch(()=>{});
   showControls();
 };
-media.addEventListener("play", () => { setIcon($("playPauseBtn"),"pause"); enforceMediaRouting(); applyVocal(); syncStemPlayback(); showControls(); renderQueueNow(); });
-media.addEventListener("pause", () => { setIcon($("playPauseBtn"),"play"); stopStemNodes(); stopCentreNodes(); enforceMediaRouting(); showControls(); });
-media.addEventListener("seeked", () => { enforceMediaRouting(); if(stemNodes) startStemNodes(); else if(centreNodes) startCentreNodes(); });
+media.addEventListener("play", () => { setIcon($("playPauseBtn"),"pause"); enforceMediaRouting(); applyVocal(); syncStemPlayback(); syncPairedYt(true); showControls(); renderQueueNow(); });
+media.addEventListener("pause", () => { setIcon($("playPauseBtn"),"play"); stopStemNodes(); stopCentreNodes(); enforceMediaRouting(); if(pairedYtId(byId(currentId))) ytCommand("pause"); showControls(); });
+media.addEventListener("seeked", () => { enforceMediaRouting(); if(stemNodes) startStemNodes(); else if(centreNodes) startCentreNodes(); syncPairedYt(true); });
 media.addEventListener("ratechange", () => { enforceMediaRouting(); if(stemNodes) startStemNodes(); else if(centreNodes) startCentreNodes(); });
 /* If anything unmutes/raises the element in stems mode, re-mute. */
 media.addEventListener("volumechange", () => {
@@ -3740,8 +3849,8 @@ function stopCentreNodes(){
   centreConfirmed = false;
   if(centreNodes){
     const n = centreNodes; centreNodes = null;
-    for(const node of [n.src, n.split, n.merger, n.master,
-                       ...n.gains]){
+    if(n.gateTimer) clearInterval(n.gateTimer);
+    for(const node of n.all){
       try { if(node.stop) node.stop(); } catch(e){}
       try { node.disconnect(); } catch(e){}
     }
@@ -3757,6 +3866,7 @@ function startCentreNodes(){
     enforceMediaRouting(); return;
   }
   stopCentreNodes();
+  const prm = improvedCentreParams(vocalPercent);
   const src = audioCtx.createBufferSource();
   src.buffer = centreBuffer.buffer;
   src.playbackRate.value = media.playbackRate || 1;
@@ -3764,17 +3874,41 @@ function startCentreNodes(){
   const merger = audioCtx.createChannelMerger(2);
   const master = audioCtx.createGain();
   master.gain.value = volumePercent/100;
-  const cg = centreCutGains(vocalPercent);
-  const gains = [cg.ll, cg.rl, cg.lr, cg.rr].map(v => {
-    const g = audioCtx.createGain(); g.gain.value = v; return g;
-  });
+  const all = [src, split, merger, master];
+  const mkGain = v => { const g = audioCtx.createGain();
+    g.gain.value = v; all.push(g); return g; };
+  const mkFilter = (type) => { const f = audioCtx.createBiquadFilter();
+    f.type = type; f.frequency.value = prm.crossoverHz; f.Q.value = 0.707;
+    all.push(f); return f; };
   src.connect(split);
-  split.connect(gains[0], 0); gains[0].connect(merger, 0, 0);
-  split.connect(gains[1], 1); gains[1].connect(merger, 0, 0);
-  split.connect(gains[2], 0); gains[2].connect(merger, 0, 1);
-  split.connect(gains[3], 1); gains[3].connect(merger, 0, 1);
+  /* Low band: original bass/kick untouched at every percent. */
+  for(let ch = 0; ch < 2; ch++){
+    const lp = mkFilter("lowpass");
+    split.connect(lp, ch); lp.connect(merger, 0, ch);
+  }
+  /* High band decomposed: centre scales with vocal percent,
+     side stays full (echo-gated in reverb tails only). */
+  const centreBus = mkGain(0.5), centreGain = mkGain(prm.centre);
+  const sideBusL = mkGain(0.5), sideBusR = mkGain(-0.5);
+  const sideGain = mkGain(prm.side);
+  const analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 512; all.push(analyser);
+  for(let ch = 0; ch < 2; ch++){
+    const hp = mkFilter("highpass");
+    split.connect(hp, ch);
+    hp.connect(centreBus);
+    hp.connect(ch === 0 ? sideBusL : sideBusR);
+  }
+  centreBus.connect(analyser);
+  centreBus.connect(centreGain);
+  centreGain.connect(merger, 0, 0); centreGain.connect(merger, 0, 1);
+  sideBusL.connect(sideGain); sideBusR.connect(sideGain);
+  const sideToL = mkGain(1), sideToR = mkGain(-1);
+  sideGain.connect(sideToL); sideToL.connect(merger, 0, 0);
+  sideGain.connect(sideToR); sideToR.connect(merger, 0, 1);
   merger.connect(master); master.connect(audioCtx.destination);
-  centreNodes = {src, split, merger, master, gains};
+  centreNodes = {src, master, centreGain, sideGain, analyser, all,
+                 gateTimer:null, lastVocalAt:Date.now()};
   const offset = Math.max(0, Math.min(media.currentTime || 0,
     centreBuffer.buffer.duration - 0.05));
   try { src.start(0, offset); }
@@ -3787,6 +3921,19 @@ function startCentreNodes(){
   centreStartCtx = audioCtx.currentTime;
   centreStartOffset = offset;
   centreConfirmed = true; // only now hard-mute original
+  /* Echo gate: dip side gain in the reverb tail after vocal stops. */
+  const buf = new Float32Array(analyser.fftSize);
+  centreNodes.gateTimer = setInterval(() => {
+    if(!centreNodes) return;
+    analyser.getFloatTimeDomainData(buf);
+    let sum = 0;
+    for(let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+    const rms = Math.sqrt(sum / buf.length);
+    if(rms > 0.02) centreNodes.lastVocalAt = Date.now();
+    const target = echoGateGain(rms,
+      Date.now() - centreNodes.lastVocalAt, vocalPercent);
+    sideGain.gain.setTargetAtTime(target, audioCtx.currentTime, 0.08);
+  }, 60);
   enforceMediaRouting();
 }
 async function loadCentreBuffer(song){
@@ -4341,9 +4488,9 @@ function applyVocal(){
   if(vocalPercent < 100 && currentId && !isStream(byId(currentId)) &&
      !stemsAudibleConfirmed()){
     if(centreNodes && centreAudibleConfirmed()){
-      const cg = centreCutGains(vocalPercent);
-      [cg.ll, cg.rl, cg.lr, cg.rr].forEach((v,i) =>
-        centreNodes.gains[i].gain.value = v);
+      centreNodes.centreGain.gain.setTargetAtTime(
+        improvedCentreParams(vocalPercent).centre,
+        audioCtx.currentTime, 0.03);
       centreNodes.master.gain.value = volumePercent/100;
     } else if(!media.paused) syncCentrePlayback();
   } else if(centreNodes) stopCentreNodes();
@@ -4709,12 +4856,38 @@ function stopYt(){
   if(frame.getAttribute("src")) frame.removeAttribute("src");
   media.classList.remove("hide");
 }
+/* Paired picture: muted YouTube embed synced to local audio clock. */
+function startPairedYt(song){
+  ytTime = 0; ytDuration = 0; ytPlaying = false; ytEndedFor = null;
+  ytFallback = false; ytErrored = false; clearTimeout(ytErrorTimer);
+  media.classList.add("hide");
+  const frame = $("ytFrame");
+  frame.classList.add("show");
+  frame.src = ytEmbedUrl(song.pairedYtId);
+}
+function syncPairedYt(force){
+  const song = byId(currentId);
+  if(!pairedYtId(song)) return;
+  ytCommand("volume", 0);
+  const target = pairedVideoTime(media.currentTime, song.pairedOffsetSec);
+  if(force || Math.abs((ytTime || 0) - target) > 1.5)
+    ytCommand("seek", target);
+  ytCommand(media.paused ? "pause" : "play");
+}
+setInterval(() => syncPairedYt(false), 2000);
 window.addEventListener("message", e => {
   const frame = $("ytFrame");
   if(e.source !== frame.contentWindow) return;
   const d = e.data;
   if(!d || d.type !== "ktv-yt") return;
   const song = byId(currentId);
+  const paired = pairedYtId(song);
+  if(paired){
+    if(d.videoId !== paired) return;
+    if(typeof d.time === "number") ytTime = d.time;
+    if(d.event === "ready"){ ytCommand("volume", 0); syncPairedYt(true); }
+    return; // local audio stays the clock; never playNext from picture
+  }
   if(!isStream(song) || d.videoId !== song.youtubeId) return;
   if(d.event === "ready"){
     if(d.duration) ytDuration = d.duration;
@@ -4771,7 +4944,7 @@ window.addEventListener("message", e => {
 
 
 /* ---------- App updates (public GitHub repo, no token) ---------- */
-const APP_VERSION = "1.54", APP_VERSION_CODE = 55;
+const APP_VERSION = "1.57", APP_VERSION_CODE = 58;
 const UPDATE_REPO = "UK-BreadEnjoyer/freya-ktv";
 function cmpVer(a,b){ const pa=String(a).replace(/^v/,"").split(".").map(Number), pb=String(b).replace(/^v/,"").split(".").map(Number);
   for(let i=0;i<Math.max(pa.length,pb.length);i++){ const d=(pa[i]||0)-(pb[i]||0); if(d) return d; } return 0; }
