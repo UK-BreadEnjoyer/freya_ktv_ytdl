@@ -18,6 +18,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
 import android.view.View;
 import android.view.KeyEvent;
 import android.app.UiModeManager;
@@ -59,6 +60,7 @@ import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -94,6 +96,10 @@ import java.util.concurrent.TimeUnit;
  *                          YouTube receives the app ID as Referer identity
  *                          (its error 153 requirement) instead of a
  *                          file:// or 127.0.0.1 origin it rejects.
+ *   GET  /video/{id}?code= -> a downloaded video (Range requests supported)
+ *   GET  /api/settings  -> {"auto","quality"} download defaults for phones
+ *   GET  /api/request?code=&id= -> lyrics/download status of one guest add
+ *   POST /api/lyrics-choice {"code","id","index"} -> guest picks lyrics
  *   GET  /api/songs     -> catalogue JSON (default "[]")
  *   GET  /api/ytsearch?code=&q= -> YouTube search metadata via public
  *                          Invidious/Piped instances (no API key needed);
@@ -108,14 +114,28 @@ public class MainActivity extends Activity {
     private static final int PORT = 8765;
     private static final int FILE_CHOOSER_REQUEST = 1001;
     private static final int WATCH_FOLDER_REQUEST = 1002;
+    private static final int DOWNLOAD_FOLDER_REQUEST = 1003;
     // YouTube embed identity: https:// + Android application ID, per
     // YouTube's Required Minimum Functionality (Referer identification).
     private static final String EMBED_HOST = "com.cameron.ktvhost";
 
     private WebView webView;
     private StemSeparator stemSeparator;
+    private VideoDownloader downloader;
+    private PrivateUpdater updater;
+
+    // Per guest request: lyrics/download status polled by the phone.
+    private final Map<String, String> requestStatus = Collections.synchronizedMap(
+            new LinkedHashMap<String, String>() {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, String> e) {
+                    return size() > 200;
+                }
+            });
+    private final List<JSONObject> pendingLyricPicks = new CopyOnWriteArrayList<>();
     private ValueCallback<Uri[]> filePathCallback;
 
+    private final SecureRandom random = new SecureRandom();
     private final String roomCode =
             String.format(Locale.US, "%04d", new SecureRandom().nextInt(10000));
     private volatile String catalogueJson = "[]";
@@ -148,6 +168,20 @@ public class MainActivity extends Activity {
                 }
             });
         });
+        downloader = new VideoDownloader(this, (videoId, state, percent, message) -> {
+            try {
+                JSONObject o = new JSONObject();
+                o.put("videoId", videoId);
+                o.put("state", state);
+                o.put("percent", percent);
+                o.put("message", message);
+                runOnUiThread(() -> {
+                    if (webView != null) webView.evaluateJavascript(
+                            "window.__ktvVideoProgress && window.__ktvVideoProgress("
+                                    + o + ")", null);
+                });
+            } catch (Exception ignored) { }
+        });
         webView = new WebView(this);
         webView.setBackgroundColor(Color.BLACK);
         webView.setFocusable(true);
@@ -174,6 +208,19 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
 
         webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                // Private copy updater, injected so index.html stays as the original's.
+                if (!"file:///android_asset/index.html".equals(url)) return;
+                try (InputStream in = getAssets().open("ytdl-update.js")) {
+                    ByteArrayOutputStream out = new ByteArrayOutputStream();
+                    byte[] buf = new byte[4096];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    view.evaluateJavascript(out.toString("UTF-8"), null);
+                } catch (IOException ignored) { }
+            }
+
             @Override
             public WebResourceResponse shouldInterceptRequest(
                     WebView view, WebResourceRequest request) {
@@ -329,6 +376,7 @@ public class MainActivity extends Activity {
             }
         });
 
+        updater = new PrivateUpdater(this, webView);
         webView.addJavascriptInterface(new Bridge(), "KtvHost");
         handleImportIntent(getIntent());
         webView.loadUrl("file:///android_asset/index.html");
@@ -354,6 +402,24 @@ public class MainActivity extends Activity {
                 if (webView != null) webView.evaluateJavascript(
                     "window.__ktvScanWatch && window.__ktvScanWatch()", null);
             }
+            return;
+        }
+        if (requestCode == DOWNLOAD_FOLDER_REQUEST) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                Uri tree = data.getData();
+                try {
+                    getContentResolver().takePersistableUriPermission(tree,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                    | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                    downloader.setFolder(tree);
+                } catch (Exception e) {
+                    Toast.makeText(this, "That folder cannot be written to",
+                            Toast.LENGTH_LONG).show();
+                }
+            }
+            if (webView != null) webView.evaluateJavascript(
+                "window.__ktvDownloadSettingsChanged && "
+                + "window.__ktvDownloadSettingsChanged()", null);
             return;
         }
         if (requestCode != FILE_CHOOSER_REQUEST || filePathCallback == null) {
@@ -723,6 +789,92 @@ public class MainActivity extends Activity {
                             Context.RECEIVER_EXPORTED);
                 } catch (Exception ignored) { }
             });
+        }
+
+        // ---- Private copy updates ----
+
+        @JavascriptInterface
+        public void checkPrivateUpdate(boolean manual) {
+            updater.check(manual);
+        }
+
+        @JavascriptInterface
+        public void setUpdateKey() {
+            updater.askKey();
+        }
+
+        @JavascriptInterface
+        public void openPrivateMerge() {
+            runOnUiThread(() -> updater.openMerge());
+        }
+
+        @JavascriptInterface
+        public void installPrivateUpdate() {
+            updater.install();
+        }
+
+        // ---- YouTube downloads ----
+
+        @JavascriptInterface
+        public String getDownloadSettings() {
+            return downloader.settings().toString();
+        }
+
+        @JavascriptInterface
+        public void setDownloadSettings(String json) {
+            downloader.saveSettings(json);
+        }
+
+        @JavascriptInterface
+        public void pickDownloadFolder() {
+            runOnUiThread(() -> {
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                        | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                try {
+                    startActivityForResult(intent, DOWNLOAD_FOLDER_REQUEST);
+                } catch (ActivityNotFoundException e) {
+                    Toast.makeText(MainActivity.this,
+                            "No folder picker available", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void downloadVideo(String videoId, int quality, String title) {
+            downloader.request(videoId, quality, title);
+        }
+
+        @JavascriptInterface
+        public String videoStatus(String videoId) {
+            return downloader.status(videoId);
+        }
+
+        @JavascriptInterface
+        public void deleteVideo(String videoId) {
+            downloader.delete(videoId);
+        }
+
+        @JavascriptInterface
+        public void deleteAllVideos() {
+            downloader.deleteAll();
+        }
+
+        @JavascriptInterface
+        public void setRequestStatus(String requestId, String json) {
+            if (requestId != null && json != null) requestStatus.put(requestId, json);
+        }
+
+        /** JSON [{"id","index"}] of lyrics picked on phones; clears the list. */
+        @JavascriptInterface
+        public String getPendingLyricPicks() {
+            JSONArray array = new JSONArray();
+            for (JSONObject pick : pendingLyricPicks) {
+                array.put(pick);
+                pendingLyricPicks.remove(pick);
+            }
+            return array.toString();
         }
 
         /** JSON array of imported file names waiting; clears the list. */
@@ -1111,7 +1263,11 @@ public class MainActivity extends Activity {
                 body = new String(buffer, 0, read, StandardCharsets.UTF_8);
             }
 
-            if ("OPTIONS".equals(method)) {
+            if (("GET".equals(method) || "HEAD".equals(method))
+                    && path.startsWith("/video/")) {
+                serveVideo(client, path.substring("/video/".length()), query,
+                        header(headerLines, "Range"), "HEAD".equals(method));
+            } else if ("OPTIONS".equals(method)) {
                 send(client, 204, "text/plain", "");
             } else if ("GET".equals(method)
                     && ("/".equals(path) || "/index.html".equals(path))) {
@@ -1128,6 +1284,12 @@ public class MainActivity extends Activity {
                 send(client, 200, "application/json; charset=utf-8", catalogueJson);
             } else if ("POST".equals(method) && "/api/queue".equals(path)) {
                 handleQueue(client, body);
+            } else if ("GET".equals(method) && "/api/settings".equals(path)) {
+                handleGuestSettings(client);
+            } else if ("GET".equals(method) && "/api/request".equals(path)) {
+                handleRequestStatus(client, query);
+            } else if ("POST".equals(method) && "/api/lyrics-choice".equals(path)) {
+                handleLyricsChoice(client, body);
             } else {
                 send(client, 404, "application/json", "{\"ok\":false,\"error\":\"not found\"}");
             }
@@ -1192,6 +1354,7 @@ public class MainActivity extends Activity {
             return;
         }
 
+        String requestId;
         try {
             JSONObject request = new JSONObject();
             if (youtube != null) {
@@ -1212,13 +1375,134 @@ public class MainActivity extends Activity {
             }
             request.put("name", cap(payload.optString("name", "").trim(), 40));
             request.put("ts", System.currentTimeMillis());
+            // 0 = stream only, -1 = not chosen (host default).
+            int quality = payload.optInt("quality", -1);
+            request.put("quality", quality <= 0 ? (quality == 0 ? 0 : -1)
+                    : VideoDownloader.normaliseQuality(quality));
+            requestId = Long.toHexString(random.nextLong());
+            request.put("requestId", requestId);
+            requestStatus.put(requestId, "{\"lyrics\":\"searching\"}");
             pendingRequests.add(request);
         } catch (Exception e) {
             send(client, 400, "application/json",
                     "{\"ok\":false,\"error\":\"invalid request\"}");
             return;
         }
-        send(client, 200, "application/json", "{\"ok\":true}");
+        send(client, 200, "application/json",
+                "{\"ok\":true,\"id\":\"" + requestId + "\"}");
+    }
+
+    private void handleGuestSettings(Socket client) throws IOException {
+        send(client, 200, "application/json",
+                "{\"auto\":" + downloader.autoDownload()
+                        + ",\"quality\":" + downloader.defaultQuality() + "}");
+    }
+
+    private void handleRequestStatus(Socket client, String query) throws IOException {
+        Map<String, String> params = parseQuery(query);
+        if (!roomCode.equals(params.getOrDefault("code", ""))) {
+            send(client, 403, "application/json", "{\"ok\":false}");
+            return;
+        }
+        String status = requestStatus.get(params.getOrDefault("id", ""));
+        send(client, status == null ? 404 : 200, "application/json; charset=utf-8",
+                status == null ? "{\"ok\":false}" : status);
+    }
+
+    private void handleLyricsChoice(Socket client, String body) throws IOException {
+        try {
+            JSONObject payload = new JSONObject(body);
+            if (!roomCode.equals(payload.optString("code", ""))) {
+                send(client, 403, "application/json", "{\"ok\":false}");
+                return;
+            }
+            String id = payload.getString("id");
+            if (!requestStatus.containsKey(id)) {
+                send(client, 404, "application/json", "{\"ok\":false}");
+                return;
+            }
+            JSONObject pick = new JSONObject();
+            pick.put("id", id);
+            pick.put("index", payload.getInt("index"));
+            pendingLyricPicks.add(pick);
+            send(client, 200, "application/json", "{\"ok\":true}");
+        } catch (org.json.JSONException e) {
+            send(client, 400, "application/json", "{\"ok\":false}");
+        }
+    }
+
+    private static String header(String[] lines, String name) {
+        for (int i = 1; i < lines.length; i++) {
+            int colon = lines[i].indexOf(':');
+            if (colon > 0 && lines[i].substring(0, colon).trim().equalsIgnoreCase(name)) {
+                return lines[i].substring(colon + 1).trim();
+            }
+        }
+        return null;
+    }
+
+    /** Saved video with Range support, so the player can seek. */
+    private void serveVideo(Socket client, String videoId, String query,
+                            String range, boolean headOnly) throws IOException {
+        if (!roomCode.equals(parseQuery(query).getOrDefault("code", ""))) {
+            send(client, 403, "application/json", "{\"ok\":false}");
+            return;
+        }
+        ParcelFileDescriptor fd = VideoDownloader.validId(videoId)
+                ? downloader.open(videoId) : null;
+        if (fd == null) {
+            send(client, 404, "application/json", "{\"ok\":false}");
+            return;
+        }
+        try (FileInputStream in = new ParcelFileDescriptor.AutoCloseInputStream(fd)) {
+            long size = fd.getStatSize();
+            long[] span = ByteRange.parse(range, size);
+            OutputStream out = client.getOutputStream();
+            if (span == null) {
+                out.write(("HTTP/1.1 416 Range Not Satisfiable\r\n"
+                        + "Content-Range: bytes */" + size + "\r\n"
+                        + "Content-Length: 0\r\nConnection: close\r\n\r\n")
+                        .getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            long length = span[1] - span[0] + 1;
+            boolean partial = range != null;
+            out.write(((partial ? "HTTP/1.1 206 Partial Content\r\n" : "HTTP/1.1 200 OK\r\n")
+                    + "Content-Type: video/mp4\r\n"
+                    + "Accept-Ranges: bytes\r\n"
+                    + (partial ? "Content-Range: bytes " + span[0] + "-" + span[1]
+                            + "/" + size + "\r\n" : "")
+                    + "Content-Length: " + length + "\r\n"
+                    // Needed or WebAudio (vocal cut) receives silence.
+                    + "Access-Control-Allow-Origin: *\r\n"
+                    + "Cache-Control: no-store\r\n"
+                    + "Connection: close\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+            if (headOnly) return;
+            in.getChannel().position(span[0]);
+            byte[] buf = new byte[65536];
+            while (length > 0) {
+                int n = in.read(buf, 0, (int) Math.min(buf.length, length));
+                if (n < 0) break;
+                out.write(buf, 0, n);
+                length -= n;
+            }
+            out.flush();
+        }
+    }
+
+    private static Map<String, String> parseQuery(String query) {
+        Map<String, String> params = new HashMap<>();
+        for (String pair : query.split("&")) {
+            int eq = pair.indexOf('=');
+            if (eq > 0) {
+                try {
+                    params.put(URLDecoder.decode(pair.substring(0, eq), "UTF-8"),
+                            URLDecoder.decode(pair.substring(eq + 1), "UTF-8"));
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        return params;
     }
 
     private static String cap(String s, int max) {
@@ -1247,17 +1531,7 @@ public class MainActivity extends Activity {
     };
 
     private void handleYtSearch(Socket client, String query) throws IOException {
-        Map<String, String> params = new HashMap<>();
-        for (String pair : query.split("&")) {
-            int eq = pair.indexOf('=');
-            if (eq > 0) {
-                try {
-                    params.put(URLDecoder.decode(pair.substring(0, eq), "UTF-8"),
-                            URLDecoder.decode(pair.substring(eq + 1), "UTF-8"));
-                } catch (Exception ignored) {
-                }
-            }
-        }
+        Map<String, String> params = parseQuery(query);
         if (!roomCode.equals(params.getOrDefault("code", "").trim())) {
             send(client, 403, "application/json",
                     "{\"ok\":false,\"error\":\"wrong code\"}");
