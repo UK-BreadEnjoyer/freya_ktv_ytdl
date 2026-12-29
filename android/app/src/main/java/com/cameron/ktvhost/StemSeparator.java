@@ -254,6 +254,15 @@ final class StemSeparator {
         String info = lastSepInfo != null ? lastSepInfo
                 : prefs.getString("lastSepInfo", "");
         String err = prefs.getString("lastSepError", "");
+        // Legacy persisted errors (pre-1.54) can hold a raw
+        // "key:InterruptedException" forever - never show that.
+        if (err.contains("InterruptedException")
+                || err.contains("CancellationException")
+                || err.contains("RejectedExecutionException")
+                || err.endsWith(":cancelled")) {
+            err = "";
+            prefs.edit().remove("lastSepError").apply();
+        }
         if (!err.isEmpty()) {
             info = (info.isEmpty() ? "" : info + " ")
                     + "Last error: " + err;
@@ -365,6 +374,119 @@ final class StemSeparator {
         start(songId, () -> ctx.getContentResolver().openInputStream(uri), null);
     }
 
+    // ---- instant centre-cut audio extraction (1.58) ----
+    // WebView decodeAudioData fails on video containers, so vocal
+    // cut never engaged before AI separation on watched MP4s.
+    // Decode the audio track natively to a cached .m4a (AAC, WAV
+    // fallback) the page can decode; only the latest song is kept.
+    volatile String centreState = "none"; // none|processing|ready:file|error:plain
+    volatile String centreKey = null;
+    private File centreUploadFile;
+    private OutputStream centreUploadOut;
+
+    private File centreDir() {
+        return new File(ctx.getCacheDir(), "centre");
+    }
+
+    String centreStatus(String songId) {
+        if (songId != null && songId.equals(centreKey)) {
+            return centreState;
+        }
+        return "none";
+    }
+
+    synchronized void centreUploadBegin(String songId) throws IOException {
+        if (centreUploadOut != null) centreUploadOut.close();
+        File dir = new File(ctx.getCacheDir(), "stem-src");
+        dir.mkdirs();
+        centreUploadFile = new File(dir, sanitize(songId) + ".centre-src");
+        centreUploadOut = new BufferedOutputStream(
+                new FileOutputStream(centreUploadFile));
+    }
+
+    synchronized void centreUploadChunk(String base64) throws IOException {
+        if (centreUploadOut == null) throw new IOException("upload not started");
+        centreUploadOut.write(Base64.decode(base64, Base64.DEFAULT));
+    }
+
+    void centreExtractUploaded(String songId) {
+        try {
+            synchronized (this) {
+                if (centreUploadOut != null) {
+                    centreUploadOut.close();
+                    centreUploadOut = null;
+                }
+            }
+        } catch (IOException ignored) { }
+        File src = centreUploadFile;
+        centreExtract(songId, () -> new FileInputStream(src), src);
+    }
+
+    void centreExtractDoc(String songId, String docUri) {
+        Uri uri = Uri.parse(docUri);
+        centreExtract(songId,
+                () -> ctx.getContentResolver().openInputStream(uri), null);
+    }
+
+    private void centreExtract(String songId, SourceOpener opener,
+                               File tempSrc) {
+        centreKey = songId;
+        centreState = "processing";
+        new Thread(() -> {
+            File srcFile = tempSrc;
+            try {
+                if (srcFile == null) {
+                    File dir = new File(ctx.getCacheDir(), "stem-src");
+                    dir.mkdirs();
+                    srcFile = new File(dir,
+                            sanitize(songId) + ".centre-src");
+                    try (InputStream in = opener.open();
+                         OutputStream out = new BufferedOutputStream(
+                                 new FileOutputStream(srcFile))) {
+                        byte[] buf = new byte[65536];
+                        int n;
+                        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    }
+                }
+                float[][] mix = decodeTo44100Stereo(srcFile,
+                        songId + "-centre");
+                centreDir().mkdirs();
+                // Keep only this song's centre audio (bounded cache).
+                File[] old = centreDir().listFiles();
+                if (old != null) for (File f : old) f.delete();
+                String base = sanitize(songId) + "-centre";
+                File tmp = new File(centreDir(), base + ".m4a.tmp");
+                StemWriter writer;
+                try {
+                    writer = new AacWriter(tmp);
+                } catch (Exception aacFail) {
+                    tmp = new File(centreDir(), base + ".wav.tmp");
+                    writer = new WavWriter(tmp);
+                }
+                try {
+                    writer.write(mix, 0, mix[0].length);
+                } finally {
+                    writer.close();
+                }
+                String ext = tmp.getName().endsWith(".wav.tmp")
+                        ? ".wav" : ".m4a";
+                File fin = new File(centreDir(), base + ext);
+                if (!tmp.renameTo(fin)) {
+                    throw new IOException("could not save centre audio");
+                }
+                if (songId.equals(centreKey)) {
+                    centreState = "ready:" + fin.getName();
+                }
+            } catch (Throwable e) {
+                if (songId.equals(centreKey)) {
+                    centreState = "error:" + friendly(e);
+                }
+            } finally {
+                if (srcFile != null) srcFile.delete();
+            }
+        }, "ktv-centre-extract").start();
+    }
+
     private interface SourceOpener {
         InputStream open() throws Exception;
     }
@@ -433,6 +555,8 @@ final class StemSeparator {
         busyStage = "starting";
         cancelledSongId = null;
         lastError = null;
+        ctx.getSharedPreferences("ktv", Context.MODE_PRIVATE)
+                .edit().remove("lastSepError").apply();
         Thread worker = new Thread(() -> {
             File srcFile = tempSrc;
             try {
@@ -458,7 +582,9 @@ final class StemSeparator {
                 checkCancelled(songId);
                 separate(songId, mix);
                 ctx.getSharedPreferences("ktv", Context.MODE_PRIVATE)
-                        .edit().remove("sepAttempt").apply();
+                        .edit().remove("sepAttempt")
+                        .remove("lastSepError").apply();
+                lastError = null;
                 setProgress(songId, 99, "finishing");
                 touch(songId);
                 busyStage = "";
@@ -467,9 +593,15 @@ final class StemSeparator {
                 // OOM/native Errors must not crash the app (1.53:
                 // separation crashed on Cameron's tablet).
                 lastError = sanitize(songId) + ":" + friendly(e);
-                ctx.getSharedPreferences("ktv", Context.MODE_PRIVATE)
-                        .edit().putString("lastSepError",
-                                String.valueOf(lastError)).apply();
+                android.content.SharedPreferences.Editor ed =
+                        ctx.getSharedPreferences("ktv",
+                                Context.MODE_PRIVATE).edit();
+                if ("cancelled".equals(friendly(e))) {
+                    ed.remove("lastSepError");
+                } else {
+                    ed.putString("lastSepError", String.valueOf(lastError));
+                }
+                ed.apply();
                 deleteTempStems(songId);
                 progress.onProgress("stem", songId, 0, "error");
             } finally {
@@ -1116,7 +1248,16 @@ final class StemSeparator {
             if (c.getCause() == c) break;
         }
         String m = e.getMessage();
-        return m == null || m.isEmpty() ? e.getClass().getSimpleName() : m;
+        if (m != null && (m.contains("InterruptedException")
+                || m.contains("CancellationException")
+                || m.contains("RejectedExecutionException"))) {
+            return "cancelled";
+        }
+        if (m == null || m.isEmpty()) {
+            // Never surface a raw exception class name to the UI.
+            return "separation failed - tap Separate vocals to retry";
+        }
+        return m;
     }
 
     private interface StemWriter extends AutoCloseable {

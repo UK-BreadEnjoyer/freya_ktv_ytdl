@@ -21,14 +21,14 @@ vm.runInNewContext(
   pure + "\n;Object.assign(this.__api, {parseLRC, parseFilename, detectLanguage," +
   "pickConfidentLyrics, spreadPlainLyrics, lyricsToLines, romanizeLine, romanizeKorean, fmtTime," +
   "isValidVideoId, parseYouTubeId, cleanYouTubeTitle, parseYouTubeTitle, isPlaceholderYtTitle, parseOEmbed, ytEmbedFallbackUrl," +
-  "normalizeYtResults, lyricsIndexAt, stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, audioRouting, centreCutGains, improvedCentreParams, echoGateGain, pairedYtId, pairedVideoTime, parseLinkSidecar, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, ktvLineState, sweepProgress, lineSweepProgress, stemWatchdogStuck, queueStemPriority, sepProviderChoice, tileTheme, tileIcon, nextFocusIndex, isTvMode, mediaKeyAction, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES, stemJobAction, HOME_TILES, homeNav, artistLanguageCode, ARTIST_LANG_CHIPS, artistsForLanguage, queueNowPlaying, watchExclusionKeys, isWatchExcluded, addWatchExclusions, removeWatchExclusionForName, deletePlan, searchResultOrder});",
+  "normalizeYtResults, lyricsIndexAt, stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, audioRouting, centreCutGains, improvedCentreParams, echoGateGain, pairedYtId, pairedVideoTime, parseLinkSidecar, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, ktvLineState, sweepProgress, lineSweepProgress, stemWatchdogStuck, queueStemPriority, sepProviderChoice, tileTheme, tileIcon, nextFocusIndex, isTvMode, mediaKeyAction, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES, stemJobAction, HOME_TILES, homeNav, artistLanguageCode, ARTIST_LANG_CHIPS, artistsForLanguage, queueNowPlaying, watchExclusionKeys, isWatchExcluded, addWatchExclusions, removeWatchExclusionForName, deletePlan, searchResultOrder, lyricLayoutPlan, splitLyricHalves, plainSepError, centreCutPlan});",
   { __api: api, URL }
 );
 const { parseLRC, parseFilename, detectLanguage, pickConfidentLyrics,
         spreadPlainLyrics, romanizeLine, romanizeKorean, isValidVideoId,
         parseYouTubeId, cleanYouTubeTitle, parseYouTubeTitle, isPlaceholderYtTitle,
         parseOEmbed, ytEmbedFallbackUrl, normalizeYtResults, lyricsIndexAt,
-        stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, audioRouting, centreCutGains, improvedCentreParams, echoGateGain, pairedYtId, pairedVideoTime, parseLinkSidecar, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, ktvLineState, sweepProgress, lineSweepProgress, stemWatchdogStuck, queueStemPriority, sepProviderChoice, tileTheme, tileIcon, nextFocusIndex, isTvMode, mediaKeyAction, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES, stemJobAction, HOME_TILES, homeNav, artistLanguageCode, ARTIST_LANG_CHIPS, artistsForLanguage, queueNowPlaying, watchExclusionKeys, isWatchExcluded, addWatchExclusions, removeWatchExclusionForName, deletePlan, searchResultOrder } = api;
+        stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, audioRouting, centreCutGains, improvedCentreParams, echoGateGain, pairedYtId, pairedVideoTime, parseLinkSidecar, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, ktvLineState, sweepProgress, lineSweepProgress, stemWatchdogStuck, queueStemPriority, sepProviderChoice, tileTheme, tileIcon, nextFocusIndex, isTvMode, mediaKeyAction, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES, stemJobAction, HOME_TILES, homeNav, artistLanguageCode, ARTIST_LANG_CHIPS, artistsForLanguage, queueNowPlaying, watchExclusionKeys, isWatchExcluded, addWatchExclusions, removeWatchExclusionForName, deletePlan, searchResultOrder, lyricLayoutPlan, splitLyricHalves, plainSepError, centreCutPlan } = api;
 let n = 0;
 const eq = (a, b, msg) => { assert.deepStrictEqual(JSON.parse(JSON.stringify(a)), b, msg); n++; };
 
@@ -183,7 +183,7 @@ assert.ok(html.includes("https://api.piped.private.coffee"),
           "proven search instance present"); n++;
 assert.ok(html.includes('"https://com.cameron.ktvhost"'),
           "embed loads from app-ID origin"); n++;
-assert.ok(html.includes('APP_VERSION = "1.57"'), "version label current"); n++;
+assert.ok(html.includes('APP_VERSION = "1.58"'), "version label current"); n++;
 const embedPage = readFileSync(join(here, "yt-embed.html"), "utf8");
 assert.ok(embedPage.includes('APP_ORIGIN'), "embed sets origin identity"); n++;
 assert.ok(!/attempt === 2[\\s\\S]{0,80}plainFallback/.test(embedPage),
@@ -730,8 +730,8 @@ assert.ok(!html.includes(".ktv-line.next{font-size"), "next line same size as cu
 assert.ok(!html.includes(".ktv-line.prev{font-size"), "prev line same size"); n++;
 assert.ok(html.includes(".ktv-line.right{right:0;text-align:right;bottom:1.62em}"),
   "staggered rows, no overlap"); n++;
-assert.ok(html.includes("#cueBar{display:none;position:absolute;left:50%"),
-  "cue centred above lyrics"); n++;
+assert.ok(html.includes("#cueBar{display:none;position:fixed;left:50%;top:45%"),
+  "cue at screen middle height, clear of lyrics"); n++;
 assert.ok(!html.includes("#cueBar.left"), "cue not side-anchored"); n++;
 assert.ok(html.includes('class="base"'), "sweep gradient on character span"); n++;
 assert.ok(html.includes("lineSweepProgress(singCount"), "line sweep fallback wired"); n++;
@@ -924,11 +924,11 @@ eq(ARTIST_LANG_CHIPS, ["All","CN","HK","KR","JP","EN","Other"]);
             html.includes("runYtSearch(q)"), "live search as typing"); n++;
 }
 // Version strings
-assert.ok(html.includes("v1.57") && html.includes('APP_VERSION = "1.57"') &&
-          html.includes("APP_VERSION_CODE = 58"), "1.57 version strings"); n++;
+assert.ok(html.includes("v1.58") && html.includes('APP_VERSION = "1.58"') &&
+          html.includes("APP_VERSION_CODE = 59"), "1.58 version strings"); n++;
 const gradle152 = readFileSync(join(here, "../android/app/build.gradle"), "utf8");
-assert.ok(gradle152.includes("versionCode 58") &&
-          gradle152.includes('versionName "1.57"'), "gradle 1.57 vc58"); n++;
+assert.ok(gradle152.includes("versionCode 59") &&
+          gradle152.includes('versionName "1.58"'), "gradle 1.58 vc59"); n++;
 console.log("1.53 batch: " + n + " assertions total");
 
 // 1.53 centre cut: p=1 identity, p=0 side only, routing modes.
@@ -993,3 +993,52 @@ eq(pairedVideoTime(10, 2.5), 12.5);
 eq(pairedVideoTime(1, -5), 0);
 eq(parseLinkSidecar("[InternetShortcut]\nURL=https://www.youtube.com/watch?v=erjIy7CjLI0"), "erjIy7CjLI0");
 eq(parseLinkSidecar("no link here"), "");
+
+// 1.58: lyrics one visual line, split halves, no overlap, plain
+// separation errors, instant centre cut before AI separation.
+const joker1 = "顺应时代的改变 看那些拙劣的表演";
+const joker2 = "可你曾经那么爱我 干嘛演出细节";
+eq(splitLyricHalves(joker1), ["顺应时代的改变", "看那些拙劣的表演"]);
+eq(splitLyricHalves(joker2), ["可你曾经那么爱我", "干嘛演出细节"]);
+eq(splitLyricHalves("什么时候我们开始收起了底线"),
+   ["什么时候我们开", "始收起了底线"]);
+eq(splitLyricHalves("短句"), ["短句"]);
+assert.ok(html.includes(".lyric-half{display:block;white-space:nowrap"),
+  "displayed lyric row never wraps"); n++;
+assert.ok(html.includes("fitLyricSlot(left); fitLyricSlot(right);"),
+  "halves fitted on every line change"); n++;
+// Stacking: right slot above measured left height (wrapped/split
+// left slot included), both slot parities via same plan.
+eq(lyricLayoutPlan(220, 110, 340, 10).rightBottom, 230);
+eq(lyricLayoutPlan(110, 220, 340, 10).rightBottom, 120);
+eq(lyricLayoutPlan(0, 110, 340, 10).rightBottom, 0);
+assert.ok(lyricLayoutPlan(220, 220, 340, 10).fits,
+  "two split lines fit box at equal size plan"); n++;
+eq(plainSepError("error:InterruptedException"), "cancelled");
+eq(plainSepError("error:cancelled"), "cancelled");
+eq(plainSepError("Last error: abc:InterruptedException"),
+   "Last error: abc:cancelled");
+eq(plainSepError("error:model checksum mismatch"),
+   "model checksum mismatch");
+// Centre cut engages before separation, every local route:
+eq(centreCutPlan({source:"file",docUri:"content://x",fileName:"演员.mp4"},0,false),
+   {engage:true,route:"native-doc"});
+eq(centreCutPlan({source:"file",blob:{},fileName:"演员.mp4",mime:"video/mp4"},0,false),
+   {engage:true,route:"native-upload"});
+eq(centreCutPlan({source:"file",blob:{},fileName:"song.mp3",pairedYtId:"erjIy7CjLI0"},50,false),
+   {engage:true,route:"decode-blob"});
+eq(centreCutPlan({source:"file",docUri:"content://x",fileName:"song.mp3"},0,false),
+   {engage:true,route:"native-doc"});
+eq(centreCutPlan({source:"file",blob:{},fileName:"song.mp3"},100,false).engage,false);
+eq(centreCutPlan({source:"youtube",youtubeId:"erjIy7CjLI0"},0,false).engage,false);
+eq(centreCutPlan({source:"file",blob:{},fileName:"song.mp3"},0,true).engage,false);
+assert.ok(html.includes("nativeCentreBuffer(song)"),
+  "native centre fallback wired"); n++;
+assert.ok(html.includes("restartGraceUntil"),
+  "watchdog retry ignores its own cancel status"); n++;
+const stemJava158 = readFileSync(join(here,
+  "../android/app/src/main/java/com/cameron/ktvhost/StemSeparator.java"), "utf8");
+assert.ok(stemJava158.includes("centreExtractDoc") &&
+  stemJava158.includes('remove("lastSepError")'),
+  "native centre extraction + stale error cleared"); n++;
+console.log("1.58 tests ok, " + n + " assertions total");

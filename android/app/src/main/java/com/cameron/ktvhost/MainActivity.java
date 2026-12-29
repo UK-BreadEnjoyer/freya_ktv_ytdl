@@ -288,6 +288,28 @@ public class MainActivity extends Activity {
                 if ("https".equals(url.getScheme())
                         && EMBED_HOST.equals(url.getHost())
                         && url.getPath() != null
+                        && url.getPath().startsWith("/centre/")) {
+                    try {
+                        String name = new File(Uri.decode(
+                                url.getPath().substring("/centre/".length())))
+                                .getName();
+                        File f = new File(new File(getCacheDir(), "centre"),
+                                name);
+                        if (f.exists()) {
+                            Map<String, String> headers = new HashMap<>();
+                            headers.put("Access-Control-Allow-Origin", "*");
+                            headers.put("Cache-Control", "no-store");
+                            return new WebResourceResponse(
+                                    name.endsWith(".m4a")
+                                            ? "audio/mp4" : "audio/wav",
+                                    null, 200, "OK",
+                                    headers, new FileInputStream(f));
+                        }
+                    } catch (Exception ignored) { }
+                }
+                if ("https".equals(url.getScheme())
+                        && EMBED_HOST.equals(url.getHost())
+                        && url.getPath() != null
                         && url.getPath().startsWith("/imported/")) {
                     try {
                         String name = Uri.decode(
@@ -1094,6 +1116,33 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void stemTouch(String songId) {
             stemSeparator.touch(songId);
+        }
+
+        @JavascriptInterface
+        public String centreStatus(String songId) {
+            return stemSeparator.centreStatus(songId);
+        }
+
+        @JavascriptInterface
+        public void centreExtractDoc(String songId, String docUri) {
+            stemSeparator.centreExtractDoc(songId, docUri);
+        }
+
+        @JavascriptInterface
+        public void centreUploadBegin(String songId) {
+            try { stemSeparator.centreUploadBegin(songId); }
+            catch (Exception ignored) { }
+        }
+
+        @JavascriptInterface
+        public void centreUploadChunk(String base64) {
+            try { stemSeparator.centreUploadChunk(base64); }
+            catch (Exception ignored) { }
+        }
+
+        @JavascriptInterface
+        public void centreExtractUploaded(String songId) {
+            stemSeparator.centreExtractUploaded(songId);
         }
 
         @JavascriptInterface
