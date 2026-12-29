@@ -144,6 +144,8 @@ final class StemSeparator {
             for (String ext : new String[]{".m4a.tmp", ".wav.tmp"}) {
                 new File(stemsDir(),
                         sanitize(songId) + "-" + which + "2" + ext).delete();
+                new File(stemsDir(),
+                        sanitize(songId) + "-" + which + ext).delete();
             }
         }
     }
@@ -345,6 +347,28 @@ final class StemSeparator {
      *  worker and its FFT pool; native calls that cannot be
      *  interrupted abort at the next stage check. Partial stems
      *  are temp files, so cancelling never leaves a fake "ready". */
+    /** Busy song key, or "" - JS uses this so a tap on another
+     *  song queues instead of being silently dropped by start(). */
+    String busySongId() {
+        return busySongId == null ? "" : busySongId;
+    }
+
+    /** Delete a song's stems: cancel its job first, then remove
+     *  vocal/inst .m4a/.wav, temp split files and the cached
+     *  source copy. Never touches the user's watched-folder file. */
+    void deleteSong(String songId) {
+        if (songId == null) return;
+        cancel(songId);
+        deleteStems(songId);
+        deleteTempStems(songId);
+        new File(new File(ctx.getCacheDir(), "stem-src"),
+                sanitize(songId) + ".src").delete();
+        if (lastError != null
+                && lastError.startsWith(sanitize(songId) + ":")) {
+            lastError = null;
+        }
+    }
+
     void cancel(String songId) {
         if (songId != null && songId.equals(busySongId)) {
             cancelledSongId = songId;

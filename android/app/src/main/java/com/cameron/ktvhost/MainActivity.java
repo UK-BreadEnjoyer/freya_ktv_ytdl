@@ -1082,6 +1082,16 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String stemBusy() {
+            return stemSeparator.busySongId();
+        }
+
+        @JavascriptInterface
+        public void stemDelete(String songId) {
+            stemSeparator.deleteSong(songId);
+        }
+
+        @JavascriptInterface
         public void stemTouch(String songId) {
             stemSeparator.touch(songId);
         }

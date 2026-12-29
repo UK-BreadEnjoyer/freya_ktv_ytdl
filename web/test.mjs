@@ -21,14 +21,14 @@ vm.runInNewContext(
   pure + "\n;Object.assign(this.__api, {parseLRC, parseFilename, detectLanguage," +
   "pickConfidentLyrics, spreadPlainLyrics, lyricsToLines, romanizeLine, romanizeKorean, fmtTime," +
   "isValidVideoId, parseYouTubeId, cleanYouTubeTitle, parseYouTubeTitle, isPlaceholderYtTitle, parseOEmbed, ytEmbedFallbackUrl," +
-  "normalizeYtResults, lyricsIndexAt, stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, audioRouting, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, ktvLineState, sweepProgress, lineSweepProgress, stemWatchdogStuck, queueStemPriority, sepProviderChoice, tileTheme, tileIcon, nextFocusIndex, isTvMode, mediaKeyAction, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES});",
+  "normalizeYtResults, lyricsIndexAt, stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, audioRouting, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, ktvLineState, sweepProgress, lineSweepProgress, stemWatchdogStuck, queueStemPriority, sepProviderChoice, tileTheme, tileIcon, nextFocusIndex, isTvMode, mediaKeyAction, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES, stemJobAction, HOME_TILES, homeNav, artistLanguageCode, ARTIST_LANG_CHIPS, artistsForLanguage, queueNowPlaying, watchExclusionKeys, isWatchExcluded, addWatchExclusions, removeWatchExclusionForName, deletePlan, searchResultOrder});",
   { __api: api, URL }
 );
 const { parseLRC, parseFilename, detectLanguage, pickConfidentLyrics,
         spreadPlainLyrics, romanizeLine, romanizeKorean, isValidVideoId,
         parseYouTubeId, cleanYouTubeTitle, parseYouTubeTitle, isPlaceholderYtTitle,
         parseOEmbed, ytEmbedFallbackUrl, normalizeYtResults, lyricsIndexAt,
-        stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, audioRouting, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, ktvLineState, sweepProgress, lineSweepProgress, stemWatchdogStuck, queueStemPriority, sepProviderChoice, tileTheme, tileIcon, nextFocusIndex, isTvMode, mediaKeyAction, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES } = api;
+        stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, audioRouting, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, ktvLineState, sweepProgress, lineSweepProgress, stemWatchdogStuck, queueStemPriority, sepProviderChoice, tileTheme, tileIcon, nextFocusIndex, isTvMode, mediaKeyAction, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES, stemJobAction, HOME_TILES, homeNav, artistLanguageCode, ARTIST_LANG_CHIPS, artistsForLanguage, queueNowPlaying, watchExclusionKeys, isWatchExcluded, addWatchExclusions, removeWatchExclusionForName, deletePlan, searchResultOrder } = api;
 let n = 0;
 const eq = (a, b, msg) => { assert.deepStrictEqual(JSON.parse(JSON.stringify(a)), b, msg); n++; };
 
@@ -183,7 +183,7 @@ assert.ok(html.includes("https://api.piped.private.coffee"),
           "proven search instance present"); n++;
 assert.ok(html.includes('"https://com.cameron.ktvhost"'),
           "embed loads from app-ID origin"); n++;
-assert.ok(html.includes('APP_VERSION = "1.51"'), "version label current"); n++;
+assert.ok(html.includes('APP_VERSION = "1.52"'), "version label current"); n++;
 const embedPage = readFileSync(join(here, "yt-embed.html"), "utf8");
 assert.ok(embedPage.includes('APP_ORIGIN'), "embed sets origin identity"); n++;
 assert.ok(!/attempt === 2[\\s\\S]{0,80}plainFallback/.test(embedPage),
@@ -250,9 +250,8 @@ for (const pct of [0, 15, 50, 85, 100]) {
   const ce = vocalGainsFromPercent(pct, false);
   eq([ce.mode, ce.path, ce.vocalGain, ce.instGain, ce.dry,
       ce.stemsAudible, ce.originalAudible],
-     ["centre", "original", 0, 0, pct/100, false, true]);
-  assert.ok(Math.abs(ce.wet - (1-pct/100)*0.9) < 1e-9,
-            "centre wet at " + pct); n++;
+     ["original", "original", 0, 0, 0, false, true]);
+  eq(ce.wet, 0); eq(ce.graphBypassed, true);
   // Never both paths, never neither path (silence bug).
   assert.ok(st.stemsAudible !== st.originalAudible &&
             ce.stemsAudible !== ce.originalAudible,
@@ -269,10 +268,9 @@ eq(vocalGainsFromPercent(-20, true).vocalGain, 0);
 // silenced before stem sources start, gains set before start.
 assert.ok(!html.includes("vocalPercent >= 100"),
           "stems never stopped at 100%"); n++;
-assert.ok(html.includes("dryGain.gain.value = 0") &&
-          html.indexOf("Silence the original BEFORE") <
-          html.indexOf("v.src.start"),
-          "original silenced before stems start"); n++;
+assert.ok(html.indexOf("v.src.start") <
+          html.indexOf("stemConfirmed = true"),
+          "original muted only after stem sources start"); n++;
 assert.ok(html.includes("gain.gain.value = gainValue"),
           "stem gains set before start"); n++;
 
@@ -280,17 +278,17 @@ assert.ok(html.includes("gain.gain.value = gainValue"),
 // alone did not silence the element on Cameron's tablet, so stems
 // mode must hard-mute the element at every percent/volume.
 for (const pct of [0, 50, 100]) {
-  const r = audioRouting(pct, true, 90, false);
+  const r = audioRouting(pct, true, 90, false, true);
   eq([r.mode, r.mediaMuted, r.mediaVolume, r.vocalGain, r.instGain, r.dry, r.wet],
      ["stems", true, 0, pct/100, 1, 0, 0]);
   const c = audioRouting(pct, false, 90, false);
-  eq([c.mode, c.mediaMuted, c.mediaVolume], ["centre", false, 0.9]);
+  eq([c.mode, c.mediaMuted, c.mediaVolume], ["original", false, 0.9]);
   const y = audioRouting(pct, false, 90, true);
   eq([y.mode, y.mediaMuted, y.mediaVolume], ["youtube", true, 0]);
 }
 // Volume change in stems mode never unmutes the original.
-eq(audioRouting(0, true, 100, false).mediaVolume, 0);
-eq(audioRouting(100, true, 100, false).mediaMuted, true);
+eq(audioRouting(0, true, 100, false, true).mediaVolume, 0);
+eq(audioRouting(100, true, 100, false, true).mediaMuted, true);
 // Source guards: hard mute enforced on transitions, not graph-only.
 assert.ok(html.includes("media.muted = r.mediaMuted") &&
           html.includes("enforceMediaRouting();") &&
@@ -304,9 +302,9 @@ assert.ok(!html.includes("media.volume = volumePercent/100"),
 
 eq(stemButtonLabel("missing", "none"), "Download AI vocal model (33 MB)");
 eq(stemButtonLabel("downloading:42", "none"), "Downloading AI model 42%");
-eq(stemButtonLabel("ready", "none"), "Separate vocals (AI)");
-eq(stemButtonLabel("ready", "processing:57"), "Separating vocals 57%");
-eq(stemButtonLabel("ready", "ready"), "AI vocals ready");
+eq(stemButtonLabel("ready", "none"), "Separate vocals");
+eq(stemButtonLabel("ready", "processing:57"), "Separating 57%");
+eq(stemButtonLabel("ready", "ready"), "Vocals ready");
 
 // Edit name/artist + lyrics search fields (1.37)
 const metaSong = {title:"Wrong", artist:"", altTitle:"Alt", altArtist:"AltA", lyricsChecked:true};
@@ -517,9 +515,9 @@ assert.ok(html.includes(".centre-btn:focus,.centre-btn:focus-visible{outline:non
 eq(popularArtists([{artist:"Jay Chou",playCount:3},{artist:"Jay Chou",playCount:2},
   {artist:"Joker Xue",playCount:9},{artist:"",playCount:99}],2).map(a=>a.artist),
   ["Joker Xue","Jay Chou"], "popular artists by plays");
-assert.ok(html.includes('id="browseGrid"') && html.includes('id="artistGrid"'),
-  "browse + artist grids present"); n++;
-assert.ok(html.includes("renderBrowse()"), "browse grid rendered"); n++;
+assert.ok(html.includes('id="homeGrid"') && html.includes('id="artistGrid"'),
+  "home tiles + artist grid present"); n++;
+assert.ok(html.includes("renderHome()"), "home tiles rendered"); n++;
 console.log("overnight 1.43: " + n + " assertions total");
 
 // --- 1.44 batch ---
@@ -695,8 +693,8 @@ eq(isTvMode(true,800,480,5),true); eq(isTvMode(false,1920,1080,0),true);
 eq(isTvMode(false,1920,1080,10),false); eq(isTvMode(false,800,1280,0),false);
 eq(mediaKeyAction("MediaPlayPause"),"toggle");
 eq(mediaKeyAction("MediaTrackNext"),"next"); eq(mediaKeyAction("x"),"");
-assert.ok(html.includes("browse-tile tile-") && html.includes("tile-label"),
-  "colourful browse tiles wired"); n++;
+assert.ok(html.includes("home-tile tile-") && html.includes("tile-label"),
+  "colourful home tiles wired"); n++;
 assert.ok(html.includes('data-label="Queue"') && html.includes('data-label="Settings"'),
   "labels under player icons"); n++;
 assert.ok(html.includes("__ktvRemoteKey") && html.includes("__ktvMediaKey"),
@@ -761,7 +759,7 @@ assert.ok(guest.includes("libraryMatchFor"), "guest dedupe to library copy"); n+
 // (separating/decode fail/suspended ctx) keeps original audible.
 {
   const r = audioRouting(0, true, 90, false, false);
-  eq(r.mode, "centre"); eq(r.mediaMuted, false);
+  eq(r.mode, "original"); eq(r.mediaMuted, false);
   assert.ok(r.mediaVolume > 0); n++;
   const c = audioRouting(0, true, 90, false, true);
   eq(c.mode, "stems"); eq(c.mediaMuted, true); eq(c.mediaVolume, 0);
@@ -781,3 +779,154 @@ assert.ok(html.includes("#lyricsBox::before"), "lyric scrim"); n++;
 assert.ok(!html.includes("rgba(245,239,232,.5)"), "no 50% unsung"); n++;
 assert.ok(html.includes("drop-shadow(0 2px 3px"), "lyric outline shadow"); n++;
 console.log("1.50 batch: " + n + " assertions total");
+
+
+// --- 1.52 batch ---
+// Routing state transitions: never silent, graph bypassed, strict confirm
+{
+  // before separation / separating / decode fail / suspended ctx
+  for (const confirmed of [false, undefined, null, 0, "yes"]) {
+    const r = audioRouting(0, true, 90, false, confirmed);
+    eq(r.mode, "original"); eq(r.mediaMuted, false);
+    eq(r.originalAudible, true); eq(r.stemsAudible, false);
+    eq(r.graphBypassed, true); eq(r.dry, 0); eq(r.wet, 0);
+    assert.ok(r.mediaVolume > 0); n++;
+  }
+  // no stems at any vocal percent: original direct (0% cannot mute)
+  for (const pct of [0, 50, 100]) {
+    const r = audioRouting(pct, false, 90, false, true);
+    eq(r.mode, "original"); eq(r.mediaMuted, false);
+    assert.ok(r.mediaVolume > 0); n++;
+  }
+  // confirmed stems: only then hard-mute; endpoints + middle
+  eq(audioRouting(0, true, 90, false, true).vocalGain, 0);
+  eq(audioRouting(50, true, 90, false, true).vocalGain, 0.5);
+  eq(audioRouting(100, true, 90, false, true).vocalGain, 1);
+  eq(audioRouting(50, true, 90, false, true).instGain, 1);
+  eq(audioRouting(50, true, 90, false, true).mediaMuted, true);
+  // stem failure transition: confirmed -> not confirmed unmutes
+  eq(audioRouting(0, true, 90, false, false).mediaVolume, 0.9);
+  // youtube keeps local element muted
+  eq(audioRouting(100, false, 90, true, false).mode, "youtube");
+  // element never captured into a graph
+  assert.ok(!html.includes("createMediaElementSource"),
+    "media element never captured"); n++;
+  assert.ok(!html.includes("dryGain") && !html.includes("wetGain"),
+    "no dry/wet graph gains"); n++;
+}
+// Separate button: every state responsive, other-busy queues
+eq(stemJobAction("missing", "none", false, false).action, "download-model");
+eq(stemJobAction("downloading:40", "none", false, false).action, "wait-model");
+eq(stemJobAction("error:x", "none", false, false).action, "download-model");
+eq(stemJobAction("ready", "ready", false, true).action, "ready");
+eq(stemJobAction("ready", "processing:42", false, false).action, "cancel");
+eq(stemJobAction("ready", "none", true, true).action, "queued");
+eq(stemJobAction("ready", "none", false, true).action, "queue");
+eq(stemJobAction("ready", "none", false, false).action, "start");
+for (const a of [["missing","none",0,0],["ready","processing:1",0,0],
+                 ["ready","none",0,1],["ready","ready",0,0]])
+  eq(stemJobAction(a[0], a[1], !!a[2], !!a[3]).disabled, false);
+assert.ok(html.includes("stemBusy") && html.includes("requestSeparation"),
+  "busy-aware separate request wired"); n++;
+assert.ok(html.includes('id="stemCancelBtn"'), "cancel button present"); n++;
+assert.ok(!html.includes("btn.disabled = stemState"),
+  "separate button never disabled"); n++;
+// Delete: stems + queue + exclusion, source file kept
+{
+  const song = { id:"s1", title:"T", artist:"A", fileName:"A - T.mp3",
+                 docUri:"content://x/1", folder:"Watched folder",
+                 stemKey:"fk1" };
+  const plan = deletePlan(song);
+  eq(plan.stemKeys, ["fk1", "s1"]);
+  eq(plan.removeFromQueue, true);
+  eq(plan.deleteSourceFile, false);
+  const ex = addWatchExclusions([], song);
+  eq(isWatchExcluded(ex, { uri:"content://x/1", name:"other.mp3" }), true);
+  eq(isWatchExcluded(ex, { uri:"content://x/2", name:"a - t.MP3" }), true);
+  eq(isWatchExcluded(ex, { uri:"content://x/2", name:"b.mp3" }), false);
+  eq(isWatchExcluded(removeWatchExclusionForName(ex, "A - T.mp3"),
+    { uri:"content://x/2", name:"A - T.mp3" }), false);
+  eq(watchExclusionKeys({ fileName:"x.mp3" }), ["name:x.mp3"]);
+  assert.ok(html.includes("stemDelete") && html.includes("ktv-deleted-watch"),
+    "delete cleans stems + exclusion list"); n++;
+  assert.ok(html.includes("cancelSeparation(song, true)"),
+    "delete mid-separation cancels job"); n++;
+  const mainJava152 = readFileSync(join(here,
+    "../android/app/src/main/java/com/cameron/ktvhost/MainActivity.java"), "utf8");
+  assert.ok(mainJava152.includes("stemDelete") && mainJava152.includes("stemBusy"),
+    "native stemDelete/stemBusy bridge"); n++;
+  const stemJava152 = readFileSync(join(here,
+    "../android/app/src/main/java/com/cameron/ktvhost/StemSeparator.java"), "utf8");
+  assert.ok(stemJava152.includes("void deleteSong") &&
+            stemJava152.includes("deleteTempStems(songId)"),
+    "native delete removes stems+temp"); n++;
+}
+// Queue now-playing
+eq(queueNowPlaying({title:"Now"}, [{title:"A"}, null, {title:"B"}]),
+   { now:{title:"Now"}, upcoming:[{title:"A"},{title:"B"}] });
+eq(queueNowPlaying(null, []), { now:null, upcoming:[] });
+assert.ok(html.includes("CURRENTLY PLAYING"), "queue now label"); n++;
+// Home nav state
+eq(HOME_TILES.map(t => t.tab),
+   ["all","recent","artists","search","link","import","queue","settings"]);
+eq(homeNav({view:"home",tab:""}, {type:"open",tab:"search"}),
+   {view:"tab",tab:"search"});
+eq(homeNav({view:"tab",tab:"search"}, {type:"back"}),
+   {view:"home",tab:""});
+eq(homeNav({view:"home",tab:""}, {type:"open",tab:"nope"}),
+   {view:"home",tab:""});
+eq(homeNav({view:"tab",tab:"queue"}, {type:"open",tab:"all"}),
+   {view:"tab",tab:"all"});
+{
+  const homeHtml = html.slice(html.indexOf('id="homeView"'),
+                              html.indexOf('id="tabView"'));
+  assert.ok(homeHtml.includes('id="homeGrid"'), "home tiles grid"); n++;
+  for (const gone of ['id="search"', 'id="sort"', 'id="importBtn"',
+                      'id="watchFolderBtn"', 'id="openPlayerBtn"',
+                      'id="folderList"', "YouTube karaoke"])
+    assert.ok(!homeHtml.includes(gone), "home has no " + gone); n++;
+  assert.ok(html.includes('id="returnPlayerBtn"'), "big return-to-player"); n++;
+  assert.ok(html.includes('data-tab-panel="settings"') &&
+            html.includes('id="settingsCheckUpdateBtn"') &&
+            html.includes('id="watchFolderBtn"'),
+    "settings tab: updates + watched folder"); n++;
+}
+// Artists by language code
+eq(artistLanguageCode("Mandarin"), "CN");
+eq(artistLanguageCode("Cantonese"), "HK");
+eq(artistLanguageCode("Korean"), "KR");
+eq(artistLanguageCode("Japanese"), "JP");
+eq(artistLanguageCode("English"), "EN");
+eq(ARTIST_LANG_CHIPS, ["All","CN","HK","KR","JP","EN","Other"]);
+{
+  const lib = [
+    {artist:"Joker Xue", language:"Mandarin", playCount:3},
+    {artist:"Joker Xue", language:"Mandarin", playCount:0},
+    {artist:"IU", language:"Korean", playCount:5},
+    {artist:"Joker Xue", language:"English", playCount:0},
+  ];
+  eq(artistsForLanguage(lib, "CN"), [{artist:"Joker Xue",count:2,plays:3}]);
+  eq(artistsForLanguage(lib, "KR"), [{artist:"IU",count:1,plays:5}]);
+  eq(artistsForLanguage(lib, "All")[0].artist, "IU");
+}
+// Search order: library first, YouTube deduped
+{
+  const norm = (t,a) => (String(t||"")+"|"+String(a||"")).toLowerCase()
+    .replace(/[\s\p{P}]+/gu, "");
+  const ordered = searchResultOrder(
+    [{title:"演员", artist:"Joker Xue"}],
+    [{title:"Joker Xue - 演员", channel:""},
+     {title:"Other Song", channel:"Someone"}],
+    norm);
+  eq(ordered.library.length, 1);
+  eq(ordered.youtube.map(r => r.title), ["Other Song"]);
+  assert.ok(html.includes('addEventListener("input"') &&
+            html.includes("runYtSearch(q)"), "live search as typing"); n++;
+}
+// Version strings
+assert.ok(html.includes("v1.52") && html.includes('APP_VERSION = "1.52"') &&
+          html.includes("APP_VERSION_CODE = 53"), "1.52 version strings"); n++;
+const gradle152 = readFileSync(join(here, "../android/app/build.gradle"), "utf8");
+assert.ok(gradle152.includes("versionCode 53") &&
+          gradle152.includes('versionName "1.52"'), "gradle 1.52 vc53"); n++;
+console.log("1.52 batch: " + n + " assertions total");
