@@ -80,18 +80,8 @@ main{display:grid;grid-template-columns:210px 1fr 320px;gap:14px;padding:14px;al
    (Cameron: no smaller preview line, no size change). Left slot sits
    on the lower row, right slot on the row above, so the two lines
    can never overlap even when one wraps. */
-/* 1.58 overlap fix: slots are near full width so long lines
-   (Joker Xue 演员) fit one row instead of wrapping into the other
-   slot, and JS stacks the right slot above the MEASURED height of
-   the left slot (ruby pinyin included), shrinking both lines
-   equally if two wrapped lines still exceed the box. The fixed
-   1.62em row spacing overlapped whenever a line wrapped. */
-.ktv-line{position:absolute;width:94%;min-height:1.3em;font-weight:800;line-height:1.35;opacity:0;transition:opacity 1.1s ease;pointer-events:auto;
+.ktv-line{position:absolute;width:64%;min-height:1.3em;font-weight:800;line-height:1.35;overflow-wrap:anywhere;opacity:0;transition:opacity 1.1s ease;pointer-events:auto;
   font-size:clamp(1.9rem,4.4vw,3.4rem)}
-/* Each displayed row is ONE visual line, never wrapping (1.58):
-   a too-long backend line is split into halves with a gap. */
-.lyric-half{display:block;white-space:nowrap;overflow:hidden}
-.lyric-half + .lyric-half{margin-top:.18em}
 .ktv-line.left{left:0;text-align:left;bottom:0}
 .ktv-line.right{right:0;text-align:right;bottom:1.62em}
 .ktv-line.cur{opacity:1;z-index:2}
@@ -216,10 +206,9 @@ details.import-options summary{color:var(--muted);cursor:pointer;padding:6px 0}
 .ktv-line.next .w,.ktv-line.countdown .w{--p:0}
 .ktv-line.prev .w{--p:1}
 /* Intro countdown cue line sweeping toward the lyric */
-/* Countdown cue (1.58, Cameron: move timer more into the middle
-   of the page): fixed at screen-centre height, clear of the
-   lyric/pinyin rows below and the banner above. */
-#cueBar{display:none;position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);z-index:5;pointer-events:none;width:min(42%,560px);height:8px;border-radius:999px;background:rgba(245,239,232,.18);overflow:hidden;font-size:clamp(1.9rem,4.4vw,3.4rem)}
+/* Countdown cue: fixed centre of the screen, above both lyric
+   rows, same place every time - cannot overlap the lyrics. */
+#cueBar{display:none;position:absolute;left:50%;transform:translateX(-50%);bottom:calc(3.4em + 26px);width:min(42%,560px);height:8px;border-radius:999px;background:rgba(245,239,232,.18);overflow:hidden;font-size:clamp(1.9rem,4.4vw,3.4rem)}
 #cueBar.show{display:block}
 #cueFill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,var(--orange),var(--orange2));box-shadow:0 0 14px rgba(255,122,0,.9)}
 /* Plus/minus steppers: big square percentage box in the centre */
@@ -422,7 +411,7 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
 </head>
 <body>
 <header>
-  <h1>FREYA <span>KTV</span> <small style="color:var(--muted);font-size:.95rem">v1.58</small></h1>
+  <h1>FREYA <span>KTV</span> <small style="color:var(--muted);font-size:.95rem">v1.57</small></h1>
   <button class="btn" id="checkUpdateBtn" type="button">Check for updates</button>
   <span id="updateStatus" role="status" style="color:var(--muted)"></span>
   <span id="updateAction"></span>
@@ -509,6 +498,7 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
         <div class="toolbar">
           <button class="ghost big-action" id="watchFolderBtn" type="button">Watched folder</button>
           <button class="ghost big-action" id="openPlayerBtn" type="button">Player / QR</button>
+          <button class="ghost big-action" id="downloadsBtn" type="button">Download settings</button>
         </div>
       </div>
       <div class="settings-group">
@@ -565,6 +555,7 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
     <div class="qr-url" id="idleQrUrl"></div>
     <button class="btn" id="exitIdleBtn" type="button">Exit player</button>
   </div>
+  <div id="waitBox" role="status" style="display:none;position:absolute;left:0;right:0;bottom:30%;z-index:5;text-align:center;font-size:1.8rem;font-weight:800;color:var(--orange2)"></div>
   <div id="lyricsBox">
     <div id="dragOffset" style="display:none;color:var(--orange2);font-weight:800;font-size:1.2rem"></div>
     <div id="lineLeft" class="ktv-line left blank"></div>
@@ -653,6 +644,7 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
     <h3>Song</h3>
     <div class="row">
       <button class="ghost" id="editMetaBtn" type="button">Edit name / artist</button>
+      <button class="ghost" id="playerDownloadsBtn" type="button">Download settings</button>
       <button class="ghost hidden" id="braveBtn" type="button">Open in Brave</button>
       <button class="ghost hidden" id="copyLinkBtn" type="button">Copy YouTube link</button>
       <button class="ghost" id="companionBtn" type="button">Copy Now Playing screen link</button>
@@ -682,6 +674,25 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
     <div id="candidateList"></div>
     <div class="modal-actions">
       <button class="ghost" id="chooserSkip" type="button">No lyrics</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="downloadsModal" role="dialog" aria-modal="true" aria-labelledby="downloadsTitle">
+  <div class="modal-card">
+    <h2 id="downloadsTitle">Audio download settings</h2>
+    <p><label>Save audio to
+      <select id="dlLocation">
+        <option value="app">Inside the app</option>
+        <option value="folder">A folder on this device</option>
+      </select></label></p>
+    <p><span id="dlFolderName" style="color:var(--muted)"></span>
+      <button class="ghost" id="dlPickFolder" type="button">Choose folder</button></p>
+    <p style="color:var(--muted)">YouTube songs start streaming at once. Only the audio is saved (small files) so vocal removal works.</p>
+    <p id="dlUsage" style="color:var(--muted)"></p>
+    <div class="modal-actions">
+      <button class="ghost" id="dlDeleteAll" type="button">Delete all downloads</button>
+      <button class="btn" id="dlClose" type="button">Done</button>
     </div>
   </div>
 </div>
@@ -1482,6 +1493,11 @@ function echoGateGain(vocalRms, msSinceVocal, percent){
 /* Paired songs (1.57): local audio file + YouTube link for the
    picture. Video streams muted, local audio is the clock and the
    vocal-cut/stem source. Saves storing the video file. */
+/* YouTube songs with saved audio use the audio as clock + a muted embed. */
+function activePairedYt(song){
+  if(song && isYt(song) && playingLocal && song.id === currentId) return song.youtubeId;
+  return pairedYtId(song);
+}
 function pairedYtId(song){
   return (song && song.source !== "youtube" && song.pairedYtId &&
           isValidVideoId(song.pairedYtId)) ? song.pairedYtId : "";
@@ -1582,81 +1598,6 @@ function sepProviderChoice(nnapiMs, xnnMs){
 /* Separation watchdog: stuck when percent has not moved for 90s. */
 function stemWatchdogStuck(lastChangeAt, now, percent){
   return percent < 100 && now - lastChangeAt > 90000;
-}
-/* Lyric stacking plan (1.58): the right slot sits above the
-   measured height of the left slot (ruby included), never at a
-   fixed row offset, so wrapped long lines cannot overlap. If both
-   slots together exceed the box, both shrink by the same scale
-   (equal sizes preserved). Heights are measured DOM heights. */
-function lyricLayoutPlan(leftH, rightH, boxH, gap){
-  const g = gap == null ? 10 : gap;
-  const total = (leftH || 0) + (rightH ? g + rightH : 0);
-  const scale = total > boxH && total > 0
-    ? Math.max(0.45, boxH / total) : 1;
-  return { rightBottom: leftH ? Math.round(leftH * scale) + g : 0,
-           scale, fits: total * scale <= boxH + 1 };
-}
-/* Split one backend lyric line into two frontend halves (1.58,
-   Cameron): displayed rows never wrap; a too-long line shows as
-   two rows with a gap, sweep flowing across both, while backend
-   timing/identity stays one line. Split at the space nearest the
-   middle when there is one, else at the middle character (never
-   leaving punctuation starting the second half). */
-function splitLyricHalves(text){
-  const s = String(text || "").trim();
-  const chars = [...s];
-  if(chars.length < 4) return [s];
-  const mid = chars.length / 2;
-  let best = -1, bestDist = 1e9;
-  chars.forEach((c, i) => {
-    if(c === " " && i > 0 && i < chars.length - 1){
-      const d = Math.abs(i - mid);
-      if(d < bestDist){ bestDist = d; best = i; }
-    }
-  });
-  if(best > 0 && bestDist <= chars.length * 0.25)
-    return [chars.slice(0, best).join("").trim(),
-            chars.slice(best + 1).join("").trim()];
-  let cut = Math.round(mid);
-  while(cut < chars.length - 1 &&
-        /[，。！？、,.!?;；:：）)》」』]/.test(chars[cut])) cut++;
-  return [chars.slice(0, cut).join("").trim(),
-          chars.slice(cut).join("").trim()];
-}
-/* Plain separation errors (1.58): a cancel/interrupt from any
-   path (watchdog, delete, queue, benchmark, stale persisted
-   last-error from older builds) must never reach the UI as a raw
-   exception name. */
-function plainSepError(msg){
-  const m = String(msg || "");
-  if(/^(error:)?(cancelled|InterruptedException|CancellationException|RejectedExecutionException|ExecutionException)$/i
-       .test(m.trim()))
-    return "cancelled";
-  return m.replace(/^error:/, "")
-    .replace(/InterruptedException|CancellationException|RejectedExecutionException|ExecutionException/gi,
-             "cancelled");
-}
-/* Instant centre-cut engagement (1.58): decide the route BEFORE
-   AI separation finishes. Video containers go native-first -
-   WebView decodeAudioData on an MP4/MKV blob fails or hangs,
-   which left vocal 0% doing nothing on watched music videos.
-   Plain audio blobs decode in-page, native extraction is the
-   fallback for every route. Paired songs are local audio, so
-   they engage exactly like local songs. */
-function centreCutPlan(song, percent, stemsConfirmed){
-  if(!song || song.source === "youtube" || percent >= 100 ||
-     stemsConfirmed)
-    return { engage:false, route:"none" };
-  const name = String(song.fileName || "").toLowerCase();
-  const isVideo = /^video\//.test(song.mime || "") ||
-    /\.(mp4|mkv|webm|mov|m4v|avi)$/.test(name);
-  if(song.docUri && (isVideo || !song.blob))
-    return { engage:true, route:"native-doc" };
-  if(song.blob && isVideo)
-    return { engage:true, route:"native-upload" };
-  if(song.blob) return { engage:true, route:"decode-blob" };
-  if(song.docUri) return { engage:true, route:"native-doc" };
-  return { engage:false, route:"none" };
 }
 /* Queue separation priorities: next-up first, then queue order;
    newly imported files wait behind the whole queue. */
@@ -1994,6 +1935,7 @@ function refreshQr(){
   $("qrBox").style.display = (qrVisible && currentId) ? "" : "none";
 }
 function pollRequests(){
+  pollLyricPicks();
   let reqs;
   try { reqs = parseBridgeJson(bridge()?.getPendingRequests?.()); } catch(e){ return; }
   if(!Array.isArray(reqs)) return;
@@ -2001,6 +1943,8 @@ function pollRequests(){
     if(r.youtube && isValidVideoId(r.youtube.videoId)){
       ensureYtSong(r.youtube).then(song => {
         if(!song) return;
+        trackRequest(r.requestId, song);
+        guestDownload(song);
         queue.push(song.id); saveQueue(); renderQueue(); maybeAutoPlay();
         toast((r.name ? r.name + " added: " : "Guest added: ") + song.title);
         ensureLyrics(song); autoSeparate(song);
@@ -2009,6 +1953,8 @@ function pollRequests(){
     }
     const song = songs.find(s => s.id === (r.songId || r.id));
     if(!song) continue;
+    trackRequest(r.requestId, song);
+    if(isYt(song)) guestDownload(song);
     queue.push(song.id);
     toast((r.name ? r.name + " added: " : "Guest added: ") + song.title);
     ensureLyrics(song);   // deferred fetch starts on first queue
@@ -2016,6 +1962,155 @@ function pollRequests(){
   }
   if(reqs.length){ saveQueue(); renderQueue(); maybeAutoPlay(); }
 }
+
+/* ---------- Guest request status (lyrics + download shown on the phone) ---------- */
+const guestRequests = new Map();   // requestId -> {songId, status}
+function hasGuests(songId){
+  return [...guestRequests.values()].some(g => g.songId === songId);
+}
+function trackRequest(requestId, song){
+  if(!requestId) return;
+  guestRequests.set(requestId, { songId: song.id, status: { song: song.title, lyrics: "searching" } });
+  if(guestRequests.size > 100) guestRequests.delete(guestRequests.keys().next().value);
+  if(pendingChoices.has(song.id))
+    publish(song.id, { lyrics: "choose", options: pendingChoices.get(song.id).options });
+  else if(song.lyrics) publish(song.id, { lyrics: "ready" });
+  else if(song.lyricsChecked) publish(song.id, { lyrics: "none" });
+  else publish(song.id, {});
+}
+function publish(songId, patch){
+  for(const [id, g] of guestRequests){
+    if(g.songId !== songId) continue;
+    Object.assign(g.status, patch);
+    g.status.song = byId(songId)?.title || g.status.song;
+    bridge()?.setRequestStatus?.(id, JSON.stringify(g.status));
+  }
+}
+function pollLyricPicks(){
+  const picks = parseBridgeJson(bridge()?.getPendingLyricPicks?.());
+  if(!Array.isArray(picks)) return;
+  for(const p of picks){
+    const g = guestRequests.get(p.id);
+    const pending = g && pendingChoices.get(g.songId);
+    if(!pending || !(p.index >= -1 && p.index < pending.candidates.length)) continue;
+    pending.finish(p.index < 0 ? null : pending.candidates[p.index]);
+  }
+}
+
+/* ---------- YouTube downloads ---------- */
+const videoStates = {};   // videoId -> {state, percent}
+function videoStatus(videoId){
+  try { return parseBridgeJson(bridge()?.videoStatus?.(videoId)) || { state: "none" }; }
+  catch(e){ return { state: "none" }; }
+}
+function downloadSettings(){
+  try {
+    return parseBridgeJson(bridge()?.getDownloadSettings?.()) ||
+      { auto: false, quality: 1080, ask: false };
+  } catch(e){ return { auto: false, quality: 1080, ask: false }; }
+}
+function dlLabel(song){
+  const v = videoStates[song.youtubeId] || (videoStates[song.youtubeId] = videoStatus(song.youtubeId));
+  if(v.state === "ready") return " · Downloaded";
+  if(v.state === "downloading") return " · Downloading " + (v.percent || 0) + "%";
+  if(v.state === "queued") return " · Waiting to download";
+  if(v.state === "error") return " · Download failed";
+  return "";
+}
+function startDownload(song, quality){
+  if(!bridge()?.downloadVideo) return;
+  bridge().downloadVideo(song.youtubeId, quality,
+    ((song.artist ? song.artist + " - " : "") + song.title));
+}
+function guestDownload(song){
+  const v = videoStatus(song.youtubeId);
+  if(v.state === "ready") publish(song.id, { download: { state: "ready" } });
+  else if(v.state !== "downloading" && v.state !== "queued") startDownload(song, 0);
+}
+/* Host queued a YouTube song: it streams at once, audio saves in the background. */
+function hostDownload(song){
+  if(!isYt(song)) return;
+  if(["ready","downloading","queued"].includes(videoStatus(song.youtubeId).state)) return;
+  startDownload(song, 0);
+}
+let waitingFor = null;   // kept for old code paths; songs never wait now
+function showWaiting(song){
+  $("waitBox").style.display = "none";
+  $("lyricsBox").style.visibility = "";
+}
+/* Streaming song whose audio just finished saving: switch to the saved audio
+   (needed for vocal separation), keep the YouTube picture muted and in sync. */
+function resumeWaiting(songId){
+  const song = byId(songId);
+  if(!song || currentId !== songId || !isYt(song) || playingLocal) return;
+  const saved = videoStatus(song.youtubeId);
+  if(saved.state !== "ready") return;
+  const t = currentTimeSec(), wasPlaying = ytPlaying || ytFallback;
+  playingLocal = true; localUri = saved.uri;
+  if(objectUrl){ URL.revokeObjectURL(objectUrl); objectUrl = null; }
+  media.crossOrigin = "anonymous";
+  media.src = localVideoUrl(song.youtubeId);
+  media.classList.add("hide");
+  const go = () => {
+    media.removeEventListener("loadedmetadata", go);
+    try { media.currentTime = t; } catch(e){}
+    if(wasPlaying || !media.paused) media.play().catch(()=>{});
+    ytCommand("volume", 0); syncPairedYt(true);
+  };
+  media.addEventListener("loadedmetadata", go);
+  media.load();
+  ytCommand("volume", 0);
+  $("npArtist").textContent = song.artist || "";
+  refreshStemUi(); refreshVocalsBtn?.(); applyVocal?.();
+  autoSeparate(song); enforceMediaRouting();
+}
+let dlRenderTimer = null;
+window.__ktvVideoProgress = info => {
+  const before = videoStates[info.videoId];
+  videoStates[info.videoId] = { state: info.state, percent: info.percent };
+  const song = songs.find(s => isYt(s) && s.youtubeId === info.videoId);
+  if(song) publish(song.id, { download: { state: info.state, percent: info.percent } });
+  if(info.state === "error") toast("Download failed: " + info.message);
+  if(song) resumeWaiting(song.id);
+  else if(info.state === "ready" && info.message) toast(info.message);
+  if($("downloadsModal").classList.contains("open") && info.state !== "downloading") showDownloadSettings();
+  // Percent ticks often; redraw at most once a second so taps are not swallowed.
+  if(!before || before.state !== info.state){ renderSongs(); renderQueue(); }
+  else if(!dlRenderTimer)
+    dlRenderTimer = setTimeout(() => { dlRenderTimer = null; renderQueue(); }, 1000);
+};
+function fmtBytes(n){
+  return n >= 1e9 ? (n/1e9).toFixed(1) + " GB" : Math.round((n||0)/1e6) + " MB";
+}
+function showDownloadSettings(){
+  const st = downloadSettings();
+  $("dlLocation").value = st.location || "app";
+  const folder = st.location === "folder";
+  $("dlPickFolder").classList.toggle("hidden", !folder);
+  $("dlFolderName").textContent = folder
+    ? (st.folderName ? "Folder: " + st.folderName : "No folder chosen yet (saving inside the app).") : "";
+  $("dlUsage").textContent = (st.count || 0) + " downloaded songs, " + fmtBytes(st.bytes);
+  $("downloadsModal").classList.add("open");
+}
+function saveDownloadSettings(patch){
+  bridge()?.setDownloadSettings?.(JSON.stringify(patch));
+  showDownloadSettings();
+}
+$("downloadsBtn").onclick = showDownloadSettings;
+$("playerDownloadsBtn").onclick = showDownloadSettings;
+$("dlClose").onclick = () => $("downloadsModal").classList.remove("open");
+$("dlLocation").onchange = e => {
+  saveDownloadSettings({ location: e.target.value });
+  if(e.target.value === "folder" && !downloadSettings().folderName) bridge()?.pickDownloadFolder?.();
+};
+$("dlPickFolder").onclick = () => bridge()?.pickDownloadFolder?.();
+window.__ktvDownloadSettingsChanged = showDownloadSettings;
+$("dlDeleteAll").onclick = () => {
+  if(!confirm("Delete all saved audio? Songs stay in the library and will stream.")) return;
+  bridge()?.deleteAllVideos?.();
+  showDownloadSettings();
+};
+
 setInterval(pollRequests, 2000);
 setInterval(refreshQr, 5000);
 
@@ -2352,7 +2447,7 @@ function renderSongs(){
     '<article class="song"><h3>' + esc(s.title) + '</h3>' +
     '<div class="artist">' + esc(s.artist || "Unknown artist") + '</div>' +
     '<div class="meta"><span class="tag">' + esc(s.language) + '</span>' +
-    (isYt(s) ? '<span class="tag">YouTube</span>' : "") +
+    (isYt(s) ? '<span class="tag">YouTube' + esc(dlLabel(s)) + '</span>' : "") +
     '<span class="tag dim">' + esc(s.folder || "") + '</span>' +
     (s.duration ? '<span class="tag dim">' + fmtTime(s.duration) + '</span>' : "") +
     (s.lyrics ? '<span class="tag dim">Lyrics</span>' : "") +
@@ -2384,8 +2479,8 @@ function renderSongs(){
 function byId(id){ return songs.find(s=>s.id===id); }
 async function songAction(act, id){
   const s = byId(id); if(!s) return;
-  if(act === "queue"){ queue.push(id); saveQueue(); renderQueue(); maybeAutoPlay(); toast("Queued: " + s.title); ensureLyrics(s); autoSeparate(s); }
-  else if(act === "play"){ queue.unshift(id); saveQueue(); renderQueue(); ensureLyrics(s); autoSeparate(s); openPlayer(); playNext(); }
+  if(act === "queue"){ hostDownload(s); queue.push(id); saveQueue(); renderQueue(); maybeAutoPlay(); toast("Queued: " + s.title); ensureLyrics(s); autoSeparate(s); }
+  else if(act === "play"){ hostDownload(s); queue.unshift(id); saveQueue(); renderQueue(); ensureLyrics(s); autoSeparate(s); openPlayer(); playNext(); }
   else if(act === "lyrics"){ openLyricsEditor(s); }
   else if(act === "edit"){ openEditMeta(s); }
   else if(act === "separate"){ requestSeparation(s); }
@@ -2419,6 +2514,7 @@ async function deleteSong(song){
     updateLyrics(true); updateIdle();
     $("npTitle").textContent = ""; $("npArtist").textContent = "";
   }
+  if(isYt(song)) bridge()?.deleteVideo?.(song.youtubeId);
   songs = songs.filter(x => x.id !== song.id);
   queue = queue.filter(q => q !== song.id);
   await idbDelete(song.id).catch(()=>{});
@@ -2473,7 +2569,7 @@ function renderQueue(){
   $("queueList").innerHTML = queue.map((id,i) => {
     const s = byId(id);
     return '<div class="queue-item"><div class="qtext"><b>' + (i+1) + ". " + esc(s.title) +
-      '</b><span>' + esc(s.artist || "") + (isYt(s) ? " \u00b7 YouTube" : "") + '</span></div>' +
+      '</b><span>' + esc(s.artist || "") + (isYt(s) ? " \u00b7 YouTube" + dlLabel(s) : "") + '</span></div>' +
       '<button type="button" class="icon-btn" data-q="up" data-i="'+i+'" aria-label="Move up">'+ICONS.up+'</button>' +
       '<button type="button" class="icon-btn" data-q="down" data-i="'+i+'" aria-label="Move down">'+ICONS.down+'</button>' +
       '<button type="button" class="icon-btn" data-q="remove" data-i="'+i+'" aria-label="Remove from queue">'+ICONS.remove+'</button></div>';
@@ -2495,7 +2591,7 @@ function renderPlayerQueue(){
   el.innerHTML = queue.length ? queue.map((id,i) => {
     const s = byId(id); if(!s) return "";
     return '<div class="queue-item"><div class="qtext"><b>' + (i+1) + ". " + esc(s.title) +
-      '</b><span>' + esc(s.artist || "") + (isYt(s) ? " · YouTube" : "") + '</span></div></div>';
+      '</b><span>' + esc(s.artist || "") + (isYt(s) ? " · YouTube" + dlLabel(s) : "") + '</span></div></div>';
   }).join("") : '<div class="empty">Queue is empty. Scan the QR code to add songs.</div>';
 }
 function homeTileCount(tab){
@@ -2624,8 +2720,10 @@ async function ensureLyrics(song, force, exact, manual){
       return;
     }
   }
-  if(song.lyrics && !force) return;
-  if(!shouldRetryLyrics(song, Date.now(), force)) return;
+  if(song.lyrics && !force){ publish(song.id, { lyrics: "ready" }); return; }
+  if(!shouldRetryLyrics(song, Date.now(), force)){
+    publish(song.id, { lyrics: song.lyrics ? "ready" : "none" }); return;
+  }
   lyricsInFlight.add(song.id);
   try {
     const combos = lyricsSearchCombos(song, exact);
@@ -2645,7 +2743,7 @@ async function ensureLyrics(song, force, exact, manual){
                                           (song.id === currentId ? currentDurationSec() : 0));
     let chosen = confident;
     if(!chosen && withLyrics.length)
-      chosen = await showChooser(song, withLyrics.slice(0, 8));
+      chosen = await (manual ? showChooser : chooseLyrics)(song, withLyrics.slice(0, 8));
     else if(!chosen && manual)
       // Manual search must always show the search UI, even with no
       // results - previously this silently did nothing visible.
@@ -2653,6 +2751,10 @@ async function ensureLyrics(song, force, exact, manual){
         "No lyrics found for \"" + song.title + "\"" +
         (song.artist ? " by " + song.artist : "") +
         ". Check the names and search again:");
+    if(chosen === undefined && !confident && withLyrics.length) return;
+    if(song.provisionalLyrics){ song.lyrics = ""; song.provisionalLyrics = false; song.romanCache = null; }
+    // Lyrics typed in by hand while we were waiting for a pick win.
+    if(song.lyrics && !force){ publish(song.id, { lyrics: "ready", options: [] }); return; }
     song.lyricsTryAt = Date.now();
     // Only mark checked when lyrics landed or the user explicitly
     // skipped a chooser that had candidates. A no-result search
@@ -2669,12 +2771,14 @@ async function ensureLyrics(song, force, exact, manual){
     } else if(manual && !withLyrics.length){
       toast("No lyrics found - check artist and song name");
     }
+    publish(song.id, { lyrics: song.lyrics ? "ready" : "none", options: [] });
     await idbPut(song); renderAll(); syncCatalogue();
     if(song.id === currentId){ buildLyricsLines(song); refreshNowPlaying(song); }
   } catch(e){
     song.lyricsTryAt = Date.now();
     song.lyricsChecked = false;
     idbPut(song).catch(()=>{});
+    publish(song.id, { lyrics: "failed" });
     const busy = /429/.test(e.message);
     setStatus("Lyrics lookup failed for " + song.title + " (" + e.message + "). Will retry next time.");
     if(manual){
@@ -2693,6 +2797,40 @@ async function ensureLyrics(song, force, exact, manual){
     }
   if(song.lyrics && !isYt(song)) analyseLocalAudio(song);
   } finally { lyricsInFlight.delete(song.id); }
+}
+/* Songs added from a phone: only that phone is asked, so nothing covers the
+   lyrics on the host. If the song starts first, the top match is shown
+   meanwhile and the phone can still change it. */
+const pendingChoices = new Map();  // songId -> {candidates, options, finish, provisional}
+function lyricPreview(c){
+  return String(c.syncedLyrics || c.plainLyrics || "").replace(/\[[^\]]*\]/g, "")
+    .split(/\r?\n/).map(x => x.trim()).filter(Boolean).slice(0, 2).join(" / ").slice(0, 90);
+}
+function chooseLyrics(song, candidates){
+  if(!hasGuests(song.id)){
+    // Never pop up over a song being sung; undefined = ask again another time.
+    if($("player").classList.contains("open") && currentId){
+      toast("Unsure of lyrics for " + song.title + " - pick them with the Lyrics button.");
+      return Promise.resolve(undefined);
+    }
+    return showChooser(song, candidates);
+  }
+  return new Promise(resolve => {
+    const finish = value => { pendingChoices.delete(song.id); resolve(value); };
+    const provisional = () => {
+      if(song.lyrics) return;
+      const best = candidates.find(c => c.syncedLyrics) || candidates[0];
+      song.lyrics = best.syncedLyrics || best.plainLyrics || "";
+      song.provisionalLyrics = true; song.romanCache = null;
+      if(song.id === currentId) buildLyricsLines(song);
+    };
+    const options = candidates.map(c => ({
+      title: c.trackName || c.name || "", artist: c.artistName || c.artist || "",
+      duration: c.duration || 0, synced: !!c.syncedLyrics, preview: lyricPreview(c) }));
+    pendingChoices.set(song.id, { candidates, options, finish, provisional });
+    publish(song.id, { lyrics: "choose", options });
+    if(currentId === song.id) provisional();
+  });
 }
 function showChooser(song, candidates, message){
   return new Promise(resolve => {
@@ -2761,7 +2899,7 @@ $("lyricsCancel").onclick = () => $("lyricsModal").classList.remove("open");
 $("lyricsSave").onclick = async () => {
   const s = byId(editingSongId); if(!s) return;
   applyMetaEdit(s, $("lyricsArtist").value, $("lyricsSongTitle").value);
-  s.lyrics = $("lyricsText").value; s.lyricsChecked = true; s.romanCache = null;
+  s.lyrics = $("lyricsText").value; s.provisionalLyrics = false; s.lyricsChecked = true; s.romanCache = null;
   s.wordTimes = null; s.analysed = false; s.syncVersion = 2;
   await idbPut(s); $("lyricsModal").classList.remove("open"); renderAll(); syncCatalogue();
   if(s.id === currentId) buildLyricsLines(s);
@@ -2887,41 +3025,6 @@ function renderLyricLine(text, language){
 }
 let lastLineIdx = -2;
 let lastLyricSig = "";
-/* Fit + stack lyric slots (1.58): every displayed row stays on
-   ONE visual line at the fixed equal font size - a half that is
-   still too wide splits again (max 4 rows), never wraps, never
-   shrinks. Then the right slot stacks above the left slot's full
-   measured height incl. ruby pinyin and half gaps, so current +
-   previous/next can never overlap. Sweep .w units stay in DOM
-   order across halves, so highlight flows half to half. */
-function fitLyricSlot(el){
-  if(!el.textContent) return;
-  for(let guard = 0; guard < 4; guard++){
-    const halves = [...el.querySelectorAll(".lyric-half")];
-    const wide = halves.find(h =>
-      h.scrollWidth > el.clientWidth + 2 &&
-      splitLyricHalves(h.dataset.text).length > 1 &&
-      splitLyricHalves(h.dataset.text)[1]);
-    if(!wide || halves.length >= 4) return;
-    const [a, b] = splitLyricHalves(wide.dataset.text);
-    const mk = t => {
-      const d = document.createElement("div");
-      d.className = "lyric-half"; d.dataset.text = t;
-      d.innerHTML = renderLyricLine(t, el.dataset.lang || "");
-      return d;
-    };
-    wide.replaceWith(mk(a), mk(b));
-  }
-}
-function layoutLyricSlots(left, right){
-  fitLyricSlot(left); fitLyricSlot(right);
-  const box = $("lyricsBox");
-  right.style.bottom = "";
-  const boxH = box ? box.clientHeight : 300;
-  const rh = () => right.textContent ? right.offsetHeight : 0;
-  const plan = lyricLayoutPlan(left.offsetHeight, rh(), boxH, 10);
-  right.style.bottom = plan.rightBottom + "px";
-}
 function updateLyrics(force){
   const song = byId(currentId);
   const left = $("lineLeft"), right = $("lineRight"), cueBar = $("cueBar");
@@ -2946,7 +3049,7 @@ function updateLyrics(force){
   // never equal-split guessing.
   const sweepIdx = st.mode === "singing" ? st.curIdx
     : (st.mode === "countdown" && st.prevIdx >= 0 ? st.prevIdx : -1);
-  const markers = (wordMode && !isYt(song) && sweepIdx >= 0 &&
+  const markers = (wordMode && !isStream(song) && sweepIdx >= 0 &&
                    song.wordTimes && song.wordTimes[sweepIdx]) || null;
   const wordOk = !!(markers && markers.length);
   const sweeping = sweepIdx >= 0;
@@ -2963,11 +3066,8 @@ function updateLyrics(force){
     const put = (idx, cls) => {
       if(idx < 0 || !lyricsLines[idx]) return null;
       const el = slots[idx % 2 === 0 ? "left" : "right"];
-      el.dataset.lang = lyricsLines[idx].lang || "";
-      el.innerHTML = '<div class="lyric-half" data-text="' +
-        esc(lyricsLines[idx].text) + '">' +
-        renderLyricLine(lyricsLines[idx].text,
-                        lyricsLines[idx].lang) + "</div>";
+      el.innerHTML = renderLyricLine(lyricsLines[idx].text,
+                                     lyricsLines[idx].lang);
       el.className = "ktv-line " + (idx % 2 === 0 ? "left" : "right") +
         " " + cls;
       el.dataset.idx = idx;
@@ -2980,7 +3080,6 @@ function updateLyrics(force){
     put(st.nextIdx, "next");
     put(st.curIdx, st.mode === "countdown" ? "countdown"
         : "cur");
-    layoutLyricSlots(left, right);
   }
   if(sweeping){
     // Gradual highlighter sweep through each character. With real
@@ -3263,9 +3362,15 @@ async function playSong(song){
   if(song.id !== currentId){ stopStemNodes(); stopCentreNodes(); centreBuffer = null; centreFailedFor = null; stemBuffers = null; stemConfirmed = false; }
   enforceMediaRouting(); // direct original until stems confirmed
   currentId = song.id;
+  const saved = isYt(song) ? videoStatus(song.youtubeId) : null;
+  playingLocal = !!(saved && saved.state === "ready");
+  localUri = playingLocal ? saved.uri : "";
+  waitingFor = null;
+  if(isYt(song) && !playingLocal && ["none","error"].includes(saved.state)) startDownload(song, 0);
+  showWaiting(song);
   clearTimeout(ytErrorTimer);
   $("npTitle").textContent = song.title;
-  $("npArtist").textContent = (song.artist || "") + (isYt(song) ? " · YouTube" : "");
+  $("npArtist").textContent = (song.artist || "") + (isStream(song) ? " · YouTube" : "");
   $("braveBtn").classList.toggle("hidden", !isYt(song));
   $("copyLinkBtn").classList.toggle("hidden", !isYt(song));
   song.lastPlayed = Date.now(); song.playCount = (song.playCount||0) + 1;
@@ -3276,13 +3381,20 @@ async function playSong(song){
     savePlayHistory();
   }
   await idbPut(song);
-  if(isYt(song)){
+  if(currentId !== song.id) return;
+  if(isStream(song)){
     media.pause(); media.removeAttribute("src"); media.load();
     startYt(song);
   } else {
-    if(pairedYtId(song)) startPairedYt(song); else stopYt();
+    if(activePairedYt(song)) startPairedYt(song); else stopYt();
     if(objectUrl) URL.revokeObjectURL(objectUrl);
-    if(song.blob){
+    objectUrl = null;
+    media.removeAttribute("crossorigin");
+    if(playingLocal){
+      // CORS mode, otherwise WebAudio (vocal cut) is silent.
+      media.crossOrigin = "anonymous";
+      media.src = localVideoUrl(song.youtubeId);
+    } else if(song.blob){
       objectUrl = URL.createObjectURL(song.blob);
       media.src = objectUrl;
     } else if(song.docUri){
@@ -3306,13 +3418,14 @@ async function playSong(song){
     applyRate();
   }
   buildLyricsLines(song);
-  try { if(!isYt(song)) bridge()?.stemTouch?.(stemKeyFor(song)); } catch(e){}
+  try { if(!isStream(song)) bridge()?.stemTouch?.(stemKeyFor(song)); } catch(e){}
   refreshStemUi(); refreshVocalsBtn(); applyVocal();
   updateIdle(); renderAll();
+  pendingChoices.get(song.id)?.provisional();
   autoSeparate(song, -1); ensureQueueSeparation();
   ensureLyrics(song).then(() => analyseLocalAudio(song));
-  if(!isYt(song)){
-    try { await media.play(); } catch(e){ setStatus("Tap play to start: " + e.message); }
+  if(!isStream(song)){
+    try { await media.play(); } catch(e){ if(!isStream(song)) setStatus("Tap play to start: " + e.message); }
   }
   showControls();
 }
@@ -3321,7 +3434,7 @@ function playNext(){
   saveQueue(); renderQueue();
   const song = byId(nextId);
   if(song){ playSong(song); return; }
-  currentId = null; media.pause(); media.removeAttribute("src"); media.load();
+  currentId = null; playingLocal = false; waitingFor = null; showWaiting(null); media.pause(); media.removeAttribute("src"); media.load();
   stopYt(); $("braveBtn").classList.add("hidden");
   $("npTitle").textContent = ""; $("npArtist").textContent = "";
   lyricsLines = []; lastLineIdx = -2; updateLyrics(true); updateIdle(); refreshVocalsBtn();
@@ -3330,7 +3443,8 @@ function playNext(){
 }
 function togglePlay(){
   if(!currentId){ playNext(); return; }
-  if(isYt(byId(currentId))){
+  if(waitingFor) return;
+  if(isStream(byId(currentId))){
     if(ytErrored){ startYt(byId(currentId)); }  // tap play = retry embed
     else ytCommand(ytPlaying ? "pause" : "play");
   } else if(media.paused) media.play().catch(()=>{}); else media.pause();
@@ -3341,18 +3455,18 @@ $("nextBtn").onclick = playNext;
 $("restartBtn").onclick = () => {
   const song = byId(currentId); if(!song) return;
   seekToTime(0);
-  if(isYt(song)){ if(!ytPlaying) ytCommand("play"); }
+  if(isStream(song)){ if(!ytPlaying) ytCommand("play"); }
   else media.play().catch(()=>{});
   showControls();
 };
 media.addEventListener("play", () => { setIcon($("playPauseBtn"),"pause"); enforceMediaRouting(); applyVocal(); syncStemPlayback(); syncPairedYt(true); showControls(); renderQueueNow(); });
-media.addEventListener("pause", () => { setIcon($("playPauseBtn"),"play"); stopStemNodes(); stopCentreNodes(); enforceMediaRouting(); if(pairedYtId(byId(currentId))) ytCommand("pause"); showControls(); });
+media.addEventListener("pause", () => { setIcon($("playPauseBtn"),"play"); stopStemNodes(); stopCentreNodes(); enforceMediaRouting(); if(activePairedYt(byId(currentId))) ytCommand("pause"); showControls(); });
 media.addEventListener("seeked", () => { enforceMediaRouting(); if(stemNodes) startStemNodes(); else if(centreNodes) startCentreNodes(); syncPairedYt(true); });
 media.addEventListener("ratechange", () => { enforceMediaRouting(); if(stemNodes) startStemNodes(); else if(centreNodes) startCentreNodes(); });
 /* If anything unmutes/raises the element in stems mode, re-mute. */
 media.addEventListener("volumechange", () => {
   const song = byId(currentId);
-  if(song && !isYt(song)){
+  if(song && !isStream(song)){
     if((stemsAudibleConfirmed() || centreAudibleConfirmed()) &&
        (!media.muted || media.volume > 0))
       enforceMediaRouting();
@@ -3366,11 +3480,12 @@ media.addEventListener("loadedmetadata", () => {
   const s = byId(currentId);
   if(s && !s.duration && isFinite(media.duration)){ s.duration = media.duration; idbPut(s).catch(()=>{}); }
   if(s) buildLyricsLines(s);
+  if(s && playingLocal) maybeAutoIntroOffset(s, false);
 });
 media.addEventListener("timeupdate", () => updateLyrics(false));
 function seekBy(delta){
-  const song = byId(currentId); if(!song) return;
-  if(isYt(song)){
+  const song = byId(currentId); if(!song || waitingFor) return;
+  if(isStream(song)){
     const t = Math.max(0, currentTimeSec() + delta);
     if(ytFallback){ ytTime = t; ytFallbackStart = Date.now(); }
     else ytCommand("seek", t);
@@ -3400,7 +3515,7 @@ function setVolumePercent(p){
   enforceMediaRouting();
   if(stemNodes) stemNodes.master.gain.value = volumePercent/100;
   if(centreNodes) centreNodes.master.gain.value = volumePercent/100;
-  if(isYt(byId(currentId))) ytCommand("volume", volumePercent);
+  if(isStream(byId(currentId))) ytCommand("volume", volumePercent);
 }
 $("volumeDownBtn").onclick = () => setVolumePercent(stepPercent(volumePercent, -5));
 $("volumeUpBtn").onclick = () => setVolumePercent(stepPercent(volumePercent, 5));
@@ -3480,7 +3595,7 @@ let autoIntroBusy = false;
 async function maybeAutoIntroOffset(song, force){
   if(!song || !isYt(song) || !song.lyrics || autoIntroBusy) return;
   if(!force && (song.autoIntroTried || song.lyricsOffset)) return;
-  const mvDur = Math.round(ytDuration || song.duration || 0);
+  const mvDur = Math.round((song.id === currentId && currentDurationSec()) || song.duration || 0);
   if(mvDur < 60) return;
   autoIntroBusy = true;
   try {
@@ -3539,7 +3654,7 @@ document.addEventListener("click", e => {
 function seekToTime(sec){
   const song = byId(currentId); if(!song) return;
   const t = Math.max(0, sec);
-  if(isYt(song)){ ytTime = t; ytCommand("seek", t); }
+  if(isStream(song)){ ytTime = t; ytCommand("seek", t); }
   else media.currentTime = t;
   updateLyrics(true);
 }
@@ -3661,11 +3776,7 @@ function initAudioGraph(){
    but only bother when stems are waiting to play. */
 for(const ev of ["pointerdown","keydown","touchstart"])
   document.addEventListener(ev, () => {
-    /* Centre cut needs the unlock too (1.58): it only checked
-       stems, so a context created suspended by autoplay stayed
-       suspended and the instant cut never sounded. */
-    if((hasStemsForCurrent() || vocalPercent < 100 ||
-        centreBuffer || centreLoadingFor) && audioCtx &&
+    if(hasStemsForCurrent() && audioCtx &&
        audioCtx.state !== "running") initAudioGraph();
   }, { passive:true });
 function hasStemsForCurrent(){
@@ -3773,87 +3884,32 @@ function startCentreNodes(){
   }, 60);
   enforceMediaRouting();
 }
-/* Native centre-cut extraction (1.58): MediaCodec decode of the
-   song's audio track to a cached .m4a the WebView can decode.
-   This is the route for video containers, where decodeAudioData
-   on the MP4/MKV blob fails - the reason vocal 0% did nothing
-   before AI separation on watched music videos. */
-async function nativeCentreBuffer(song){
-  const b = bridge();
-  if(!b?.centreStatus) throw new Error("no native centre route");
-  const key = stemKeyFor(song);
-  if(song.docUri && b.centreExtractDoc){
-    b.centreExtractDoc(key, song.docUri);
-  } else if(song.blob && b.centreUploadBegin){
-    b.centreUploadBegin(key);
-    const buf = new Uint8Array(await song.blob.arrayBuffer());
-    const CH = 393216;
-    for(let i = 0; i < buf.length; i += CH){
-      let bin = "";
-      const slice = buf.subarray(i, i + CH);
-      for(let j = 0; j < slice.length; j += 32768)
-        bin += String.fromCharCode.apply(null, slice.subarray(j, j + 32768));
-      b.centreUploadChunk(btoa(bin));
-      if(i % (CH*8) === 0) await new Promise(r=>setTimeout(r,0));
-    }
-    b.centreExtractUploaded(key);
-  } else throw new Error("no native centre route");
-  const deadline = Date.now() + 120000;
-  while(Date.now() < deadline){
-    if(currentId !== song.id) throw new Error("song changed");
-    const st = String(b.centreStatus(key) || "");
-    if(st.startsWith("ready:")){
-      const name = st.slice(6);
-      const res = await fetch("https://com.cameron.ktvhost/centre/" +
-                              encodeURIComponent(name));
-      if(!res.ok) throw new Error("centre audio missing");
-      return await audioCtx.decodeAudioData(await res.arrayBuffer());
-    }
-    if(st.startsWith("error"))
-      throw new Error(plainSepError(st) || "centre extraction failed");
-    await new Promise(r=>setTimeout(r, 400));
-  }
-  throw new Error("centre extraction timed out");
-}
 async function loadCentreBuffer(song){
-  if(!song || isYt(song) ||
+  // A saved YouTube video has no blob: read the audio from its file on the device.
+  if(!song || isStream(song) || (!song.blob && !isYt(song)) ||
      centreLoadingFor === song.id ||
      centreFailedFor === song.id) return;
-  const plan = centreCutPlan(song, vocalPercent,
-                             stemsAudibleConfirmed());
-  if(!plan.engage) return;
   if(centreBuffer && centreBuffer.songId === song.id){
     startCentreNodes(); return;
   }
   centreLoadingFor = song.id;
-  enforceMediaRouting(); // note shows "Preparing centre cut"
   try {
     await initAudioGraph();
     if(!audioCtx) throw new Error("no audio context");
-    let buffer = null;
-    if(plan.route === "decode-blob"){
-      try {
-        const data = await song.blob.arrayBuffer();
-        buffer = await Promise.race([
-          audioCtx.decodeAudioData(data),
-          new Promise((_, rej) =>
-            setTimeout(() => rej(new Error("decode timeout")), 8000))]);
-      } catch(e){ buffer = null; } // fall through to native
-    }
-    if(!buffer) buffer = await nativeCentreBuffer(song);
+    const data = song.blob ? await song.blob.arrayBuffer()
+      : await (await fetch(localVideoUrl(song.youtubeId))).arrayBuffer();
+    const buffer = await audioCtx.decodeAudioData(data);
     if(currentId !== song.id) return;
     centreBuffer = {songId: song.id, buffer};
     if(vocalPercent < 100 && !stemsAudibleConfirmed())
       startCentreNodes();
   } catch(e){
-    if(currentId === song.id && String(e.message) !== "song changed"){
-      centreFailedFor = song.id;
+    centreFailedFor = song.id;
+    if(song.id === currentId){
       audioStatus("Centre cut unavailable for this file - original audio.");
+      enforceMediaRouting();
     }
-  } finally {
-    centreLoadingFor = null;
-    enforceMediaRouting();
-  }
+  } finally { centreLoadingFor = null; }
 }
 function syncCentrePlayback(){
   if(stemsAudibleConfirmed() || vocalPercent === 100 ||
@@ -3884,7 +3940,7 @@ function syncCentrePlayback(){
 function enforceMediaRouting(){
   const song = byId(currentId);
   const r = audioRouting(vocalPercent, hasStemsForCurrent(),
-                         volumePercent, isYt(song),
+                         volumePercent, isStream(song),
                          stemsAudibleConfirmed(),
                          centreAudibleConfirmed());
   if(media.muted !== r.mediaMuted) media.muted = r.mediaMuted;
@@ -3898,12 +3954,8 @@ function enforceMediaRouting(){
           stemDiagText(song)
         : r.mode === "centre"
           ? "Centre cut \u00b7 Singer " + vocalPercent + "%"
-          : centreLoadingFor === currentId && vocalPercent < 100
-          ? "Preparing centre cut \u00b7 Singer " + vocalPercent + "%"
           : r.mode === "original"
-          ? "Original \u00b7 Singer " + vocalPercent + "%" +
-            (vocalPercent < 100 && centreFailedFor === currentId
-              ? " (centre cut unavailable for this file)" : "")
+          ? "Original \u00b7 Singer " + vocalPercent + "%"
           : "YouTube";
   }
   return r;
@@ -3931,7 +3983,7 @@ function stopStemNodes(keepMuted){
      until the new sources confirm (then it re-mutes) or fail
      (then this unmutes). */
   if(!keepMuted && wasConfirmed) enforceMediaRouting();
-  else if(!keepMuted && currentId && !isYt(byId(currentId)))
+  else if(!keepMuted && currentId && !isStream(byId(currentId)))
     enforceMediaRouting();
 }
 function startStemNodes(){
@@ -4007,7 +4059,7 @@ function syncStemPlayback(){
 }
 setInterval(syncStemPlayback, 1000);
 async function loadStemBuffers(song){
-  if(!song || isYt(song) || stemLoadingFor === song.id) return;
+  if(!song || isStream(song) || stemLoadingFor === song.id) return;
   if(hasStemsForCurrent()) return;
   if(bridge()?.stemStatus?.(stemKeyFor(song)) !== "ready") return;
   stemLoadingFor = song.id;
@@ -4045,7 +4097,7 @@ async function loadStemBuffers(song){
   finally { stemLoadingFor = null; }
 }
 function separateButtonText(song){
-  if(!song || isYt(song) || !bridge()?.stemStatus)
+  if(!song || isStream(song) || !bridge()?.stemStatus)
     return "Separate vocals";
   const modelState = bridge().stemModelStatus?.() || "missing";
   const st = stemQueueState(song);
@@ -4060,7 +4112,7 @@ function refreshStemUi(){
   const btn = $("stemBtn"), note = $("stemNote");
   const cancelBtn = $("stemCancelBtn");
   if(!btn) return;
-  const local = song && !isYt(song) && bridge()?.stemStatus;
+  const local = song && !isStream(song) && bridge()?.stemStatus;
   btn.style.display = local ? "" : "none";
   note.style.display = local ? "" : "none";
   if(cancelBtn) cancelBtn.classList.add("hidden");
@@ -4073,17 +4125,13 @@ function refreshStemUi(){
   const busy = String(stemState).startsWith("processing") || queued;
   if(cancelBtn) cancelBtn.classList.toggle("hidden", !busy);
   note.textContent = stemState === "ready" ? "Vocals ready"
-    : String(stemState).startsWith("error")
-      ? (plainSepError(stemState) === "cancelled"
-          ? "Separation cancelled" : plainSepError(stemState))
+    : String(stemState).startsWith("error") ? stemState.slice(6)
     : busy ? btn.textContent
     : modelState !== "ready" ? stemButtonLabel(modelState, stemState)
     : "";
   const timing = $("sepTimingNote");
   if(timing){
-    try { timing.textContent =
-      plainSepError(bridge().stemTiming?.() || "")
-        .replace(/Last error: [^:]*:cancelled$/, ""); }
+    try { timing.textContent = bridge().stemTiming?.() || ""; }
     catch(e){ timing.textContent = ""; }
   }
   if(stemState === "ready" && stemFallbackFor !== song.id)
@@ -4114,7 +4162,7 @@ window.__ktvStemProgress = (info) => {
 function pruneStemCache(){
   try {
     const keep = [byId(currentId), ...queue.map(id=>byId(id))]
-      .filter(Boolean).filter(x=>!isYt(x)).map(x=>stemKeyFor(x));
+      .filter(Boolean).map(x=>stemKeyFor(x));
     bridge()?.stemPrune?.(keep.join(","), STEM_CACHE_CAP_BYTES);
   } catch(e){}
 }
@@ -4181,7 +4229,7 @@ function autoSeparate(song, priority){
    another song busy -> queued; ready -> status. Never the old
    silent native drop. */
 function requestSeparation(song){
-  if(!song || isYt(song)) return;
+  if(!song || isStream(song)) return;
   if(!bridge()?.stemStatus){ toast("Separate vocals needs the Android app."); return; }
   const key = stemKeyFor(song);
   const modelState = bridge().stemModelStatus?.() || "missing";
@@ -4232,11 +4280,6 @@ function cancelSeparation(song, silent){
    native job and retry once instead of hanging forever. */
 async function waitStemDone(song, key){
   let lastPercent = -1, lastChangeAt = Date.now(), retried = false;
-  /* After a watchdog cancel+restart the native status briefly
-     still reads error:cancelled while the restart uploads/starts.
-     That must not be read as the retry dying (1.58: it returned
-     "cancelled" and separation never restarted). */
-  let restartGraceUntil = 0;
   const deadline = Date.now() + 15*60*1000;
   while(Date.now() < deadline){
     if(stemCancelledKeys.has(key) || !byId(song.id)){
@@ -4246,21 +4289,14 @@ async function waitStemDone(song, key){
     const now = String(bridge().stemStatus(key) || "");
     if(now === "ready") return "ready";
     if(now.startsWith("error")){
-      if(/cancel|InterruptedException/i.test(now)){
-        if(Date.now() < restartGraceUntil){
-          await new Promise(r=>setTimeout(r,1000));
-          continue;
-        }
-        return "cancelled";
-      }
+      if(/cancel/i.test(now)) return "cancelled";
       if(!retried && /timed out|stalled/i.test(now)){
         retried = true;
         await separateSong(song);
-        restartGraceUntil = Date.now() + 60000;
         lastPercent = -1; lastChangeAt = Date.now();
         continue;
       }
-      return "error:" + plainSepError(now);
+      return now;
     }
     if(!now.startsWith("processing")){
       /* Native job vanished (cancelled elsewhere / app restart):
@@ -4287,7 +4323,6 @@ async function waitStemDone(song, key){
         await new Promise(r=>setTimeout(r,1000));
       }
       await separateSong(song);
-      restartGraceUntil = Date.now() + 60000;
       lastPercent = -1; lastChangeAt = Date.now();
     }
     refreshStemUi();
@@ -4336,7 +4371,7 @@ async function processStemQueue(){
           const result = await waitStemDone(song, key);
           if(result !== "ready" && result !== "cancelled")
             setStatus("Could not separate " + song.title + ": " +
-                      plainSepError(result));
+                      result.replace(/^error:/, ""));
           if(result === "ready" && song.id === currentId){
             stemBuffers = null; loadStemBuffers(song);
           }
@@ -4353,7 +4388,8 @@ async function processStemQueue(){
 }
 async function separateSong(song){
   const key = stemKeyFor(song);
-  if(song.docUri && !song.blob){
+  if(isYt(song)){ bridge().stemSeparateDoc?.(key, localUri); }
+  else if(song.docUri && !song.blob){
     bridge().stemSeparateDoc?.(key, song.docUri);
   } else if(song.blob){
     bridge().stemUploadBegin?.(key);
@@ -4397,7 +4433,7 @@ function applyVocal(){
      sources confirm, then startStemNodes hard-mutes it. */
   if(hasStemsForCurrent() && !media.paused) syncStemPlayback();
   else if(stemNodes) stopStemNodes();
-  if(vocalPercent < 100 && currentId && !isYt(byId(currentId)) &&
+  if(vocalPercent < 100 && currentId && !isStream(byId(currentId)) &&
      !stemsAudibleConfirmed()){
     if(centreNodes && centreAudibleConfirmed()){
       centreNodes.centreGain.gain.setTargetAtTime(
@@ -4412,10 +4448,6 @@ function applyVocal(){
    and the percentage box all go through here, staying in sync. */
 function setVocalPercent(p){
   vocalPercent = stepPercent(p, 0);
-  /* A fresh vocal change retries a failed centre cut once
-     (1.58) instead of staying failed for the whole song. */
-  if(vocalPercent < 100 && centreFailedFor === currentId)
-    centreFailedFor = null;
   if(vocalPercent > 0) lastNonZeroVocal = vocalPercent;
   $("vocalVal").textContent = vocalPercent + "%";
   $("barVocalVal").textContent = vocalPercent + "%";
@@ -4437,7 +4469,7 @@ $("barVocalUpBtn").onclick = () =>
   setVocalPercent(stepPercent(vocalPercent, 5));
 function refreshVocalsBtn(){
   const box = $("barVocalBox"), song = byId(currentId);
-  const usable = !!song && !isYt(song);
+  const usable = !!song && !isStream(song);
   const on = vocalPercent > 0;
   box.disabled = !usable;
   $("barVocalDownBtn").disabled = !usable;
@@ -4446,7 +4478,7 @@ function refreshVocalsBtn(){
   box.setAttribute("aria-pressed", String(on));
 }
 $("barVocalBox").onclick = () => {
-  if(isYt(byId(currentId)) || !currentId) return; // disabled state says it; no pop-up
+  if(isStream(byId(currentId)) || !currentId) return; // disabled state says it; no pop-up
   const next = micTogglePercent(vocalPercent, lastNonZeroVocal);
   lastNonZeroVocal = next.lastNonZero;
   setVocalPercent(next.percent);
@@ -4455,18 +4487,49 @@ refreshVocalsBtn();
 
 /* ---------- YouTube: search, queue, official IFrame embed ---------- */
 function isYt(song){ return !!(song && song.source === "youtube" && song.youtubeId); }
+/* A YouTube song plays through the embed unless its saved file is playing. */
+let playingLocal = false, localUri = "";
+function isStream(song){ return isYt(song) && !(playingLocal && song.id === currentId); }
+function localVideoUrl(videoId){
+  const info = parseBridgeJson(bridge()?.getServerInfo?.()) || {};
+  return "http://127.0.0.1:" + (info.port || 8765) + "/video/" + videoId +
+    "?code=" + encodeURIComponent(info.code || "");
+}
+// A saved audio file that will not play: reload once, then fall back to
+// streaming the YouTube video and save the audio again.
+let reloadedFor = null;
+$("media").addEventListener("error", () => {
+  const song = byId(currentId);
+  if(!playingLocal || !isYt(song)) return;
+  if(reloadedFor !== song.id){
+    reloadedFor = song.id;
+    media.src = localVideoUrl(song.youtubeId); media.load();
+    media.play().catch(()=>{});
+    return;
+  }
+  const t = currentTimeSec();
+  playingLocal = false; localUri = "";
+  media.removeAttribute("src"); media.load();
+  bridge()?.deleteVideo?.(song.youtubeId);
+  startYt(song); ytTime = t; setTimeout(() => ytCommand("seek", t), 1500);
+  refreshStemUi();
+  toast("Saved audio would not play - streaming instead and saving it again.");
+  reloadedFor = null;
+  startDownload(song, 0);
+});
+
 function currentTimeSec(){
-  if(!isYt(byId(currentId))) return media.currentTime || 0;
+  if(!isStream(byId(currentId))) return media.currentTime || 0;
   // Plain-iframe fallback has no JS API time; estimate from start.
   if(ytFallback && ytPlaying) return ytTime + (Date.now() - ytFallbackStart) / 1000;
   return ytTime;
 }
 function currentDurationSec(){
   const s = byId(currentId);
-  return isYt(s) ? (ytDuration || s.duration || 0) : (media.duration || 0);
+  return isStream(s) ? (ytDuration || s.duration || 0) : (media.duration || 0);
 }
 function isPlayingNow(){
-  return isYt(byId(currentId)) ? ytPlaying : !media.paused;
+  return isStream(byId(currentId)) ? ytPlaying : !media.paused;
 }
 function ytWatchUrl(videoId){ return "https://www.youtube.com/watch?v=" + videoId; }
 function openInBrave(url){
@@ -4589,6 +4652,7 @@ async function ensureYtSong(meta){
 async function queueYt(meta, playNow){
   const song = await ensureYtSong(meta);
   if(!song){ setYtStatus("Not a YouTube link"); return; }
+  hostDownload(song);
   if(playNow){ queue.unshift(song.id); saveQueue(); renderQueue(); openPlayer(); playNext(); }
   else {
     queue.push(song.id); saveQueue(); renderQueue(); maybeAutoPlay();
@@ -4746,11 +4810,11 @@ function startPairedYt(song){
   media.classList.add("hide");
   const frame = $("ytFrame");
   frame.classList.add("show");
-  frame.src = ytEmbedUrl(song.pairedYtId);
+  frame.src = ytEmbedUrl(activePairedYt(song));
 }
 function syncPairedYt(force){
   const song = byId(currentId);
-  if(!pairedYtId(song)) return;
+  if(!activePairedYt(song)) return;
   ytCommand("volume", 0);
   const target = pairedVideoTime(media.currentTime, song.pairedOffsetSec);
   if(force || Math.abs((ytTime || 0) - target) > 1.5)
@@ -4764,14 +4828,14 @@ window.addEventListener("message", e => {
   const d = e.data;
   if(!d || d.type !== "ktv-yt") return;
   const song = byId(currentId);
-  const paired = pairedYtId(song);
+  const paired = activePairedYt(song);
   if(paired){
     if(d.videoId !== paired) return;
     if(typeof d.time === "number") ytTime = d.time;
     if(d.event === "ready"){ ytCommand("volume", 0); syncPairedYt(true); }
     return; // local audio stays the clock; never playNext from picture
   }
-  if(!isYt(song) || d.videoId !== song.youtubeId) return;
+  if(!isStream(song) || d.videoId !== song.youtubeId) return;
   if(d.event === "ready"){
     if(d.duration) ytDuration = d.duration;
     if(d.title && isPlaceholderYtTitle(song.title)){
@@ -4827,7 +4891,7 @@ window.addEventListener("message", e => {
 
 
 /* ---------- App updates (public GitHub repo, no token) ---------- */
-const APP_VERSION = "1.58", APP_VERSION_CODE = 59;
+const APP_VERSION = "1.57", APP_VERSION_CODE = 58;
 const UPDATE_REPO = "UK-BreadEnjoyer/freya-ktv";
 function cmpVer(a,b){ const pa=String(a).replace(/^v/,"").split(".").map(Number), pb=String(b).replace(/^v/,"").split(".").map(Number);
   for(let i=0;i<Math.max(pa.length,pb.length);i++){ const d=(pa[i]||0)-(pb[i]||0); if(d) return d; } return 0; }
@@ -4844,6 +4908,7 @@ function startUpdateDownload(){
   }
 }
 async function checkForUpdates(auto){
+  if(!UPDATE_REPO){ $("checkUpdateBtn").style.display = "none"; return; }
   const st = $("updateStatus"), act = $("updateAction");
   const mirror = () => { const m = $("settingsUpdateStatus");
     if(m) m.textContent = st.textContent; };
@@ -4980,7 +5045,11 @@ try {
   renderAll(); refreshQr(); syncCatalogue();
   for(const id of queue){ const qs=byId(id); if(qs) autoSeparate(qs); }
   loadRoman();
+  const st = downloadSettings();
+  for(const s of queue.map(byId))
+    if(isYt(s) && videoStatus(s.youtubeId).state === "none") startDownload(s, 0);
   pollRequests();
+  $("checkUpdateBtn").style.display = "none";
   setTimeout(() => checkForUpdates(true), 1200);
   setInterval(() => checkForUpdates(true), 10 * 60 * 1000);
   document.addEventListener("visibilitychange", () => {
