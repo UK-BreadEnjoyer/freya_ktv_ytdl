@@ -410,47 +410,6 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
   <span id="updateStatus" role="status" style="color:var(--muted)"></span>
   <span id="updateAction"></span>
   <button class="btn" id="returnPlayerBtn" type="button" aria-label="Return to player"></button>
-  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-    <h1>Freya <span>KTV</span> <small style="color:var(--muted);font-size:.95rem">v1.51</small></h1>
-    <button class="btn" id="checkUpdateBtn" type="button">Check for updates</button>
-    <button class="ghost" id="downloadsBtn" type="button">Download settings</button>
-    <span id="updateStatus" role="status" style="color:var(--muted)"></span>
-    <span id="updateAction"></span>
-  </div>
-  <div class="toolbar">
-    <label class="grow">Search title, artist or language
-      <input id="search" type="search" placeholder="Search songs...">
-    </label>
-    <label>Sort
-      <select id="sort">
-        <option value="title">Title A-Z</option>
-        <option value="artist">Artist A-Z</option>
-        <option value="recent">Recently played</option>
-        <option value="added">Recently added</option>
-        <option value="language">Language</option>
-      </select>
-    </label>
-    <details class="import-options"><summary>Import options</summary><div class="toolbar">
-    <label>Import language (override)
-      <select id="importLang">
-        <option value="">Auto-detect</option>
-        <option>Mandarin</option><option>Cantonese</option><option>Japanese</option>
-        <option>Korean</option><option>English</option><option>Other</option>
-      </select>
-    </label>
-    <label>Custom folder (optional)
-      <input id="importFolder" type="text" placeholder="e.g. Favourites">
-    </label>
-    </div></details>
-    <button class="btn" id="importBtn" type="button">Import songs</button>
-    <button class="ghost" id="importFolderBtn" type="button">Import folder</button>
-    <button class="ghost" id="watchFolderBtn" type="button">Watch a folder</button>
-    <button class="ghost" id="openPlayerBtn" type="button">Player / QR</button>
-  </div>
-  <input id="fileInput" class="hidden" type="file" multiple
-    accept=".mp3,.flac,.m4a,.wav,.ogg,.mp4,.mkv,.webm,.lrc,.txt,audio/*,video/*">
-  <input id="folderInput" class="hidden" type="file" webkitdirectory multiple>
-  <div id="status" role="status"></div>
 </header>
 
 <div id="updateBanner" role="alert">
@@ -533,6 +492,7 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
         <div class="toolbar">
           <button class="ghost big-action" id="watchFolderBtn" type="button">Watched folder</button>
           <button class="ghost big-action" id="openPlayerBtn" type="button">Player / QR</button>
+          <button class="ghost big-action" id="downloadsBtn" type="button">Download settings</button>
         </div>
       </div>
       <div class="settings-group">
@@ -549,24 +509,6 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
     </section>
   </div>
 </div>
-  <details>
-    <summary style="color:var(--muted);cursor:pointer;margin-top:10px">Optional YouTube Data API key</summary>
-    <div class="toolbar">
-      <label class="grow">API key (stored only on this device; search works without one)
-        <input id="ytApiKey" type="password" autocomplete="off" placeholder="AIza...">
-      </label>
-      <button class="ghost" id="ytSaveKeyBtn" type="button">Save key</button>
-    </div>
-  </details>
-  <p id="ytNote">Queued videos are downloaded (see Download settings) and played from the saved file.
-  Songs play only from the downloaded file.
-  <button class="ghost" id="braveSearchBtn" type="button">Open in Brave</button>
-  plays on youtube.com with Brave Shields instead, but the queue and lyrics overlay
-  will not follow there.</p>
-  <div id="ytStatus" role="status"></div>
-  <div id="ytResults"></div>
-</section>
-
 
 <!-- Shared library: moved into the open tab (All / Recent / Artists / Search) -->
 <div id="libraryPanel" style="display:none">
@@ -2476,11 +2418,6 @@ async function songAction(act, id){
   else if(act === "delete"){
     if(!confirm("Delete \"" + s.title + "\"?")) return;
     await deleteSong(s);
-    if(!confirm("Delete \"" + s.title + "\" from this device?")) return;
-    songs = songs.filter(x=>x.id!==id);
-    queue = queue.filter(q=>q!==id);
-    if(isYt(s)) bridge()?.deleteVideo?.(s.youtubeId);
-    await idbDelete(id); saveQueue(); syncCatalogue(); renderAll();
   }
 }
 /* Delete: stems/split files + temp + cached analysis (in the song
@@ -2508,6 +2445,7 @@ async function deleteSong(song){
     updateLyrics(true); updateIdle();
     $("npTitle").textContent = ""; $("npArtist").textContent = "";
   }
+  if(isYt(song)) bridge()?.deleteVideo?.(song.youtubeId);
   songs = songs.filter(x => x.id !== song.id);
   queue = queue.filter(q => q !== song.id);
   await idbDelete(song.id).catch(()=>{});
@@ -2562,8 +2500,7 @@ function renderQueue(){
   $("queueList").innerHTML = queue.map((id,i) => {
     const s = byId(id);
     return '<div class="queue-item"><div class="qtext"><b>' + (i+1) + ". " + esc(s.title) +
-      '</b><span>' + esc(s.artist || "") + (isYt(s) ? " \u00b7 YouTube" : "") + '</span></div>' +
-      '</b><span>' + esc(s.artist || "") + (isYt(s) ? " · YouTube" + dlLabel(s) : "") + '</span></div>' +
+      '</b><span>' + esc(s.artist || "") + (isYt(s) ? " \u00b7 YouTube" + dlLabel(s) : "") + '</span></div>' +
       '<button type="button" class="icon-btn" data-q="up" data-i="'+i+'" aria-label="Move up">'+ICONS.up+'</button>' +
       '<button type="button" class="icon-btn" data-q="down" data-i="'+i+'" aria-label="Move down">'+ICONS.down+'</button>' +
       '<button type="button" class="icon-btn" data-q="remove" data-i="'+i+'" aria-label="Remove from queue">'+ICONS.remove+'</button></div>';
@@ -3032,7 +2969,7 @@ function updateLyrics(force){
   // Word-by-word only where real vocal-stem timings exist for this
   // line (wordTimingPlan confidence gate). Otherwise line-by-line:
   // never equal-split guessing.
-  const markers = (wordMode && !isYt(song) && st.mode === "singing" &&
+  const markers = (wordMode && !isStream(song) && st.mode === "singing" &&
                    song.wordTimes && song.wordTimes[st.curIdx]) || null;
   const wordOk = !!(markers && markers.length);
   const sweeping = st.mode === "singing";
@@ -3357,9 +3294,6 @@ async function playSong(song){
   $("npArtist").textContent = (song.artist || "") + (isStream(song) ? " · YouTube" : "");
   $("braveBtn").classList.toggle("hidden", !isYt(song));
   $("copyLinkBtn").classList.toggle("hidden", !isYt(song));
-  $("rateNote").textContent = isStream(song)
-    ? "YouTube embed: ads may show (WebView has no Brave ad-blocking). Vocal cut and key change do not apply to streams."
-    : "Key +/- changes playback rate (tempo follows pitch).";
   song.lastPlayed = Date.now(); song.playCount = (song.playCount||0) + 1;
   if(isYt(song)){
     playHistory = recordHistory(playHistory, song.youtubeId,
@@ -3412,7 +3346,7 @@ async function playSong(song){
     applyRate();
   }
   buildLyricsLines(song);
-  try { if(!isYt(song)) bridge()?.stemTouch?.(stemKeyFor(song)); } catch(e){}
+  try { if(!isStream(song)) bridge()?.stemTouch?.(stemKeyFor(song)); } catch(e){}
   refreshStemUi(); refreshVocalsBtn(); applyVocal();
   updateIdle(); renderAll();
   pendingChoices.get(song.id)?.provisional();
@@ -3449,7 +3383,7 @@ $("nextBtn").onclick = playNext;
 $("restartBtn").onclick = () => {
   const song = byId(currentId); if(!song) return;
   seekToTime(0);
-  if(isYt(song)){ if(!ytPlaying) ytCommand("play"); }
+  if(isStream(song)){ if(!ytPlaying) ytCommand("play"); }
   else media.play().catch(()=>{});
   showControls();
 };
@@ -3460,7 +3394,7 @@ media.addEventListener("ratechange", () => { enforceMediaRouting(); if(stemNodes
 /* If anything unmutes/raises the element in stems mode, re-mute. */
 media.addEventListener("volumechange", () => {
   const song = byId(currentId);
-  if(song && !isYt(song)){
+  if(song && !isStream(song)){
     if(stemsAudibleConfirmed() && (!media.muted || media.volume > 0))
       enforceMediaRouting();
     else if(!stemsAudibleConfirmed() && media.muted)
@@ -3783,7 +3717,7 @@ function stemsAudibleConfirmed(){
 function enforceMediaRouting(){
   const song = byId(currentId);
   const r = audioRouting(vocalPercent, hasStemsForCurrent(),
-                         volumePercent, isYt(song),
+                         volumePercent, isStream(song),
                          stemsAudibleConfirmed());
   if(media.muted !== r.mediaMuted) media.muted = r.mediaMuted;
   if(Math.abs((media.volume || 0) - r.mediaVolume) > 0.001)
@@ -3823,7 +3757,7 @@ function stopStemNodes(keepMuted){
      until the new sources confirm (then it re-mutes) or fail
      (then this unmutes). */
   if(!keepMuted && wasConfirmed) enforceMediaRouting();
-  else if(!keepMuted && currentId && !isYt(byId(currentId)))
+  else if(!keepMuted && currentId && !isStream(byId(currentId)))
     enforceMediaRouting();
 }
 function startStemNodes(){
@@ -3932,7 +3866,7 @@ async function loadStemBuffers(song){
   finally { stemLoadingFor = null; }
 }
 function separateButtonText(song){
-  if(!song || isYt(song) || !bridge()?.stemStatus)
+  if(!song || isStream(song) || !bridge()?.stemStatus)
     return "Separate vocals";
   const modelState = bridge().stemModelStatus?.() || "missing";
   const st = stemQueueState(song);
@@ -4064,7 +3998,7 @@ function autoSeparate(song, priority){
    another song busy -> queued; ready -> status. Never the old
    silent native drop. */
 function requestSeparation(song){
-  if(!song || isYt(song)) return;
+  if(!song || isStream(song)) return;
   if(!bridge()?.stemStatus){ toast("Separate vocals needs the Android app."); return; }
   const key = stemKeyFor(song);
   const modelState = bridge().stemModelStatus?.() || "missing";
@@ -4251,18 +4185,6 @@ $("stemBtn").onclick = () => {
 $("stemCancelBtn").onclick = () => {
   const song = byId(currentId);
   if(song) cancelSeparation(song);
-  if(!song || isStream(song) || !bridge()?.stemStatus) return;
-  const modelState = bridge().stemModelStatus?.() || "missing";
-  if(modelState !== "ready"){
-    bridge().stemDownloadModel?.();
-    refreshStemUi();
-    return;
-  }
-  $("stemBtn").disabled = true;
-  $("stemBtn").textContent = "Separating vocals...";
-  try { song.stemKey = stemKeyFor(song); await separateSong(song); }
-  catch(e){ toast("Could not send song for separation."); }
-  refreshStemUi();
 };
 function applyVocal(){
   enforceMediaRouting();
@@ -4491,7 +4413,6 @@ async function ensureYtSong(meta){
 async function queueYt(meta, playNow){
   const song = await ensureYtSong(meta);
   if(!song){ setYtStatus("Not a YouTube link"); return; }
-  if(!song){ setYtStatus("That does not look like a YouTube video link."); return; }
   hostDownload(song);
   if(playNow){ queue.unshift(song.id); saveQueue(); renderQueue(); openPlayer(); playNext(); }
   else {

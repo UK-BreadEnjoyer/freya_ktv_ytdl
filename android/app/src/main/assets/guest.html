@@ -38,50 +38,6 @@
   summary { color:#ffb066; font-size:17px; font-weight:700; cursor:pointer;
     padding:12px 4px; }
   .hidden { display:none !important; }
-  body {
-    margin: 0; padding: 16px;
-    background: #000; color: #fff;
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  }
-  h1 { color: #ff7a00; font-size: 28px; margin: 4px 0 2px; }
-  .sub { color: #bbb; margin: 0 0 16px; font-size: 15px; }
-  label { display: block; font-size: 14px; color: #ffb066; margin: 14px 0 6px; }
-  input {
-    width: 100%; padding: 12px; font-size: 17px;
-    background: #1a1a1a; color: #fff;
-    border: 1px solid #444; border-radius: 10px; outline: none;
-  }
-  input:focus { border-color: #ff7a00; }
-  #code { letter-spacing: 6px; text-align: center; font-size: 22px; font-weight: 700; }
-  #status { min-height: 22px; margin: 12px 0 0; font-size: 15px; }
-  #status.ok { color: #7dd87d; }
-  #status.err { color: #ff6b6b; }
-  #count { color: #888; font-size: 14px; margin: 16px 0 8px; }
-  .song {
-    display: flex; align-items: center; gap: 12px;
-    background: #141414; border: 1px solid #2c2c2c; border-radius: 12px;
-    padding: 12px 14px; margin-bottom: 10px;
-  }
-  .song .meta { flex: 1; min-width: 0; }
-  .song .title { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
-  .song .artist { font-size: 14px; color: #aaa; overflow-wrap: anywhere; }
-  .song button {
-    background: #ff7a00; color: #000; border: 0; border-radius: 10px;
-    font-size: 16px; font-weight: 700; padding: 10px 18px; cursor: pointer;
-    flex: none;
-  }
-  .song button:active { background: #ffa040; }
-  .song button:disabled { background: #555; color: #ccc; }
-  .empty { color: #888; text-align: center; padding: 28px 0; font-size: 16px; }
-  h2 { color: #ff7a00; font-size: 21px; margin: 26px 0 4px; }
-  .row { display: flex; gap: 8px; }
-  .row input { flex: 1; min-width: 0; }
-  .row button, .wide {
-    background: #ff7a00; color: #000; border: 0; border-radius: 10px;
-    font-size: 16px; font-weight: 700; padding: 12px 16px; cursor: pointer; flex: none;
-  }
-  .row button:disabled { background: #555; color: #ccc; }
-  .note { color: #bbb; font-size: 14px; line-height: 1.45; }
   #sheet { position: fixed; inset: 0; background: rgba(0,0,0,.75); display: none; align-items: flex-end; z-index: 10; }
   #sheet.open { display: flex; }
   #sheet .card { width: 100%; background: #141414; border-top: 2px solid #ff7a00; border-radius: 16px 16px 0 0; padding: 16px; }
@@ -89,9 +45,9 @@
     border-radius: 10px; padding: 12px; margin-top: 8px; font-size: 16px; }
   .choice.default { border-color: #ff7a00; }
   .choice small { display: block; color: #aaa; font-size: 13px; margin-top: 3px; }
+  .note { color: #bbb; font-size: 14px; line-height: 1.45; }
   .mine { background: #141414; border: 1px solid #2c2c2c; border-radius: 12px; padding: 12px 14px; margin: 10px 0; overflow-wrap: anywhere; }
   .mine.choose { border-color: #ff7a00; }
-  .song img { width: 96px; height: 54px; object-fit: cover; border-radius: 8px; flex: none; }
 </style>
 </head>
 <body>
@@ -106,26 +62,10 @@
   <label for="name">Your name (optional)</label>
   <input id="name" autocomplete="name" maxlength="40" placeholder="Name">
 
-  <!-- One search for everything: library matches first, then YouTube -->
-  <label for="search">Search</label>
   <div id="mine" aria-live="polite"></div>
 
-  <label for="search">Search songs</label>
-  <input id="search" type="search" placeholder="Title or artist">
-
-  <p id="status" role="status"></p>
-  <p id="count"></p>
-  <div id="list"></div>
-
-  <h2>Add from YouTube</h2>
-  <p class="note">Search, or paste a YouTube link. You can pick the video quality
-    the host downloads.</p>
-  <label for="ytSearch">Search YouTube</label>
-  <div class="row">
-    <input id="ytSearch" type="search" placeholder="Song or artist">
-    <button id="ytSearchBtn" type="button">Search</button>
-  </div>
-  <label for="ytLink">Or paste a YouTube link</label>
+  <!-- One search for everything: library matches first, then YouTube -->
+  <label for="search">Search</label>
   <div class="row">
     <input id="search" type="search" placeholder="Song or artist, or paste a YouTube link">
     <button id="searchBtn" type="button">Search</button>
@@ -177,127 +117,6 @@
     joined = true;
     joinBox.classList.add('hidden');
     try { localStorage.setItem('ktv-guest-code', codeEl.value.trim()); } catch (e) {}
-
-  function songId(song) {
-    return song.id !== undefined ? song.id : song.songId;
-  }
-  function songTitle(song) {
-    return song.title || song.name || 'Untitled';
-  }
-  function songArtist(song) {
-    return song.artist || song.singer || '';
-  }
-
-  function render() {
-    var query = searchEl.value.trim().toLowerCase();
-    var matches = songs.filter(function (song) {
-      if (!query) return true;
-      return (songTitle(song) + ' ' + songArtist(song)).toLowerCase()
-        .indexOf(query) !== -1;
-    });
-
-    listEl.innerHTML = '';
-    countEl.textContent = songs.length
-      ? matches.length + ' of ' + songs.length + ' songs'
-      : '';
-
-    if (!songs.length) {
-      listEl.innerHTML = '<p class="empty">No songs yet. Ask the host to load the catalogue.</p>';
-      return;
-    }
-    if (!matches.length) {
-      listEl.innerHTML = '<p class="empty">No songs match your search.</p>';
-      return;
-    }
-
-    matches.forEach(function (song) {
-      var row = document.createElement('div');
-      row.className = 'song';
-
-      var meta = document.createElement('div');
-      meta.className = 'meta';
-      var title = document.createElement('div');
-      title.className = 'title';
-      title.textContent = songTitle(song);
-      meta.appendChild(title);
-      var artist = songArtist(song);
-      if (artist) {
-        var artistEl = document.createElement('div');
-        artistEl.className = 'artist';
-        artistEl.textContent = artist;
-        meta.appendChild(artistEl);
-      }
-
-      var button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = 'Add';
-      button.addEventListener('click', function () { addSong(song, button); });
-
-      row.appendChild(meta);
-      row.appendChild(button);
-      listEl.appendChild(row);
-    });
-  }
-
-  function addSong(song, button) {
-    var code = codeEl.value.trim();
-    if (!/^\d{4}$/.test(code)) {
-      setStatus('Enter the 4-digit room code shown on the host screen.', 'err');
-      codeEl.focus();
-      return;
-    }
-    var name = nameEl.value.trim();
-    try { localStorage.setItem('ktv-guest-name', name); } catch (e) {}
-
-    button.disabled = true;
-    button.textContent = 'Adding...';
-    setStatus('', '');
-
-    fetch('/api/queue', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code: code, songId: songId(song), name: name })
-    }).then(function (res) {
-      return res.json().catch(function () { return {}; }).then(function (data) {
-        if (res.ok && data.ok) {
-          track(data.id, code, songTitle(song));
-          button.textContent = 'Added';
-          setStatus('Added "' + songTitle(song) + '" to the queue.', 'ok');
-          setTimeout(function () {
-            button.disabled = false;
-            button.textContent = 'Add';
-          }, 2500);
-        } else if (res.status === 403) {
-          button.disabled = false;
-          button.textContent = 'Add';
-          setStatus('Wrong room code. Check the host screen and try again.', 'err');
-          codeEl.focus();
-          codeEl.select();
-        } else {
-          button.disabled = false;
-          button.textContent = 'Add';
-          setStatus('Could not add that song. Try again.', 'err');
-        }
-      });
-    }).catch(function () {
-      button.disabled = false;
-      button.textContent = 'Add';
-      setStatus('Cannot reach the host. Check you are on the same Wi-Fi.', 'err');
-    });
-  }
-
-  /* ---- YouTube: search via host proxy, or paste a link ---- */
-  var ytSearchEl = document.getElementById('ytSearch');
-  var ytSearchBtn = document.getElementById('ytSearchBtn');
-  var ytLinkEl = document.getElementById('ytLink');
-  var ytAddLinkBtn = document.getElementById('ytAddLinkBtn');
-  var ytStatusEl = document.getElementById('ytStatus');
-  var ytListEl = document.getElementById('ytList');
-
-  function setYtStatus(text, kind) {
-    ytStatusEl.textContent = text;
-    ytStatusEl.className = kind || '';
-    ytStatusEl.style.color = kind === 'ok' ? '#7dd87d' : kind === 'err' ? '#ff6b6b' : '#bbb';
   }
   function validCode() {
     var code = codeEl.value.trim();
@@ -346,39 +165,6 @@
   }
 
   function postQueue(body, button, label) {
-  /* Ask which quality the host should download, then queue. */
-  var sheetEl = document.getElementById('sheet');
-  var sheetListEl = document.getElementById('sheetList');
-  function closeSheet() { sheetEl.classList.remove('open'); }
-  document.getElementById('sheetCancel').addEventListener('click', closeSheet);
-  function addYouTube(meta, button) {
-    if (!validCode()) return;
-    fetch('/api/settings')
-      .then(function (r) { return r.json(); })
-      .catch(function () { return { quality: 1080 }; })
-      .then(function (st) {
-                sheetListEl.innerHTML = '';
-        [[1080, '1080p', 'Best picture, biggest file'], [720, '720p', ''],
-         [480, '480p', ''], [360, '360p', 'Fastest download']].forEach(function (o) {
-          var b = document.createElement('button');
-          b.type = 'button';
-          b.className = 'choice' + (o[0] === st.quality ? ' default' : '');
-          b.textContent = o[1] + (o[0] === st.quality ? ' (default)' : '');
-          if (o[2]) {
-            var small = document.createElement('small');
-            small.textContent = o[2];
-            b.appendChild(small);
-          }
-          b.addEventListener('click', function () {
-            closeSheet();
-            sendYouTube(meta, button, o[0]);
-          });
-          sheetListEl.appendChild(b);
-        });
-        sheetEl.classList.add('open');
-      });
-  }
-  function sendYouTube(meta, button, quality) {
     var code = validCode();
     if (!code) return;
     body.code = code;
@@ -393,11 +179,7 @@
       return res.json().catch(function () { return {}; }).then(function (data) {
         if (res.ok && data.ok) {
           markJoined();
-      body: JSON.stringify({ code: code, name: name, youtube: meta, quality: quality })
-    }).then(function (res) {
-      return res.json().catch(function () { return {}; }).then(function (data) {
-        if (res.ok && data.ok) {
-          track(data.id, code, meta.title || 'YouTube song');
+          track(data.id, code, label);
           if (button) button.textContent = 'Added';
           setStatus('Added "' + label + '" to the queue.', 'ok');
           setTimeout(function () {
@@ -422,30 +204,42 @@
     postQueue({ songId: song.id !== undefined ? song.id : song.songId },
               button, songTitle(song));
   }
+  /* Ask which quality the host should download, then queue. */
+  var sheetEl = document.getElementById('sheet');
+  var sheetListEl = document.getElementById('sheetList');
+  function closeSheet() { sheetEl.classList.remove('open'); }
+  document.getElementById('sheetCancel').addEventListener('click', closeSheet);
   function addYouTube(meta, button) {
     // Already in the library? Queue the library copy, no duplicate.
     var local = libraryMatchFor(meta.title, meta.channel);
     if (local) { addLibrarySong(local, button); return; }
-    postQueue({ youtube: meta }, button, meta.title || 'YouTube song');
+    if (!validCode()) return;
+    fetch('/api/settings')
+      .then(function (r) { return r.json(); })
+      .catch(function () { return { quality: 1080 }; })
+      .then(function (st) {
+        sheetListEl.innerHTML = '';
+        [[1080, '1080p', 'Best picture, biggest file'], [720, '720p', ''],
+         [480, '480p', ''], [360, '360p', 'Fastest download']].forEach(function (o) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'choice' + (o[0] === st.quality ? ' default' : '');
+          b.textContent = o[1] + (o[0] === st.quality ? ' (default)' : '');
+          if (o[2]) {
+            var small = document.createElement('small');
+            small.textContent = o[2];
+            b.appendChild(small);
+          }
+          b.addEventListener('click', function () {
+            closeSheet();
+            postQueue({ youtube: meta, quality: o[0] }, button, meta.title || 'YouTube song');
+          });
+          sheetListEl.appendChild(b);
+        });
+        sheetEl.classList.add('open');
+      });
   }
 
-  function libraryRow(song) {
-    var row = document.createElement('div'); row.className = 'song';
-    var meta = document.createElement('div'); meta.className = 'meta';
-    var title = document.createElement('div'); title.className = 'title';
-    title.textContent = songTitle(song); meta.appendChild(title);
-    if (songArtist(song)) {
-      var a = document.createElement('div'); a.className = 'artist';
-      a.textContent = songArtist(song); meta.appendChild(a);
-    }
-    var tag = document.createElement('span'); tag.className = 'tag';
-    tag.textContent = 'Library';
-    var button = document.createElement('button'); button.type = 'button';
-    button.textContent = 'Add';
-    button.addEventListener('click', function () { addLibrarySong(song, button); });
-    row.appendChild(meta); row.appendChild(tag); row.appendChild(button);
-    return row;
-  }
   function youtubeRow(r) {
     var row = document.createElement('div'); row.className = 'song';
     var img = document.createElement('img');
@@ -595,8 +389,8 @@
       line(el, d.state === 'ready' ? 'Video downloaded'
         : d.state === 'downloading' ? 'Downloading video ' + (d.percent || 0) + '%'
         : d.state === 'queued' ? 'Waiting to download'
-        : d.state === 'error' ? 'Download failed, it will stream instead'
-        : 'Will stream');
+        : d.state === 'error' ? 'Download failed, the host can try again'
+        : 'Waiting to download');
     }
     if (st.lyrics === 'choose') {
       line(el, 'Not sure about the lyrics. Which is right?');
@@ -648,8 +442,6 @@
         .catch(function () {});
     });
   }, 3000);
-
-  searchEl.addEventListener('input', render);
 
   fetch('/api/songs')
     .then(function (res) { return res.json(); })
