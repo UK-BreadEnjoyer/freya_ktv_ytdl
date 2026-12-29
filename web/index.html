@@ -3790,7 +3790,8 @@ function startCentreNodes(){
   enforceMediaRouting();
 }
 async function loadCentreBuffer(song){
-  if(!song || isYt(song) || !song.blob ||
+  // A saved YouTube video has no blob: read the audio from its file on the device.
+  if(!song || isStream(song) || (!song.blob && !isYt(song)) ||
      centreLoadingFor === song.id ||
      centreFailedFor === song.id) return;
   if(centreBuffer && centreBuffer.songId === song.id){
@@ -3800,7 +3801,8 @@ async function loadCentreBuffer(song){
   try {
     await initAudioGraph();
     if(!audioCtx) throw new Error("no audio context");
-    const data = await song.blob.arrayBuffer();
+    const data = song.blob ? await song.blob.arrayBuffer()
+      : await (await fetch(localVideoUrl(song.youtubeId))).arrayBuffer();
     const buffer = await audioCtx.decodeAudioData(data);
     if(currentId !== song.id) return;
     centreBuffer = {songId: song.id, buffer};
@@ -4336,7 +4338,7 @@ function applyVocal(){
      sources confirm, then startStemNodes hard-mutes it. */
   if(hasStemsForCurrent() && !media.paused) syncStemPlayback();
   else if(stemNodes) stopStemNodes();
-  if(vocalPercent < 100 && currentId && !isYt(byId(currentId)) &&
+  if(vocalPercent < 100 && currentId && !isStream(byId(currentId)) &&
      !stemsAudibleConfirmed()){
     if(centreNodes && centreAudibleConfirmed()){
       const cg = centreCutGains(vocalPercent);
