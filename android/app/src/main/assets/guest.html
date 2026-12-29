@@ -204,7 +204,7 @@
     postQueue({ songId: song.id !== undefined ? song.id : song.songId },
               button, songTitle(song));
   }
-  /* Ask which quality the host should download, then queue. */
+  /* YouTube songs start streaming at once; the host saves the audio. */
   var sheetEl = document.getElementById('sheet');
   var sheetListEl = document.getElementById('sheetList');
   function closeSheet() { sheetEl.classList.remove('open'); }
@@ -214,30 +214,7 @@
     var local = libraryMatchFor(meta.title, meta.channel);
     if (local) { addLibrarySong(local, button); return; }
     if (!validCode()) return;
-    fetch('/api/settings')
-      .then(function (r) { return r.json(); })
-      .catch(function () { return { quality: 1080 }; })
-      .then(function (st) {
-        sheetListEl.innerHTML = '';
-        [[1080, '1080p', 'Best picture, biggest file'], [720, '720p', ''],
-         [480, '480p', ''], [360, '360p', 'Fastest download']].forEach(function (o) {
-          var b = document.createElement('button');
-          b.type = 'button';
-          b.className = 'choice' + (o[0] === st.quality ? ' default' : '');
-          b.textContent = o[1] + (o[0] === st.quality ? ' (default)' : '');
-          if (o[2]) {
-            var small = document.createElement('small');
-            small.textContent = o[2];
-            b.appendChild(small);
-          }
-          b.addEventListener('click', function () {
-            closeSheet();
-            postQueue({ youtube: meta, quality: o[0] }, button, meta.title || 'YouTube song');
-          });
-          sheetListEl.appendChild(b);
-        });
-        sheetEl.classList.add('open');
-      });
+    postQueue({ youtube: meta }, button, meta.title || 'YouTube song');
   }
 
   function youtubeRow(r) {
@@ -387,7 +364,7 @@
     var d = st.download;
     if (d) {
       line(el, d.state === 'ready' ? 'Video downloaded'
-        : d.state === 'downloading' ? 'Downloading video ' + (d.percent || 0) + '%'
+        : d.state === 'downloading' ? 'Saving audio ' + (d.percent || 0) + '%'
         : d.state === 'queued' ? 'Waiting to download'
         : d.state === 'error' ? 'Download failed, the host can try again'
         : 'Waiting to download');

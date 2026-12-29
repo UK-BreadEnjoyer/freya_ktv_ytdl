@@ -314,11 +314,9 @@ final class VideoDownloader {
         if (!temp.mkdirs()) throw new IOException("Could not create a temporary folder");
         YoutubeDLRequest request =
                 new YoutubeDLRequest("https://www.youtube.com/watch?v=" + id);
-        request.addOption("-f", "bv*+ba/b");
-        // Best up to the chosen height; prefer H.264 + AAC, which every
-        // Android WebView can play.
-        request.addOption("-S", "res:" + quality + ",vcodec:h264,acodec:aac");
-        request.addOption("--merge-output-format", "mp4");
+        // Audio only: small files, and enough for vocal separation. The
+        // picture is streamed from YouTube while this downloads.
+        request.addOption("-f", "bestaudio[ext=m4a]/bestaudio");
         request.addOption("--no-playlist");
         request.addOption("--no-mtime");
         request.addOption("-o", temp.getAbsolutePath() + "/video.%(ext)s");
@@ -331,7 +329,7 @@ final class VideoDownloader {
                 // Video then audio each count 0-100.
                 if (p + 30 < last[0]) stream[0] = 1;
                 last[0] = p;
-                int overall = (int) (stream[0] == 0 ? p * 0.9f : 90 + p * 0.09f);
+                int overall = (int) (p * 0.99f);
                 boolean changed;
                 synchronized (VideoDownloader.this) {
                     changed = overall > activePercent;
@@ -413,8 +411,9 @@ final class VideoDownloader {
         title = title.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", " ").trim();
         if (title.length() > 60) title = title.substring(0, 60).trim();
         String name = (title.isEmpty() ? "" : title + " ") + "[" + id + "]." + ext;
-        String mime = "webm".equals(ext) ? "video/webm"
-                : "mkv".equals(ext) ? "video/x-matroska" : "video/mp4";
+        String mime = "webm".equals(ext) ? "audio/webm"
+                : "mkv".equals(ext) ? "video/x-matroska"
+                : "m4a".equals(ext) ? "audio/mp4" : "video/mp4";
         Uri doc = DocumentsContract.createDocument(resolver, parent, mime, name);
         if (doc == null) throw new IOException("createDocument failed");
         try (InputStream in = new FileInputStream(video);

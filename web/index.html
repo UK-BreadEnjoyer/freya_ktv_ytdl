@@ -678,31 +678,17 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
   </div>
 </div>
 
-<div class="modal" id="qualityModal" role="dialog" aria-modal="true" aria-labelledby="qualityTitle">
-  <div class="modal-card">
-    <h2 id="qualityTitle">Download quality</h2>
-    <p id="qualityText" style="color:var(--muted)"></p>
-    <div id="qualityList"></div>
-  </div>
-</div>
-
 <div class="modal" id="downloadsModal" role="dialog" aria-modal="true" aria-labelledby="downloadsTitle">
   <div class="modal-card">
-    <h2 id="downloadsTitle">Download settings</h2>
-    <p><label>Save videos to
+    <h2 id="downloadsTitle">Audio download settings</h2>
+    <p><label>Save audio to
       <select id="dlLocation">
         <option value="app">Inside the app</option>
         <option value="folder">A folder on this device</option>
       </select></label></p>
     <p><span id="dlFolderName" style="color:var(--muted)"></span>
       <button class="ghost" id="dlPickFolder" type="button">Choose folder</button></p>
-    <p><label>Default quality
-      <select id="dlQuality">
-        <option value="1080">1080p</option><option value="720">720p</option>
-        <option value="480">480p</option><option value="360">360p</option>
-      </select></label></p>
-    <p><label style="flex-direction:row;gap:10px;align-items:center">
-      <input id="dlAsk" type="checkbox"> Ask me the quality for songs I queue here</label></p>
+    <p style="color:var(--muted)">YouTube songs start streaming at once. Only the audio is saved (small files) so vocal removal works.</p>
     <p id="dlUsage" style="color:var(--muted)"></p>
     <div class="modal-actions">
       <button class="ghost" id="dlDeleteAll" type="button">Delete all downloads</button>
@@ -1507,6 +1493,11 @@ function echoGateGain(vocalRms, msSinceVocal, percent){
 /* Paired songs (1.57): local audio file + YouTube link for the
    picture. Video streams muted, local audio is the clock and the
    vocal-cut/stem source. Saves storing the video file. */
+/* YouTube songs with saved audio use the audio as clock + a muted embed. */
+function activePairedYt(song){
+  if(song && isYt(song) && playingLocal && song.id === currentId) return song.youtubeId;
+  return pairedYtId(song);
+}
 function pairedYtId(song){
   return (song && song.source !== "youtube" && song.pairedYtId &&
           isValidVideoId(song.pairedYtId)) ? song.pairedYtId : "";
@@ -1953,7 +1944,7 @@ function pollRequests(){
       ensureYtSong(r.youtube).then(song => {
         if(!song) return;
         trackRequest(r.requestId, song);
-        guestDownload(song, r.quality);   // chosen on the phone, never ask the host
+        guestDownload(song);
         queue.push(song.id); saveQueue(); renderQueue(); maybeAutoPlay();
         toast((r.name ? r.name + " added: " : "Guest added: ") + song.title);
         ensureLyrics(song); autoSeparate(song);
@@ -1963,7 +1954,7 @@ function pollRequests(){
     const song = songs.find(s => s.id === (r.songId || r.id));
     if(!song) continue;
     trackRequest(r.requestId, song);
-    if(isYt(song)) guestDownload(song, r.quality);
+    if(isYt(song)) guestDownload(song);
     queue.push(song.id);
     toast((r.name ? r.name + " added: " : "Guest added: ") + song.title);
     ensureLyrics(song);   // deferred fetch starts on first queue
@@ -2031,77 +2022,47 @@ function startDownload(song, quality){
   bridge().downloadVideo(song.youtubeId, quality,
     ((song.artist ? song.artist + " - " : "") + song.title));
 }
-function guestDownload(song, quality){
-  const st = downloadSettings();
-  const q = quality > 0 ? quality : st.quality;
+function guestDownload(song){
   const v = videoStatus(song.youtubeId);
-  if(v.state === "ready" && v.quality >= q) publish(song.id, { download: { state: "ready" } });
-  else startDownload(song, q);
+  if(v.state === "ready") publish(song.id, { download: { state: "ready" } });
+  else if(v.state !== "downloading" && v.state !== "queued") startDownload(song, 0);
 }
-let qualityPrompts = Promise.resolve(), qualityResolve = null;
-function closeQuality(value){
-  $("qualityModal").classList.remove("open");
-  if(qualityResolve){ qualityResolve(value); qualityResolve = null; }
-}
-function askQuality(song, preferred){
-  return new Promise(resolve => {
-    qualityResolve = resolve;
-    $("qualityText").textContent = song.title + (song.artist ? " - " + song.artist : "");
-    $("qualityList").innerHTML = [1080,720,480,360].map(q =>
-      '<button type="button" class="candidate" data-q-pick="' + q + '"><b>' + q + 'p</b>' +
-      (q === preferred ? '<small>Default</small>' : '') + '</button>').join("");
-    for(const b of $("qualityList").querySelectorAll("[data-q-pick]"))
-      b.onclick = () => closeQuality(Number(b.dataset.qPick));
-    $("qualityModal").classList.add("open");
-    $("qualityList").querySelector('[data-q-pick="' + preferred + '"]')?.focus();
-  });
-}
-/* Host queued a YouTube song: ask (if wanted) then download. */
+/* Host queued a YouTube song: it streams at once, audio saves in the background. */
 function hostDownload(song){
   if(!isYt(song)) return;
-  const needed = () => {
-    const state = videoStatus(song.youtubeId).state;
-    return !["ready","downloading","queued"].includes(state);
-  };
-  if(!needed()) return;
-  deciding.add(song.id);   // the player waits for this answer
-  qualityPrompts = qualityPrompts.then(async () => {
-    if(needed()){
-      const st = downloadSettings();
-      const q = st.ask ? await askQuality(song, st.quality) : st.quality;
-      startDownload(song, q || st.quality);
-    }
-  }).catch(()=>{}).then(() => { deciding.delete(song.id); resumeWaiting(song.id); });
+  if(["ready","downloading","queued"].includes(videoStatus(song.youtubeId).state)) return;
+  startDownload(song, 0);
 }
-/* A song whose video is on its way waits for it rather than streaming. */
-const deciding = new Set();
-let waitingFor = null;
-function stillComing(song){
-  return deciding.has(song.id) ||
-    ["downloading","queued"].includes(videoStatus(song.youtubeId).state);
-}
+let waitingFor = null;   // kept for old code paths; songs never wait now
 function showWaiting(song){
-  const on = !!song && waitingFor === song.id;
-  $("waitBox").style.display = on ? "" : "none";
-  $("lyricsBox").style.visibility = on ? "hidden" : "";
-  if(!on) return;
-  const v = videoStatus(song.youtubeId);
-  $("waitBox").textContent = v.state === "downloading"
-    ? "Downloading video " + (v.percent || 0) + "%"
-    : v.state === "error" ? "Download failed - tap here to try again, or Next to skip"
-    : "Waiting to download";
-  $("waitBox").onclick = () => {
-    if(videoStatus(song.youtubeId).state !== "error") return;
-    startDownload(song, downloadSettings().quality);
-    showWaiting(song);
-  };
+  $("waitBox").style.display = "none";
+  $("lyricsBox").style.visibility = "";
 }
+/* Streaming song whose audio just finished saving: switch to the saved audio
+   (needed for vocal separation), keep the YouTube picture muted and in sync. */
 function resumeWaiting(songId){
-  if(waitingFor !== songId) return;
   const song = byId(songId);
-  if(!song || currentId !== songId) return;
-  if(videoStatus(song.youtubeId).state === "ready") playSong(song);
-  else showWaiting(song);
+  if(!song || currentId !== songId || !isYt(song) || playingLocal) return;
+  const saved = videoStatus(song.youtubeId);
+  if(saved.state !== "ready") return;
+  const t = currentTimeSec(), wasPlaying = ytPlaying || ytFallback;
+  playingLocal = true; localUri = saved.uri;
+  if(objectUrl){ URL.revokeObjectURL(objectUrl); objectUrl = null; }
+  media.crossOrigin = "anonymous";
+  media.src = localVideoUrl(song.youtubeId);
+  media.classList.add("hide");
+  const go = () => {
+    media.removeEventListener("loadedmetadata", go);
+    try { media.currentTime = t; } catch(e){}
+    if(wasPlaying || !media.paused) media.play().catch(()=>{});
+    ytCommand("volume", 0); syncPairedYt(true);
+  };
+  media.addEventListener("loadedmetadata", go);
+  media.load();
+  ytCommand("volume", 0);
+  $("npArtist").textContent = song.artist || "";
+  refreshStemUi(); refreshVocalsBtn?.(); applyVocal?.();
+  autoSeparate(song); enforceMediaRouting();
 }
 let dlRenderTimer = null;
 window.__ktvVideoProgress = info => {
@@ -2123,14 +2084,12 @@ function fmtBytes(n){
 }
 function showDownloadSettings(){
   const st = downloadSettings();
-  $("dlAsk").checked = !!st.ask;
-  $("dlQuality").value = String(st.quality);
   $("dlLocation").value = st.location || "app";
   const folder = st.location === "folder";
   $("dlPickFolder").classList.toggle("hidden", !folder);
   $("dlFolderName").textContent = folder
     ? (st.folderName ? "Folder: " + st.folderName : "No folder chosen yet (saving inside the app).") : "";
-  $("dlUsage").textContent = (st.count || 0) + " downloaded videos, " + fmtBytes(st.bytes);
+  $("dlUsage").textContent = (st.count || 0) + " downloaded songs, " + fmtBytes(st.bytes);
   $("downloadsModal").classList.add("open");
 }
 function saveDownloadSettings(patch){
@@ -2140,8 +2099,6 @@ function saveDownloadSettings(patch){
 $("downloadsBtn").onclick = showDownloadSettings;
 $("playerDownloadsBtn").onclick = showDownloadSettings;
 $("dlClose").onclick = () => $("downloadsModal").classList.remove("open");
-$("dlAsk").onchange = e => saveDownloadSettings({ ask: e.target.checked });
-$("dlQuality").onchange = e => saveDownloadSettings({ quality: Number(e.target.value) });
 $("dlLocation").onchange = e => {
   saveDownloadSettings({ location: e.target.value });
   if(e.target.value === "folder" && !downloadSettings().folderName) bridge()?.pickDownloadFolder?.();
@@ -2149,7 +2106,7 @@ $("dlLocation").onchange = e => {
 $("dlPickFolder").onclick = () => bridge()?.pickDownloadFolder?.();
 window.__ktvDownloadSettingsChanged = showDownloadSettings;
 $("dlDeleteAll").onclick = () => {
-  if(!confirm("Delete all downloaded videos? Songs stay in the library and will stream.")) return;
+  if(!confirm("Delete all saved audio? Songs stay in the library and will stream.")) return;
   bridge()?.deleteAllVideos?.();
   showDownloadSettings();
 };
@@ -3408,9 +3365,8 @@ async function playSong(song){
   const saved = isYt(song) ? videoStatus(song.youtubeId) : null;
   playingLocal = !!(saved && saved.state === "ready");
   localUri = playingLocal ? saved.uri : "";
-  waitingFor = isYt(song) && !playingLocal ? song.id : null;
-  if(waitingFor && !stillComing(song) && saved.state === "none")
-    startDownload(song, downloadSettings().quality);
+  waitingFor = null;
+  if(isYt(song) && !playingLocal && ["none","error"].includes(saved.state)) startDownload(song, 0);
   showWaiting(song);
   clearTimeout(ytErrorTimer);
   $("npTitle").textContent = song.title;
@@ -3426,18 +3382,11 @@ async function playSong(song){
   }
   await idbPut(song);
   if(currentId !== song.id) return;
-  if(waitingFor === song.id){
-    stopYt(); media.pause(); media.removeAttribute("src"); media.load();
-    buildLyricsLines(song); refreshStemUi(); updateIdle(); renderAll(); showControls();
-    pendingChoices.get(song.id)?.provisional();
-    ensureLyrics(song);
-    return;
-  }
   if(isStream(song)){
     media.pause(); media.removeAttribute("src"); media.load();
     startYt(song);
   } else {
-    if(pairedYtId(song)) startPairedYt(song); else stopYt();
+    if(activePairedYt(song)) startPairedYt(song); else stopYt();
     if(objectUrl) URL.revokeObjectURL(objectUrl);
     objectUrl = null;
     media.removeAttribute("crossorigin");
@@ -3511,7 +3460,7 @@ $("restartBtn").onclick = () => {
   showControls();
 };
 media.addEventListener("play", () => { setIcon($("playPauseBtn"),"pause"); enforceMediaRouting(); applyVocal(); syncStemPlayback(); syncPairedYt(true); showControls(); renderQueueNow(); });
-media.addEventListener("pause", () => { setIcon($("playPauseBtn"),"play"); stopStemNodes(); stopCentreNodes(); enforceMediaRouting(); if(pairedYtId(byId(currentId))) ytCommand("pause"); showControls(); });
+media.addEventListener("pause", () => { setIcon($("playPauseBtn"),"play"); stopStemNodes(); stopCentreNodes(); enforceMediaRouting(); if(activePairedYt(byId(currentId))) ytCommand("pause"); showControls(); });
 media.addEventListener("seeked", () => { enforceMediaRouting(); if(stemNodes) startStemNodes(); else if(centreNodes) startCentreNodes(); syncPairedYt(true); });
 media.addEventListener("ratechange", () => { enforceMediaRouting(); if(stemNodes) startStemNodes(); else if(centreNodes) startCentreNodes(); });
 /* If anything unmutes/raises the element in stems mode, re-mute. */
@@ -3759,7 +3708,6 @@ function seekToTime(sec){
 window.__ktvBack = () => {
   for(const pid of ["lyricsSyncPanel","settingsPanel","queuePanelPlayer"])
     if($(pid).classList.contains("open")){ $(pid).classList.remove("open"); return true; }
-  if($("qualityModal").classList.contains("open")){ closeQuality(0); return true; }
   if($("chooserModal").classList.contains("open")){ closeChooser(null); return true; }
   for(const m of document.querySelectorAll(".modal.open")){
     m.classList.remove("open"); return true;
@@ -4547,8 +4495,8 @@ function localVideoUrl(videoId){
   return "http://127.0.0.1:" + (info.port || 8765) + "/video/" + videoId +
     "?code=" + encodeURIComponent(info.code || "");
 }
-// A saved file that will not play: reload once, then let the host decide.
-// Never streams, and never deletes a file without being asked.
+// A saved audio file that will not play: reload once, then fall back to
+// streaming the YouTube video and save the audio again.
 let reloadedFor = null;
 $("media").addEventListener("error", () => {
   const song = byId(currentId);
@@ -4559,16 +4507,15 @@ $("media").addEventListener("error", () => {
     media.play().catch(()=>{});
     return;
   }
-  playingLocal = false; waitingFor = song.id;
+  const t = currentTimeSec();
+  playingLocal = false; localUri = "";
   media.removeAttribute("src"); media.load();
-  showWaiting(song); refreshStemUi();
-  $("waitBox").textContent = "Saved video would not play - tap here to download it again, or Next to skip";
-  $("waitBox").onclick = () => {
-    bridge()?.deleteVideo?.(song.youtubeId);
-    reloadedFor = null;
-    startDownload(song, downloadSettings().quality);
-    showWaiting(song);
-  };
+  bridge()?.deleteVideo?.(song.youtubeId);
+  startYt(song); ytTime = t; setTimeout(() => ytCommand("seek", t), 1500);
+  refreshStemUi();
+  toast("Saved audio would not play - streaming instead and saving it again.");
+  reloadedFor = null;
+  startDownload(song, 0);
 });
 
 function currentTimeSec(){
@@ -4863,11 +4810,11 @@ function startPairedYt(song){
   media.classList.add("hide");
   const frame = $("ytFrame");
   frame.classList.add("show");
-  frame.src = ytEmbedUrl(song.pairedYtId);
+  frame.src = ytEmbedUrl(activePairedYt(song));
 }
 function syncPairedYt(force){
   const song = byId(currentId);
-  if(!pairedYtId(song)) return;
+  if(!activePairedYt(song)) return;
   ytCommand("volume", 0);
   const target = pairedVideoTime(media.currentTime, song.pairedOffsetSec);
   if(force || Math.abs((ytTime || 0) - target) > 1.5)
@@ -4881,7 +4828,7 @@ window.addEventListener("message", e => {
   const d = e.data;
   if(!d || d.type !== "ktv-yt") return;
   const song = byId(currentId);
-  const paired = pairedYtId(song);
+  const paired = activePairedYt(song);
   if(paired){
     if(d.videoId !== paired) return;
     if(typeof d.time === "number") ytTime = d.time;
@@ -5100,7 +5047,7 @@ try {
   loadRoman();
   const st = downloadSettings();
   for(const s of queue.map(byId))
-    if(isYt(s) && videoStatus(s.youtubeId).state === "none") startDownload(s, st.quality);
+    if(isYt(s) && videoStatus(s.youtubeId).state === "none") startDownload(s, 0);
   pollRequests();
   $("checkUpdateBtn").style.display = "none";
   setTimeout(() => checkForUpdates(true), 1200);
