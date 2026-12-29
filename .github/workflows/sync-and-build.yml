@@ -1,0 +1,91 @@
+# Private copy of Freya KTV with YouTube downloads.
+# Started by the app: merge new commits from the original, then build and release.
+# Nothing is ever written back to the original repository.
+name: Sync and build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+concurrency:
+  group: sync-and-build
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Merge the original
+        id: sync
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: scripts/sync.sh
+      - uses: actions/setup-java@v4
+        if: steps.sync.outputs.build == 'yes'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up signing
+        if: steps.sync.outputs.build == 'yes'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Add the four signing secrets to this repository first."; exit 1
+          fi
+          mkdir -p "$HOME/android-sdk"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$HOME/android-sdk/release.keystore"
+          {
+            echo "storeFile=$HOME/android-sdk/release.keystore"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > "$HOME/android-sdk/keystore.properties"
+      - name: Build release APK
+        if: steps.sync.outputs.build == 'yes'
+        working-directory: android
+        env:
+          YTDL_BUILD: ${{ github.run_number }}
+        run: |
+          curl -sL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.11.1-bin.zip
+          unzip -q /tmp/gradle.zip -d /tmp
+          /tmp/gradle-8.11.1/bin/gradle assembleRelease --console=plain
+      - name: Publish
+        if: steps.sync.outputs.build == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MERGED: ${{ steps.sync.outputs.merged }}
+        run: |
+          # Push only after a successful build, so a broken merge is retried and never kept.
+          git push origin HEAD:main
+          # The original's update is in; the pull request branch is no longer needed.
+          git push origin --delete sync-incoming 2>/dev/null || true
+          V=$(grep -oP 'versionName "\K[^"]+' android/app/build.gradle)
+          TAG="v$V-ytdl.${{ github.run_number }}"
+          cp android/app/build/outputs/apk/release/app-release.apk "freya-ktv-ytdl-$V.apk"
+          # GitHub sometimes answers 500 while the APK uploads; clear any half-made release and retry.
+          for try in 1 2 3 4; do
+            gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
+            if gh release create "$TAG" "freya-ktv-ytdl-$V.apk" --target "$(git rev-parse HEAD)" \
+                 --title "Freya KTV $V with downloads" --notes "Commit $(git rev-parse --short HEAD)"; then
+              exit 0
+            fi
+            sleep 20
+          done
+          exit 1
+      - name: Tell the owner when it fails
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(gh issue list --state open --search 'Sync failed in:title' --json number -q length)" = "0" ]; then
+            gh issue create --title "Sync failed" --body "See $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          fi
