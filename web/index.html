@@ -57,7 +57,7 @@ main{display:grid;grid-template-columns:210px 1fr 320px;gap:14px;padding:14px;al
 #player{position:fixed;inset:0;background:#000;z-index:50;display:none}
 #player.open{display:block}
 #media{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
-#playerShade{position:absolute;inset:0;background:linear-gradient(transparent 30%,rgba(0,0,0,.92));pointer-events:none}
+#playerShade{position:absolute;inset:0;background:linear-gradient(transparent 22%,rgba(0,0,0,.55) 55%,rgba(0,0,0,.94));pointer-events:none}
 #qrBox{position:absolute;top:16px;right:16px;z-index:5;background:#fff;color:#000;border-radius:14px;padding:10px;text-align:center;max-width:190px}
 #qrBox img{width:150px;height:150px;display:block}
 #qrBox .qr-url{display:none}
@@ -72,6 +72,9 @@ main{display:grid;grid-template-columns:210px 1fr 320px;gap:14px;padding:14px;al
 #nowPlaying b{font-size:1.3rem;display:block}
 #nowPlaying span{color:#ddd}
 #lyricsBox{position:absolute;left:2vw;right:2vw;bottom:104px;height:300px;z-index:4;pointer-events:auto;touch-action:none;cursor:grab;text-shadow:0 2px 10px #000,0 0 24px #000}
+/* 1.51 contrast: dark scrim behind both lyric rows so white
+   unsung text reads over any video (Cameron: too dark). */
+#lyricsBox::before{content:"";position:absolute;left:-2vw;right:-2vw;bottom:-46px;height:calc(100% + 46px);z-index:-1;pointer-events:none;background:linear-gradient(transparent,rgba(0,0,0,.62) 34%,rgba(0,0,0,.86))}
 #curRoman,#nextRoman{display:none}
 /* 1.50: current, next and previous lines are EXACTLY the same size
    (Cameron: no smaller preview line, no size change). Left slot sits
@@ -82,13 +85,13 @@ main{display:grid;grid-template-columns:210px 1fr 320px;gap:14px;padding:14px;al
 .ktv-line.left{left:0;text-align:left;bottom:0}
 .ktv-line.right{right:0;text-align:right;bottom:1.62em}
 .ktv-line.cur{opacity:1;z-index:2}
-.ktv-line.countdown{opacity:.92}
-.ktv-line.next{color:#e8ddd0;opacity:.8;animation:lyricUp 1.15s ease}
-.ktv-line.prev{color:#e8ddd0;animation:lyricOut 1.45s ease forwards}
+.ktv-line.countdown{opacity:1}
+.ktv-line.next{color:#fff;opacity:1;animation:lyricUp 1.15s ease}
+.ktv-line.prev{color:#fff;animation:lyricOut 1.45s ease forwards}
 .ktv-line.blank{opacity:0}
-.ktv-line ruby rt{font-size:.38em;font-weight:700;color:var(--orange2);letter-spacing:0}
-@keyframes lyricUp{from{opacity:0}to{opacity:.8}}
-@keyframes lyricOut{from{opacity:.8}to{opacity:0}}
+.ktv-line ruby rt{font-size:.38em;font-weight:800;color:#ffd9a8;letter-spacing:0;text-shadow:0 1px 4px #000,0 0 10px #000}
+@keyframes lyricUp{from{opacity:0}to{opacity:1}}
+@keyframes lyricOut{from{opacity:1}to{opacity:0}}
 #nextBanner{position:absolute;top:0;left:0;right:0;z-index:5;overflow:hidden;background:linear-gradient(rgba(0,0,0,.72),transparent);padding:10px 0 26px;pointer-events:none}
 #nextBanner .track{display:inline-block;white-space:nowrap;font-size:1.25rem;font-weight:700;color:var(--orange2);text-shadow:0 2px 8px #000;animation:bannerScroll 18s linear infinite}
 @keyframes bannerScroll{from{transform:translateX(100vw)}to{transform:translateX(-100%)}}
@@ -191,8 +194,10 @@ details.import-options summary{color:var(--muted);cursor:pointer;padding:6px 0}
 /* Highlighter sweep: gradient clipped to the character span itself.
    (Clipping the .w span that contains <ruby> rendered as a whole
    orange line in the tablet WebView - 1.50 fix.) */
-.ktv-line .w .base{background:linear-gradient(90deg,var(--orange2) calc(var(--p,0)*100%),rgba(245,239,232,.5) 0);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
-.ktv-line .w ruby rt{color:var(--orange2);-webkit-text-fill-color:var(--orange2);opacity:calc(.35 + .65*var(--p,0))}
+/* Unsung = full bright white (was 50% cream = dark on video);
+   sung sweep = orange. Drop-shadows give the dark outline. */
+.ktv-line .w .base{background:linear-gradient(90deg,var(--orange2) calc(var(--p,0)*100%),#ffffff 0);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 2px 3px rgba(0,0,0,.95)) drop-shadow(0 0 14px rgba(0,0,0,.85))}
+.ktv-line .w ruby rt{color:#ffd9a8;-webkit-text-fill-color:#ffd9a8;opacity:calc(.88 + .12*var(--p,0))}
 .ktv-line.next .w,.ktv-line.countdown .w{--p:0}
 .ktv-line.prev .w{--p:1}
 /* Intro countdown cue line sweeping toward the lyric */
@@ -345,7 +350,7 @@ body.tv-mode .bar-stepper .step-box{width:76px;height:76px}
 <body>
 <header>
   <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-    <h1>Freya <span>KTV</span> <small style="color:var(--muted);font-size:.95rem">v1.50</small></h1>
+    <h1>Freya <span>KTV</span> <small style="color:var(--muted);font-size:.95rem">v1.51</small></h1>
     <button class="btn" id="checkUpdateBtn" type="button">Check for updates</button>
     <button class="ghost" id="downloadsBtn" type="button">Download settings</button>
     <span id="updateStatus" role="status" style="color:var(--muted)"></span>
@@ -510,6 +515,7 @@ body.tv-mode .bar-stepper .step-box{width:76px;height:76px}
       <button class="ghost" id="stemBtn" type="button">Separate vocals (AI)</button>
       <p class="note" id="stemNote"></p>
       <p class="note" id="routingNote"></p>
+      <p class="note" id="sepTimingNote"></p>
     </div>
     <h3>Playback</h3>
     <div class="row"><label>Key</label>
@@ -1345,12 +1351,19 @@ function vocalGainsFromPercent(percent, hasStems){
    as well as graph gains 0 - belt and braces, either mechanism
    alone is enough. Centre fallback unmutes (graph needs the
    element); YouTube keeps the local element muted/paused. */
-function audioRouting(percent, hasStems, volumePercent, isYouTube){
+function audioRouting(percent, hasStems, volumePercent, isYouTube,
+                      stemsConfirmed){
   const vol = Math.max(0, Math.min(100, volumePercent)) / 100;
   if(isYouTube)
     return { mode:"youtube", mediaMuted:true, mediaVolume:0,
              vocalGain:0, instGain:0, dry:0, wet:0, masterGain:vol };
-  const g = vocalGainsFromPercent(percent, hasStems);
+  /* NEVER SILENT (1.51, Cameron: uploaded videos muted): the
+     original is hard-muted ONLY once stem sources are confirmed
+     started on a running AudioContext. Stems merely loaded, still
+     separating, failed to decode, or a suspended context all keep
+     the original audible (centre fallback) instead of silence. */
+  const useStems = hasStems && stemsConfirmed !== false;
+  const g = vocalGainsFromPercent(percent, useStems);
   return { mode:g.mode, mediaMuted:g.mediaMuted,
            mediaVolume:g.mediaMuted ? 0 : vol,
            vocalGain:g.vocalGain, instGain:g.instGain,
@@ -1425,6 +1438,13 @@ function sweepProgress(markers, t, lineEnd){
       return Math.min(1, Math.max(0, (t - start) / (end - start)));
     return t >= start ? 1 : 0;
   });
+}
+/* Separation provider choice from on-device benchmark timings:
+   NNAPI (GPU/NPU) only when clearly faster than XNNPACK CPU. */
+function sepProviderChoice(nnapiMs, xnnMs){
+  if(!(nnapiMs > 0) || !isFinite(nnapiMs)) return "xnnpack";
+  if(!(xnnMs > 0) || !isFinite(xnnMs)) return "nnapi";
+  return nnapiMs < xnnMs * 0.85 ? "nnapi" : "xnnpack";
 }
 /* Separation watchdog: stuck when percent has not moved for 90s. */
 function stemWatchdogStuck(lastChangeAt, now, percent){
@@ -2684,6 +2704,19 @@ function startLyricLoop(){
 
 
 /* Fetch a stem file (AAC .m4a first, legacy .wav second). */
+async function fetchStemCandidate(key, which, cand){
+  const name = stemFileNames(key, which)[cand];
+  if(!name) return null;
+  try {
+    const res = await fetch("https://com.cameron.ktvhost/stem/" +
+                            encodeURIComponent(name));
+    if(res.ok){
+      const buf = await res.arrayBuffer();
+      if(buf.byteLength > 1000) return buf;
+    }
+  } catch(e){}
+  return null;
+}
 async function fetchStemArrayBuffer(key, which){
   for(const name of stemFileNames(key, which)){
     try {
@@ -3017,7 +3050,7 @@ media.addEventListener("seeked", () => { enforceMediaRouting(); if(stemNodes) st
 media.addEventListener("ratechange", () => { enforceMediaRouting(); if(stemNodes) startStemNodes(); });
 /* If anything unmutes/raises the element in stems mode, re-mute. */
 media.addEventListener("volumechange", () => {
-  if(hasStemsForCurrent() && (!media.muted || media.volume > 0))
+  if(stemsAudibleConfirmed() && (!media.muted || media.volume > 0))
     enforceMediaRouting();
 });
 media.addEventListener("ended", playNext);
@@ -3271,11 +3304,36 @@ let stemBuffers = null;      // {songId, vocal, inst}
 let stemNodes = null;        // {vocalSrc, instSrc, vocalGain, instGain, master}
 let stemStartCtx = 0, stemStartOffset = 0, stemLoadingFor = null;
 let stemGeneration = 0; // stale stem sets can never overlap a new set
+let stemConfirmed = false; // stem sources started on running ctx
+let graphReady = false, graphInitPromise = null;
+let stemFallbackFor = null, lastAudioStatusAt = 0;
+function audioStatus(msg){
+  const now = Date.now();
+  if(now - lastAudioStatusAt < 8000) return;
+  lastAudioStatusAt = now; setStatus(msg);
+}
+/* Create the graph ONLY after the context is confirmed running.
+   createMediaElementSource captures the element permanently: if
+   the context is suspended (autoplay/guest queue, no gesture),
+   every local song routed through it is silent - Cameron's muted
+   uploaded videos. Until running, the element plays direct. */
 function initAudioGraph(){
-  if(audioCtx) { audioCtx.resume().catch(()=>{}); return; }
-  try {
-    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    const src = audioCtx.createMediaElementSource(media);
+  if(graphReady) { audioCtx.resume().catch(()=>{}); return Promise.resolve(true); }
+  if(graphInitPromise) return graphInitPromise;
+  graphInitPromise = (async () => {
+    try {
+      if(!audioCtx)
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if(audioCtx.state !== "running"){
+        await Promise.race([audioCtx.resume(),
+          new Promise(r => setTimeout(r, 1500))]);
+      }
+      if(audioCtx.state !== "running"){
+        graphInitPromise = null;
+        enforceMediaRouting(); // original stays audible direct
+        return false;
+      }
+      const src = audioCtx.createMediaElementSource(media);
     dryGain = audioCtx.createGain(); wetGain = audioCtx.createGain();
     const splitter = audioCtx.createChannelSplitter(2);
     const gL = audioCtx.createGain(); gL.gain.value = 1;
@@ -3284,12 +3342,31 @@ function initAudioGraph(){
     src.connect(splitter);
     splitter.connect(gL, 0); splitter.connect(gR, 1);
     gL.connect(wetGain); gR.connect(wetGain);
-    wetGain.connect(audioCtx.destination);
-    applyVocal();
-  } catch(e){ audioCtx = null; }
+      wetGain.connect(audioCtx.destination);
+      graphReady = true;
+      applyVocal(); syncStemPlayback();
+      return true;
+    } catch(e){
+      graphInitPromise = null;
+      if(!graphReady){ /* element untouched, still audible */ }
+      enforceMediaRouting();
+      return false;
+    }
+  })();
+  return graphInitPromise;
 }
+/* Any user gesture is a chance to unlock a suspended context. */
+for(const ev of ["pointerdown","keydown","touchstart"])
+  document.addEventListener(ev, () => {
+    if(audioCtx && audioCtx.state !== "running")
+      initAudioGraph();
+  }, { passive:true });
 function hasStemsForCurrent(){
   return !!(stemBuffers && stemBuffers.songId === currentId);
+}
+function stemsAudibleConfirmed(){
+  return hasStemsForCurrent() && stemConfirmed && graphReady &&
+         audioCtx && audioCtx.state === "running" && !!stemNodes;
 }
 /* HARD-mute the original element whenever stems are the song.
    Graph gains alone did not silence it on Cameron's tablet
@@ -3299,7 +3376,8 @@ function hasStemsForCurrent(){
 function enforceMediaRouting(){
   const song = byId(currentId);
   const r = audioRouting(vocalPercent, hasStemsForCurrent(),
-                         volumePercent, isYt(song));
+                         volumePercent, isYt(song),
+                         stemsAudibleConfirmed());
   if(media.muted !== r.mediaMuted) media.muted = r.mediaMuted;
   if(Math.abs((media.volume || 0) - r.mediaVolume) > 0.001)
     media.volume = r.mediaVolume;
@@ -3310,7 +3388,9 @@ function enforceMediaRouting(){
         ? "Audio: AI stems only, original muted. Singer " +
           vocalPercent + "%. " + stemDiagText(song)
         : r.mode === "centre"
-          ? "Audio: original with centre vocal cut. Singer " +
+          ? (hasStemsForCurrent()
+             ? "Audio: original playing (stems not confirmed yet). Singer "
+             : "Audio: original with centre vocal cut. Singer ") +
             vocalPercent + "%."
           : "Audio: YouTube stream.";
   }
@@ -3323,6 +3403,7 @@ function stemDiagText(song){
   } catch(e){ return ""; }
 }
 function stopStemNodes(){
+  stemConfirmed = false;
   stemGeneration++;
   if(!stemNodes) return;
   const nodes = stemNodes; stemNodes = null;
@@ -3333,12 +3414,17 @@ function stopStemNodes(){
   }
 }
 function startStemNodes(){
-  if(!audioCtx || !hasStemsForCurrent() || media.paused) return;
+  if(!hasStemsForCurrent() || media.paused) return;
+  if(!graphReady || !audioCtx || audioCtx.state !== "running"){
+    /* Never mute into a suspended graph: original stays audible,
+       retry unlocking the context. */
+    stemConfirmed = false;
+    initAudioGraph();
+    enforceMediaRouting();
+    return;
+  }
   stopStemNodes();
   const gen = stemGeneration;
-  /* Silence the original BEFORE stem sources start: one path only.
-     Hard mute the element itself, not just graph gains. */
-  enforceMediaRouting();
   if(dryGain) dryGain.gain.value = 0;
   if(wetGain) wetGain.gain.value = 0;
   const g = vocalGainsFromPercent(vocalPercent, true);
@@ -3361,12 +3447,32 @@ function startStemNodes(){
   const offset = Math.max(0, Math.min(media.currentTime || 0,
                                       stemBuffers.vocal.duration - 0.05));
   if(gen !== stemGeneration){ stopStemNodes(); return; }
-  v.src.start(0, offset); i.src.start(0, offset);
+  try {
+    v.src.start(0, offset); i.src.start(0, offset);
+  } catch(e){
+    stemConfirmed = false; stemNodes = null;
+    stemBuffers = null; stemFallbackFor = currentId;
+    audioStatus("Stem playback failed - playing original audio.");
+    enforceMediaRouting(); applyVocal();
+    return;
+  }
   stemStartCtx = audioCtx.currentTime;
   stemStartOffset = offset;
+  /* Sources confirmed started on a running context: only NOW
+     hard-mute the original (never-silent rule). */
+  stemConfirmed = true;
+  enforceMediaRouting();
 }
 function syncStemPlayback(){
-  enforceMediaRouting(); // 1s guard: original can never leak back
+  /* Watchdog: a suspended context with captured element = silence.
+     Keep trying to resume; routing keeps original unmuted until
+     stems are confirmed, so worst case is original audio. */
+  if(audioCtx && audioCtx.state !== "running" && currentId &&
+     !isYt(byId(currentId)) && !media.paused){
+    stemConfirmed = false;
+    initAudioGraph();
+  }
+  enforceMediaRouting(); // 1s guard
   if(!hasStemsForCurrent()){ stopStemNodes(); return; }
   if(media.paused){ stopStemNodes(); return; }
   if(!stemNodes){ startStemNodes(); return; }
@@ -3381,20 +3487,36 @@ async function loadStemBuffers(song){
   if(bridge()?.stemStatus?.(stemKeyFor(song)) !== "ready") return;
   stemLoadingFor = song.id;
   try {
-    initAudioGraph();
-    if(!audioCtx) return;
+    await initAudioGraph();
+    if(!audioCtx) throw new Error("no audio context");
     const key = stemKeyFor(song);
-    const [vocalBuf, instBuf] = await Promise.all([
-      fetchStemArrayBuffer(key, "vocal"),
-      fetchStemArrayBuffer(key, "inst")]);
-    if(!vocalBuf || !instBuf) return;
-    const [vocal, inst] = await Promise.all([
-      audioCtx.decodeAudioData(vocalBuf),
-      audioCtx.decodeAudioData(instBuf)]);
+    /* Try each stem format: an .m4a the WebView cannot decode must
+       fall through to .wav, and total failure must leave the
+       original audible with a plain status, never silence. */
+    let vocal = null, inst = null, lastErr = null;
+    for(let cand = 0; cand < 2 && (!vocal || !inst); cand++){
+      try {
+        const [vb, ib] = await Promise.all([
+          fetchStemCandidate(key, "vocal", cand),
+          fetchStemCandidate(key, "inst", cand)]);
+        if(!vb || !ib) continue;
+        vocal = await audioCtx.decodeAudioData(vb);
+        inst = await audioCtx.decodeAudioData(ib);
+      } catch(e){ lastErr = e; vocal = inst = null; }
+    }
+    if(!vocal || !inst) throw lastErr || new Error("stems missing");
     if(currentId !== song.id) return;
     stemBuffers = {songId: song.id, vocal, inst};
+    stemFallbackFor = null;
     applyVocal(); syncStemPlayback(); refreshStemUi();
-  } catch(e){ /* centre-channel fallback stays */ }
+  } catch(e){
+    stemBuffers = null; stemConfirmed = false;
+    stemFallbackFor = song.id;
+    if(song.id === currentId){
+      audioStatus("Could not load separated vocals - playing original audio.");
+      enforceMediaRouting(); applyVocal();
+    }
+  }
   finally { stemLoadingFor = null; }
 }
 function refreshStemUi(){
@@ -3415,7 +3537,13 @@ function refreshStemUi(){
     ? "Vocal cut dial now controls the separated singer."
     : (String(stemState).startsWith("error")
        ? stemState.slice(6) : "");
-  if(stemState === "ready") loadStemBuffers(song);
+  const timing = $("sepTimingNote");
+  if(timing){
+    try { timing.textContent = bridge().stemTiming?.() || ""; }
+    catch(e){ timing.textContent = ""; }
+  }
+  if(stemState === "ready" && stemFallbackFor !== song.id)
+    loadStemBuffers(song);
 }
 window.__ktvStemProgress = (info) => {
   refreshStemUi();
@@ -3595,12 +3723,13 @@ function applyVocal(){
      stems mode must never leave the original audible. */
   enforceMediaRouting();
   if(!audioCtx || !dryGain || !wetGain) return;
-  const g = vocalGainsFromPercent(vocalPercent, hasStemsForCurrent());
-  /* Original path gains first: in stems mode this silences the media
-     element (dry=wet=0) so it can never double the stem vocal. */
+  const g = vocalGainsFromPercent(vocalPercent,
+                                  stemsAudibleConfirmed());
   dryGain.gain.value = g.dry;
   wetGain.gain.value = g.wet;
-  if(g.mode === "stems"){
+  if(hasStemsForCurrent() && !stemConfirmed && !media.paused){
+    syncStemPlayback(); // starts stems, then hard-mutes original
+  } else if(g.mode === "stems"){
     /* Stems are the song at EVERY percent: 100 = full singer +
        instrumental, 0 = instrumental only. Never stop stems at 100
        while the original is muted - that was total silence. */
@@ -4030,7 +4159,7 @@ window.addEventListener("message", e => {
 
 
 /* ---------- App updates (public GitHub repo, no token) ---------- */
-const APP_VERSION = "1.50", APP_VERSION_CODE = 51;
+const APP_VERSION = "1.51", APP_VERSION_CODE = 52;
 const UPDATE_REPO = "UK-BreadEnjoyer/freya-ktv";
 function cmpVer(a,b){ const pa=String(a).replace(/^v/,"").split(".").map(Number), pb=String(b).replace(/^v/,"").split(".").map(Number);
   for(let i=0;i<Math.max(pa.length,pb.length);i++){ const d=(pa[i]||0)-(pb[i]||0); if(d) return d; } return 0; }

@@ -1045,6 +1045,11 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String stemTiming() {
+            return stemSeparator.stemTiming();
+        }
+
+        @JavascriptInterface
         public void stemUploadBegin(String songId) {
             try { stemSeparator.uploadBegin(songId); }
             catch (Exception ignored) { }

@@ -21,14 +21,14 @@ vm.runInNewContext(
   pure + "\n;Object.assign(this.__api, {parseLRC, parseFilename, detectLanguage," +
   "pickConfidentLyrics, spreadPlainLyrics, lyricsToLines, romanizeLine, romanizeKorean, fmtTime," +
   "isValidVideoId, parseYouTubeId, cleanYouTubeTitle, parseYouTubeTitle, isPlaceholderYtTitle, parseOEmbed, ytEmbedFallbackUrl," +
-  "normalizeYtResults, lyricsIndexAt, stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, audioRouting, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, ktvLineState, sweepProgress, lineSweepProgress, stemWatchdogStuck, queueStemPriority, tileTheme, tileIcon, nextFocusIndex, isTvMode, mediaKeyAction, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES});",
+  "normalizeYtResults, lyricsIndexAt, stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, audioRouting, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, ktvLineState, sweepProgress, lineSweepProgress, stemWatchdogStuck, queueStemPriority, sepProviderChoice, tileTheme, tileIcon, nextFocusIndex, isTvMode, mediaKeyAction, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES});",
   { __api: api, URL }
 );
 const { parseLRC, parseFilename, detectLanguage, pickConfidentLyrics,
         spreadPlainLyrics, romanizeLine, romanizeKorean, isValidVideoId,
         parseYouTubeId, cleanYouTubeTitle, parseYouTubeTitle, isPlaceholderYtTitle,
         parseOEmbed, ytEmbedFallbackUrl, normalizeYtResults, lyricsIndexAt,
-        stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, audioRouting, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, ktvLineState, sweepProgress, lineSweepProgress, stemWatchdogStuck, queueStemPriority, tileTheme, tileIcon, nextFocusIndex, isTvMode, mediaKeyAction, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES } = api;
+        stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, audioRouting, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, ktvLineState, sweepProgress, lineSweepProgress, stemWatchdogStuck, queueStemPriority, sepProviderChoice, tileTheme, tileIcon, nextFocusIndex, isTvMode, mediaKeyAction, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES } = api;
 let n = 0;
 const eq = (a, b, msg) => { assert.deepStrictEqual(JSON.parse(JSON.stringify(a)), b, msg); n++; };
 
@@ -183,7 +183,7 @@ assert.ok(html.includes("https://api.piped.private.coffee"),
           "proven search instance present"); n++;
 assert.ok(html.includes('"https://com.cameron.ktvhost"'),
           "embed loads from app-ID origin"); n++;
-assert.ok(html.includes('APP_VERSION = "1.50"'), "version label current"); n++;
+assert.ok(html.includes('APP_VERSION = "1.51"'), "version label current"); n++;
 const embedPage = readFileSync(join(here, "yt-embed.html"), "utf8");
 assert.ok(embedPage.includes('APP_ORIGIN'), "embed sets origin identity"); n++;
 assert.ok(!/attempt === 2[\\s\\S]{0,80}plainFallback/.test(embedPage),
@@ -744,7 +744,7 @@ assert.ok(stemJava150.includes("vocalChunk[ch][i] * COMPENSATE") &&
   !stemJava150.includes("vocalChunk[ch][TRIM + i]"),
   "stem subtraction aligned, no TRIM offset"); n++;
 assert.ok(stemJava150.includes("newFixedThreadPool(workers)") &&
-  stemJava150.includes("createSession(env, 2)"),
+  stemJava150.includes("createSession(env, 2, sepProvider)"),
   "parallel chunk sessions"); n++;
 assert.ok(stemJava150.includes('"-vocal2.m4a.tmp"'), "v2 stems, old misaligned ignored"); n++;
 const guest = readFileSync(join(here,
@@ -756,4 +756,28 @@ assert.ok(guest.includes('id="libraryBox"') && guest.includes(">Library<"),
 assert.ok(guest.includes("markJoined") && guest.includes("joinBox.classList.add('hidden')"),
   "room code hidden after joining"); n++;
 assert.ok(guest.includes("libraryMatchFor"), "guest dedupe to library copy"); n++;
+
+// 1.51 never-silent routing: stems loaded but NOT confirmed
+// (separating/decode fail/suspended ctx) keeps original audible.
+{
+  const r = audioRouting(0, true, 90, false, false);
+  eq(r.mode, "centre"); eq(r.mediaMuted, false);
+  assert.ok(r.mediaVolume > 0); n++;
+  const c = audioRouting(0, true, 90, false, true);
+  eq(c.mode, "stems"); eq(c.mediaMuted, true); eq(c.mediaVolume, 0);
+  eq(c.instGain, 1); eq(c.vocalGain, 0);
+  const full = audioRouting(100, true, 90, false, true);
+  eq(full.vocalGain, 1); eq(full.instGain, 1);
+}
+// 1.51 separation provider choice
+eq(sepProviderChoice(1000, 9000), "nnapi");
+eq(sepProviderChoice(8000, 9000), "xnnpack");
+eq(sepProviderChoice(0, 9000), "xnnpack");
+eq(sepProviderChoice(NaN, 9000), "xnnpack");
+eq(sepProviderChoice(1000, 0), "nnapi");
+// 1.51 lyric contrast: unsung full white, scrim present, equal sizes
+assert.ok(html.includes("#ffffff 0)"), "unsung lyrics bright white"); n++;
+assert.ok(html.includes("#lyricsBox::before"), "lyric scrim"); n++;
+assert.ok(!html.includes("rgba(245,239,232,.5)"), "no 50% unsung"); n++;
+assert.ok(html.includes("drop-shadow(0 2px 3px"), "lyric outline shadow"); n++;
 console.log("1.50 batch: " + n + " assertions total");

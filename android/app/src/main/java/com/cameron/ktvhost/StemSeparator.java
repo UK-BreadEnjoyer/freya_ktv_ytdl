@@ -28,12 +28,14 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.EnumSet;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 import ai.onnxruntime.OnnxTensor;
+import ai.onnxruntime.providers.NNAPIFlags;
 import ai.onnxruntime.OrtEnvironment;
 import ai.onnxruntime.OrtSession;
 
@@ -70,6 +72,12 @@ final class StemSeparator {
 
     private final Context ctx;
     private final Progress progress;
+    private final ThreadLocal<float[][]> threadBufs =
+            ThreadLocal.withInitial(() -> new float[][]{
+                    new float[4 * DIM_F * DIM_T],
+                    new float[4 * DIM_F * DIM_T]});
+    private final ThreadLocal<float[][][]> threadFrames =
+            ThreadLocal.withInitial(() -> new float[2][DIM_T][N_FFT]);
     volatile String modelState = "missing";   // missing|downloading|ready|error:..
     volatile int modelPercent = 0;
     volatile String busySongId = null;
@@ -79,6 +87,7 @@ final class StemSeparator {
     private volatile Thread busyThread = null;
     private volatile ExecutorService busyPool = null;
     volatile String lastError = null;
+    volatile String lastSepInfo = null;
     private File uploadFile;
     private OutputStream uploadOut;
 
@@ -215,6 +224,13 @@ final class StemSeparator {
               .append(f.exists() ? (f.length() / 1024) + "KB" : "missing");
         }
         return sb.toString();
+    }
+
+    /** Last separation timing/provider for settings diagnostics. */
+    String stemTiming() {
+        if (lastSepInfo != null) return lastSepInfo;
+        return ctx.getSharedPreferences("ktv", Context.MODE_PRIVATE)
+                .getString("lastSepInfo", "");
     }
 
     String stemStatus(String songId) {
@@ -431,14 +447,21 @@ final class StemSeparator {
         File instFile = new File(stemsDir(),
                 sanitize(songId) + "-inst2.m4a.tmp");
         vocalFile.getParentFile().mkdirs();
-        // 1.50 speed: chunks are independent, so run several model
-        // sessions in parallel across cores instead of one session
-        // sequentially. On Cameron's tablet one chunk took ~9.5s
-        // (19%->23% in ~16s of video = 6-7 min/song): the fp16
-        // XNNPACK graph was not using the cores. 4 workers x 2
-        // intra-op threads on an 8-core tablet.
+        // Speed (1.51): model inference dominates (~9.5s/chunk on
+        // Cameron's tablet, 6-7 min/song; STFT/iSTFT measured
+        // ~0.24s/chunk, FFT is not the bottleneck; int8 dynamic
+        // quantisation measured 4x SLOWER, fp32 = fp16 on CPU,
+        // larger DIM_T no gain). The lever is the execution
+        // provider: NNAPI can run the fp16 graph on GPU/NPU.
+        // Benchmark NNAPI vs XNNPACK once on this device with a
+        // real chunk, cache the winner, fall back to XNNPACK
+        // parallel sessions if NNAPI is not clearly faster.
+        long sepStartMs = System.currentTimeMillis();
+        String provider = chooseProvider(padded, paddedLen, window);
         int cores = Runtime.getRuntime().availableProcessors();
-        int workers = cores >= 8 ? 4 : cores >= 6 ? 3 : 2;
+        int workers = "nnapi".equals(provider) ? 2
+                : cores >= 8 ? 4 : cores >= 6 ? 3 : 2;
+        final String sepProvider = provider;
         ExecutorService pool = Executors.newFixedThreadPool(workers);
         busyPool = pool;
         OrtEnvironment env = OrtEnvironment.getEnvironment();
@@ -474,15 +497,19 @@ final class StemSeparator {
                         checkCancelled(songId);
                         OrtSession session = sessions.get();
                         if (session == null) {
-                            session = createSession(env, 2);
+                            session = createSession(env, 2, sepProvider);
                             sessions.set(session);
                             opened.add(session);
                         }
                         String inputName =
                                 session.getInputNames().iterator().next();
-                        float[] spec = new float[4 * DIM_F * DIM_T];
-                        float[] vocalSpec = new float[4 * DIM_F * DIM_T];
-                        float[][][] frames = new float[2][DIM_T][N_FFT];
+                        // Reuse per-thread buffers: spec+vocalSpec+
+                        // frames is ~40MB of allocation per chunk,
+                        // GC churn across 40+ chunks.
+                        float[][] bufs = threadBufs.get();
+                        float[] spec = bufs[0];
+                        float[] vocalSpec = bufs[1];
+                        float[][][] frames = threadFrames.get();
                         stftChunk(padded, paddedLen, chunk * GEN, window,
                                 spec, null, 1);
                         try (OnnxTensor tensor = OnnxTensor.createTensor(
@@ -562,6 +589,13 @@ final class StemSeparator {
                     || !instFile.renameTo(instFinal)) {
                 throw new IOException("could not save stems");
             }
+            long sepSecs = (System.currentTimeMillis() - sepStartMs) / 1000;
+            lastSepInfo = "Last separation: " + sepSecs + "s, "
+                    + chunks + " chunks, " + workers + " workers, "
+                    + sepProvider.toUpperCase()
+                    + benchInfoSuffix();
+            ctx.getSharedPreferences("ktv", Context.MODE_PRIVATE)
+                    .edit().putString("lastSepInfo", lastSepInfo).apply();
         } finally {
             pool.shutdownNow();
             for (OrtSession session : opened) {
@@ -570,27 +604,103 @@ final class StemSeparator {
         }
     }
 
-    private OrtSession createSession(OrtEnvironment env, int threads)
-            throws Exception {
+    private OrtSession createSession(OrtEnvironment env, int threads,
+                                     String provider) throws Exception {
+        OrtSession.SessionOptions opts =
+                new OrtSession.SessionOptions();
+        opts.setOptimizationLevel(
+                OrtSession.SessionOptions.OptLevel.ALL_OPT);
+        opts.setInterOpNumThreads(1);
         try {
-            OrtSession.SessionOptions opts =
-                    new OrtSession.SessionOptions();
+            File optCache = new File(ctx.getCacheDir(),
+                    "mdx-optimized-" + provider + ".onnx");
+            opts.setOptimizedModelFilePath(optCache.getAbsolutePath());
+        } catch (Throwable ignored) { }
+        if ("nnapi".equals(provider)) {
             opts.setIntraOpNumThreads(1);
-            opts.setInterOpNumThreads(1);
-            opts.setOptimizationLevel(
-                    OrtSession.SessionOptions.OptLevel.ALL_OPT);
+            // FP16 relaxation + no NNAPI CPU fallback (its CPU path
+            // is slower than ORT's; unsupported ops fall to ORT CPU).
+            opts.addNnapi(EnumSet.of(NNAPIFlags.USE_FP16,
+                    NNAPIFlags.CPU_DISABLED));
+            return env.createSession(modelFile().getAbsolutePath(), opts);
+        }
+        try {
+            opts.setIntraOpNumThreads(1);
             Map<String, String> xnn = new HashMap<>();
             xnn.put("intra_op_num_threads", String.valueOf(threads));
             opts.addXnnpack(xnn);
             return env.createSession(modelFile().getAbsolutePath(), opts);
         } catch (Throwable xnnFail) {
-            OrtSession.SessionOptions opts =
+            OrtSession.SessionOptions plain =
                     new OrtSession.SessionOptions();
-            opts.setIntraOpNumThreads(threads);
-            opts.setInterOpNumThreads(1);
-            opts.setOptimizationLevel(
+            plain.setIntraOpNumThreads(threads);
+            plain.setInterOpNumThreads(1);
+            plain.setOptimizationLevel(
                     OrtSession.SessionOptions.OptLevel.ALL_OPT);
-            return env.createSession(modelFile().getAbsolutePath(), opts);
+            return env.createSession(modelFile().getAbsolutePath(), plain);
+        }
+    }
+
+    private String benchInfoSuffix() {
+        String b = ctx.getSharedPreferences("ktv", Context.MODE_PRIVATE)
+                .getString("sepBench", "");
+        return b.isEmpty() ? "" : " (benchmark " + b + ")";
+    }
+
+    /** One-time on-device provider benchmark with a real chunk.
+     *  NNAPI compile cost is excluded by timing its second run.
+     *  Winner cached in prefs; any failure means XNNPACK. */
+    private String chooseProvider(float[][] padded, int paddedLen,
+                                  float[] window) {
+        android.content.SharedPreferences prefs =
+                ctx.getSharedPreferences("ktv", Context.MODE_PRIVATE);
+        String cached = prefs.getString("sepProvider", null);
+        if (cached != null) return cached;
+        String choice = "xnnpack";
+        try {
+            setProgress(busySongId, 2, "checking fastest engine");
+            float[] spec = new float[4 * DIM_F * DIM_T];
+            stftChunk(padded, paddedLen, 0, window, spec, null, 1);
+            OrtEnvironment env = OrtEnvironment.getEnvironment();
+            long nnMs = -1, xnnMs = -1;
+            try (OrtSession nn = createSession(env, 1, "nnapi")) {
+                runChunk(nn, env, spec); // compile/warmup, untimed
+                long t0 = System.nanoTime();
+                runChunk(nn, env, spec);
+                nnMs = (System.nanoTime() - t0) / 1000000;
+            } catch (Throwable nnFail) {
+                nnMs = -1;
+            }
+            try (OrtSession xnn = createSession(env, 2, "xnnpack")) {
+                long t0 = System.nanoTime();
+                runChunk(xnn, env, spec);
+                xnnMs = (System.nanoTime() - t0) / 1000000;
+            }
+            if (nnMs > 0 && (xnnMs <= 0 || nnMs < xnnMs * 0.85)) {
+                choice = "nnapi";
+            }
+            prefs.edit()
+                    .putString("sepProvider", choice)
+                    .putString("sepBench",
+                            "NNAPI " + nnMs + "ms/chunk, XNNPACK "
+                                    + xnnMs + "ms/chunk")
+                    .apply();
+        } catch (Throwable benchFail) {
+            choice = "xnnpack";
+        }
+        return choice;
+    }
+
+    private void runChunk(OrtSession session, OrtEnvironment env,
+                          float[] spec) throws Exception {
+        String inputName = session.getInputNames().iterator().next();
+        try (OnnxTensor tensor = OnnxTensor.createTensor(
+                env, java.nio.FloatBuffer.wrap(spec),
+                new long[]{1, 4, DIM_F, DIM_T});
+             OrtSession.Result result = session.run(
+                     java.util.Collections.singletonMap(
+                             inputName, tensor))) {
+            ((OnnxTensor) result.get(0)).getFloatBuffer().rewind();
         }
     }
 
