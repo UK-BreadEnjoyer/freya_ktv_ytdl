@@ -94,6 +94,25 @@ final class StemSeparator {
     StemSeparator(Context ctx, Progress progress) {
         this.ctx = ctx.getApplicationContext();
         this.progress = progress;
+        // If a separation attempt marker survived, the app died
+        // during separation (native crash/OOM): switch to safe
+        // mode (1 worker, XNNPACK) and surface the error.
+        android.content.SharedPreferences prefs =
+                ctx.getSharedPreferences("ktv", Context.MODE_PRIVATE);
+        if (prefs.getString("sepAttempt", null) != null) {
+            prefs.edit().remove("sepAttempt")
+                    .putBoolean("sepSafeMode", true)
+                    .putString("sepProvider", "xnnpack")
+                    .putString("lastSepError",
+                            "Separation crashed last time - safe mode on (1 worker).")
+                    .apply();
+            lastError = "crashed:safe mode on";
+        }
+        if (prefs.getBoolean("sepBenchAttempt", false)) {
+            prefs.edit().remove("sepBenchAttempt")
+                    .putString("sepProvider", "xnnpack")
+                    .putBoolean("sepSafeMode", true).apply();
+        }
         if (modelFile().exists() && modelFile().length() == MODEL_BYTES) {
             modelState = "ready";
             modelPercent = 100;
@@ -230,9 +249,16 @@ final class StemSeparator {
 
     /** Last separation timing/provider for settings diagnostics. */
     String stemTiming() {
-        if (lastSepInfo != null) return lastSepInfo;
-        return ctx.getSharedPreferences("ktv", Context.MODE_PRIVATE)
-                .getString("lastSepInfo", "");
+        android.content.SharedPreferences prefs =
+                ctx.getSharedPreferences("ktv", Context.MODE_PRIVATE);
+        String info = lastSepInfo != null ? lastSepInfo
+                : prefs.getString("lastSepInfo", "");
+        String err = prefs.getString("lastSepError", "");
+        if (!err.isEmpty()) {
+            info = (info.isEmpty() ? "" : info + " ")
+                    + "Last error: " + err;
+        }
+        return info;
     }
 
     String stemStatus(String songId) {
@@ -424,16 +450,26 @@ final class StemSeparator {
                         }
                     }
                 }
+                ctx.getSharedPreferences("ktv", Context.MODE_PRIVATE)
+                        .edit().putString("sepAttempt", songId)
+                        .apply();
                 setProgress(songId, 1, "decoding");
                 float[][] mix = decodeTo44100Stereo(srcFile, songId);
                 checkCancelled(songId);
                 separate(songId, mix);
+                ctx.getSharedPreferences("ktv", Context.MODE_PRIVATE)
+                        .edit().remove("sepAttempt").apply();
                 setProgress(songId, 99, "finishing");
                 touch(songId);
                 busyStage = "";
                 progress.onProgress("stem", songId, 100, "ready");
-            } catch (Exception e) {
+            } catch (Throwable e) {
+                // OOM/native Errors must not crash the app (1.53:
+                // separation crashed on Cameron's tablet).
                 lastError = sanitize(songId) + ":" + friendly(e);
+                ctx.getSharedPreferences("ktv", Context.MODE_PRIVATE)
+                        .edit().putString("lastSepError",
+                                String.valueOf(lastError)).apply();
                 deleteTempStems(songId);
                 progress.onProgress("stem", songId, 0, "error");
             } finally {
@@ -483,8 +519,15 @@ final class StemSeparator {
         long sepStartMs = System.currentTimeMillis();
         String provider = chooseProvider(padded, paddedLen, window);
         int cores = Runtime.getRuntime().availableProcessors();
-        int workers = "nnapi".equals(provider) ? 2
-                : cores >= 8 ? 4 : cores >= 6 ? 3 : 2;
+        // 1.53 crash fix: 4 parallel sessions x ~41MB buffers +
+        // activations + full-song mix/padded (~170MB) OOM-crashed
+        // the app. Cap at 2 workers (1 for NNAPI), in-flight =
+        // workers. Slower than 4 on paper, alive in practice.
+        boolean safeMode = ctx.getSharedPreferences("ktv",
+                Context.MODE_PRIVATE)
+                .getBoolean("sepSafeMode", false);
+        int workers = safeMode ? 1
+                : "nnapi".equals(provider) ? 1 : 2;
         final String sepProvider = provider;
         ExecutorService pool = Executors.newFixedThreadPool(workers);
         busyPool = pool;
@@ -508,7 +551,7 @@ final class StemSeparator {
             }
             int chunks = (int) Math.ceil((double) total / GEN);
             java.util.concurrent.Semaphore inFlight =
-                    new java.util.concurrent.Semaphore(workers * 2);
+                    new java.util.concurrent.Semaphore(workers);
             java.util.concurrent.atomic.AtomicInteger doneChunks =
                     new java.util.concurrent.atomic.AtomicInteger();
             List<Future<float[][]>> futs = new ArrayList<>();
@@ -682,6 +725,7 @@ final class StemSeparator {
         if (cached != null) return cached;
         String choice = "xnnpack";
         try {
+            prefs.edit().putBoolean("sepBenchAttempt", true).apply();
             setProgress(busySongId, 2, "checking fastest engine");
             float[] spec = new float[4 * DIM_F * DIM_T];
             stftChunk(padded, paddedLen, 0, window, spec, null, 1);
@@ -703,7 +747,7 @@ final class StemSeparator {
             if (nnMs > 0 && (xnnMs <= 0 || nnMs < xnnMs * 0.85)) {
                 choice = "nnapi";
             }
-            prefs.edit()
+            prefs.edit().remove("sepBenchAttempt")
                     .putString("sepProvider", choice)
                     .putString("sepBench",
                             "NNAPI " + nnMs + "ms/chunk, XNNPACK "
@@ -1060,7 +1104,7 @@ final class StemSeparator {
         return sb.toString();
     }
 
-    private static String friendly(Exception e) {
+    private static String friendly(Throwable e) {
         String m = e.getMessage();
         return m == null || m.isEmpty() ? e.getClass().getSimpleName() : m;
     }

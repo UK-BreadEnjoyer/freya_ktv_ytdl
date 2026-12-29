@@ -353,9 +353,10 @@ header h1{font-size:1.25rem}
 #homeView{flex:1;display:flex;padding:clamp(10px,2vw,24px);min-height:0}
 #homeGrid{flex:1;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,1fr);gap:clamp(10px,1.6vw,22px)}
 .home-tile{position:relative;overflow:hidden;border:0;border-radius:24px;color:#fff;padding:20px;text-align:right;display:flex;flex-direction:column;align-items:flex-end;justify-content:flex-end;gap:4px;box-shadow:0 16px 36px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.35);transition:transform .16s,box-shadow .16s;min-height:0}
-.home-tile::after{content:"";position:absolute;inset:0;background:radial-gradient(340px 200px at 18% 0%,rgba(255,255,255,.34),transparent 55%);pointer-events:none}
-.home-tile .tile-icon{position:absolute;top:18px;left:18px;z-index:1}
-.home-tile .tile-icon svg{width:clamp(44px,5vw,72px);height:clamp(44px,5vw,72px);fill:none;stroke:#fff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 3px 8px rgba(0,0,0,.35))}
+.home-tile::before{content:"";position:absolute;inset:-40%;background:repeating-linear-gradient(115deg,rgba(255,255,255,.10) 0 2px,transparent 2px 26px),radial-gradient(circle at 78% 22%,rgba(255,255,255,.35),transparent 34%),radial-gradient(circle at 12% 88%,rgba(0,0,0,.28),transparent 42%);transform:rotate(8deg);pointer-events:none}
+.home-tile::after{content:"";position:absolute;inset:0;background:radial-gradient(420px 240px at 50% 38%,rgba(255,255,255,.30),transparent 58%),linear-gradient(180deg,transparent 55%,rgba(0,0,0,.38));pointer-events:none}
+.home-tile .tile-icon{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);z-index:1;width:clamp(84px,10vw,148px);height:clamp(84px,10vw,148px);border-radius:50%;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.45);display:flex;align-items:center;justify-content:center;box-shadow:0 14px 34px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.6)}
+.home-tile .tile-icon svg{width:58%;height:58%;fill:none;stroke:#fff;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 3px 8px rgba(0,0,0,.35))}
 .home-tile .tile-label{position:relative;z-index:1;font-size:clamp(1.3rem,2.6vw,2.2rem);font-weight:900;line-height:1.1;text-shadow:0 2px 10px rgba(0,0,0,.45)}
 .home-tile small{position:relative;z-index:1;color:rgba(255,255,255,.9);font-weight:700;font-size:1rem}
 .home-tile:focus-visible{transform:scale(1.03)}
@@ -405,7 +406,7 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
 </head>
 <body>
 <header>
-  <h1>FREYA <span>KTV</span> <small style="color:var(--muted);font-size:.95rem">v1.52</small></h1>
+  <h1>FREYA <span>KTV</span> <small style="color:var(--muted);font-size:.95rem">v1.53</small></h1>
   <button class="btn" id="checkUpdateBtn" type="button">Check for updates</button>
   <span id="updateStatus" role="status" style="color:var(--muted)"></span>
   <span id="updateAction"></span>
@@ -1448,7 +1449,7 @@ function vocalGainsFromPercent(percent, hasStems){
    running context (stemsConfirmed === true, strictly); any stem
    failure/suspend stops stems and unmutes the direct element. */
 function audioRouting(percent, hasStems, volumePercent, isYouTube,
-                      stemsConfirmed){
+                      stemsConfirmed, centreConfirmed){
   const vol = Math.max(0, Math.min(100, volumePercent)) / 100;
   if(isYouTube)
     return { mode:"youtube", mediaMuted:true, mediaVolume:0,
@@ -1456,6 +1457,11 @@ function audioRouting(percent, hasStems, volumePercent, isYouTube,
              originalAudible:false, stemsAudible:false,
              graphBypassed:true };
   const useStems = !!hasStems && stemsConfirmed === true;
+  if(!useStems && centreConfirmed === true && percent < 100)
+    return { mode:"centre", mediaMuted:true, mediaVolume:0,
+             vocalGain:0, instGain:0, dry:0, wet:0, masterGain:vol,
+             originalAudible:false, stemsAudible:false,
+             centreAudible:true, graphBypassed:true };
   const g = vocalGainsFromPercent(percent, useStems);
   return { mode:g.mode, mediaMuted:g.mediaMuted,
            mediaVolume:g.mediaMuted ? 0 : vol,
@@ -1463,6 +1469,14 @@ function audioRouting(percent, hasStems, volumePercent, isYouTube,
            dry:g.dry, wet:g.wet, masterGain:vol,
            originalAudible:g.originalAudible,
            stemsAudible:g.stemsAudible, graphBypassed:true };
+}
+/* Centre-channel cut (old algorithm, instant): out = side +
+   p*centre, side=(L-R)/2, centre=(L+R)/2. p=1 is exactly the
+   original stereo, p=0 removes centre-panned singer. Gains for
+   L->outL, R->outL, L->outR, R->outR. */
+function centreCutGains(percent){
+  const p = Math.max(0, Math.min(100, percent)) / 100;
+  return { ll:(1+p)/2, rl:(p-1)/2, lr:(p-1)/2, rr:(1+p)/2 };
 }
 function micTogglePercent(percent, lastNonZero){
   if(percent > 0) return { percent: 0, lastNonZero: percent };
@@ -3279,7 +3293,7 @@ document.addEventListener("keydown", e => {
 });
 
 async function playSong(song){
-  if(song.id !== currentId){ stopStemNodes(); stemBuffers = null; stemConfirmed = false; }
+  if(song.id !== currentId){ stopStemNodes(); stopCentreNodes(); centreBuffer = null; centreFailedFor = null; stemBuffers = null; stemConfirmed = false; }
   enforceMediaRouting(); // direct original until stems confirmed
   currentId = song.id;
   const saved = isYt(song) ? videoStatus(song.youtubeId) : null;
@@ -3366,7 +3380,7 @@ function playNext(){
   stopYt(); $("braveBtn").classList.add("hidden");
   $("npTitle").textContent = ""; $("npArtist").textContent = "";
   lyricsLines = []; lastLineIdx = -2; updateLyrics(true); updateIdle(); refreshVocalsBtn();
-  stemBuffers = null; stopStemNodes(); enforceMediaRouting();
+  stemBuffers = null; stopStemNodes(); stopCentreNodes(); centreBuffer = null; enforceMediaRouting();
   renderQueueNow(); renderHome();
 }
 function togglePlay(){
@@ -3388,16 +3402,18 @@ $("restartBtn").onclick = () => {
   showControls();
 };
 media.addEventListener("play", () => { setIcon($("playPauseBtn"),"pause"); enforceMediaRouting(); applyVocal(); syncStemPlayback(); showControls(); renderQueueNow(); });
-media.addEventListener("pause", () => { setIcon($("playPauseBtn"),"play"); stopStemNodes(); enforceMediaRouting(); showControls(); });
-media.addEventListener("seeked", () => { enforceMediaRouting(); if(stemNodes) startStemNodes(); });
-media.addEventListener("ratechange", () => { enforceMediaRouting(); if(stemNodes) startStemNodes(); });
+media.addEventListener("pause", () => { setIcon($("playPauseBtn"),"play"); stopStemNodes(); stopCentreNodes(); enforceMediaRouting(); showControls(); });
+media.addEventListener("seeked", () => { enforceMediaRouting(); if(stemNodes) startStemNodes(); else if(centreNodes) startCentreNodes(); });
+media.addEventListener("ratechange", () => { enforceMediaRouting(); if(stemNodes) startStemNodes(); else if(centreNodes) startCentreNodes(); });
 /* If anything unmutes/raises the element in stems mode, re-mute. */
 media.addEventListener("volumechange", () => {
   const song = byId(currentId);
   if(song && !isStream(song)){
-    if(stemsAudibleConfirmed() && (!media.muted || media.volume > 0))
+    if((stemsAudibleConfirmed() || centreAudibleConfirmed()) &&
+       (!media.muted || media.volume > 0))
       enforceMediaRouting();
-    else if(!stemsAudibleConfirmed() && media.muted)
+    else if(!stemsAudibleConfirmed() &&
+            !centreAudibleConfirmed() && media.muted)
       enforceMediaRouting(); // never left muted without stems
   }
 });
@@ -3440,6 +3456,7 @@ function setVolumePercent(p){
      master there. enforceMediaRouting sets element volume/mute. */
   enforceMediaRouting();
   if(stemNodes) stemNodes.master.gain.value = volumePercent/100;
+  if(centreNodes) centreNodes.master.gain.value = volumePercent/100;
   if(isStream(byId(currentId))) ytCommand("volume", volumePercent);
 }
 $("volumeDownBtn").onclick = () => setVolumePercent(stepPercent(volumePercent, -5));
@@ -3656,6 +3673,9 @@ let stemGeneration = 0; // stale stem sets can never overlap a new set
 let stemConfirmed = false; // stem sources started on running ctx
 let graphReady = false, graphInitPromise = null;
 let stemFallbackFor = null, lastAudioStatusAt = 0;
+let centreBuffer = null, centreNodes = null, centreConfirmed = false;
+let centreLoadingFor = null, centreFailedFor = null;
+let centreStartCtx = 0, centreStartOffset = 0;
 function audioStatus(msg){
   const now = Date.now();
   if(now - lastAudioStatusAt < 8000) return;
@@ -3709,6 +3729,112 @@ function stemsAudibleConfirmed(){
   return hasStemsForCurrent() && stemConfirmed && graphReady &&
          audioCtx && audioCtx.state === "running" && !!stemNodes;
 }
+function centreAudibleConfirmed(){
+  return !!(centreBuffer && centreBuffer.songId === currentId &&
+    centreConfirmed && centreNodes && graphReady && audioCtx &&
+    audioCtx.state === "running" && vocalPercent < 100 &&
+    !stemsAudibleConfirmed());
+}
+function stopCentreNodes(){
+  const was = centreConfirmed;
+  centreConfirmed = false;
+  if(centreNodes){
+    const n = centreNodes; centreNodes = null;
+    for(const node of [n.src, n.split, n.merger, n.master,
+                       ...n.gains]){
+      try { if(node.stop) node.stop(); } catch(e){}
+      try { node.disconnect(); } catch(e){}
+    }
+  }
+  if(was) enforceMediaRouting();
+}
+function startCentreNodes(){
+  if(!centreBuffer || centreBuffer.songId !== currentId ||
+     media.paused || vocalPercent === 100 ||
+     stemsAudibleConfirmed()) return;
+  if(!graphReady || !audioCtx || audioCtx.state !== "running"){
+    centreConfirmed = false; initAudioGraph();
+    enforceMediaRouting(); return;
+  }
+  stopCentreNodes();
+  const src = audioCtx.createBufferSource();
+  src.buffer = centreBuffer.buffer;
+  src.playbackRate.value = media.playbackRate || 1;
+  const split = audioCtx.createChannelSplitter(2);
+  const merger = audioCtx.createChannelMerger(2);
+  const master = audioCtx.createGain();
+  master.gain.value = volumePercent/100;
+  const cg = centreCutGains(vocalPercent);
+  const gains = [cg.ll, cg.rl, cg.lr, cg.rr].map(v => {
+    const g = audioCtx.createGain(); g.gain.value = v; return g;
+  });
+  src.connect(split);
+  split.connect(gains[0], 0); gains[0].connect(merger, 0, 0);
+  split.connect(gains[1], 1); gains[1].connect(merger, 0, 0);
+  split.connect(gains[2], 0); gains[2].connect(merger, 0, 1);
+  split.connect(gains[3], 1); gains[3].connect(merger, 0, 1);
+  merger.connect(master); master.connect(audioCtx.destination);
+  centreNodes = {src, split, merger, master, gains};
+  const offset = Math.max(0, Math.min(media.currentTime || 0,
+    centreBuffer.buffer.duration - 0.05));
+  try { src.start(0, offset); }
+  catch(e){
+    centreNodes = null; centreConfirmed = false;
+    centreFailedFor = currentId;
+    audioStatus("Centre cut failed - playing original audio.");
+    enforceMediaRouting(); return;
+  }
+  centreStartCtx = audioCtx.currentTime;
+  centreStartOffset = offset;
+  centreConfirmed = true; // only now hard-mute original
+  enforceMediaRouting();
+}
+async function loadCentreBuffer(song){
+  if(!song || isYt(song) || !song.blob ||
+     centreLoadingFor === song.id ||
+     centreFailedFor === song.id) return;
+  if(centreBuffer && centreBuffer.songId === song.id){
+    startCentreNodes(); return;
+  }
+  centreLoadingFor = song.id;
+  try {
+    await initAudioGraph();
+    if(!audioCtx) throw new Error("no audio context");
+    const data = await song.blob.arrayBuffer();
+    const buffer = await audioCtx.decodeAudioData(data);
+    if(currentId !== song.id) return;
+    centreBuffer = {songId: song.id, buffer};
+    if(vocalPercent < 100 && !stemsAudibleConfirmed())
+      startCentreNodes();
+  } catch(e){
+    centreFailedFor = song.id;
+    if(song.id === currentId){
+      audioStatus("Centre cut unavailable for this file - original audio.");
+      enforceMediaRouting();
+    }
+  } finally { centreLoadingFor = null; }
+}
+function syncCentrePlayback(){
+  if(stemsAudibleConfirmed() || vocalPercent === 100 ||
+     !currentId || isYt(byId(currentId))){
+    if(centreNodes) stopCentreNodes();
+    return;
+  }
+  if(media.paused){ if(centreNodes) stopCentreNodes(); return; }
+  if(audioCtx && audioCtx.state !== "running" && centreConfirmed){
+    stopCentreNodes(); enforceMediaRouting(); initAudioGraph();
+    return;
+  }
+  if(!centreBuffer || centreBuffer.songId !== currentId){
+    loadCentreBuffer(byId(currentId)); return;
+  }
+  if(!centreNodes){ startCentreNodes(); return; }
+  const expected = centreStartOffset +
+    (audioCtx.currentTime - centreStartCtx) *
+    (media.playbackRate || 1);
+  if(Math.abs(expected - (media.currentTime || 0)) > 0.3)
+    startCentreNodes();
+}
 /* HARD-mute the original element whenever stems are the song.
    Graph gains alone did not silence it on Cameron's tablet
    (element audio bypassed the graph), giving two singers.
@@ -3718,7 +3844,8 @@ function enforceMediaRouting(){
   const song = byId(currentId);
   const r = audioRouting(vocalPercent, hasStemsForCurrent(),
                          volumePercent, isStream(song),
-                         stemsAudibleConfirmed());
+                         stemsAudibleConfirmed(),
+                         centreAudibleConfirmed());
   if(media.muted !== r.mediaMuted) media.muted = r.mediaMuted;
   if(Math.abs((media.volume || 0) - r.mediaVolume) > 0.001)
     media.volume = r.mediaVolume;
@@ -3728,7 +3855,9 @@ function enforceMediaRouting(){
       r.mode === "stems"
         ? "Stems \u00b7 Singer " + vocalPercent + "% \u00b7 " +
           stemDiagText(song)
-        : r.mode === "original"
+        : r.mode === "centre"
+          ? "Centre cut \u00b7 Singer " + vocalPercent + "%"
+          : r.mode === "original"
           ? "Original \u00b7 Singer " + vocalPercent + "%"
           : "YouTube";
   }
@@ -3806,6 +3935,8 @@ function startStemNodes(){
   /* Sources confirmed started on a running context: only NOW
      hard-mute the original (never-silent rule). */
   stemConfirmed = true;
+  if(centreNodes) stopCentreNodes();
+  centreBuffer = null; // free decoded copy, stems are the song
   enforceMediaRouting();
 }
 function syncStemPlayback(){
@@ -3819,7 +3950,10 @@ function syncStemPlayback(){
     return;
   }
   enforceMediaRouting(); // 1s guard, both directions
-  if(!hasStemsForCurrent()){ if(stemNodes) stopStemNodes(); return; }
+  if(!hasStemsForCurrent()){
+    if(stemNodes) stopStemNodes();
+    syncCentrePlayback(); return;
+  }
   if(media.paused){ if(stemNodes) stopStemNodes(); return; }
   if(!stemNodes){ startStemNodes(); return; }
   const expected = stemStartOffset +
@@ -4202,6 +4336,15 @@ function applyVocal(){
      sources confirm, then startStemNodes hard-mutes it. */
   if(hasStemsForCurrent() && !media.paused) syncStemPlayback();
   else if(stemNodes) stopStemNodes();
+  if(vocalPercent < 100 && currentId && !isYt(byId(currentId)) &&
+     !stemsAudibleConfirmed()){
+    if(centreNodes && centreAudibleConfirmed()){
+      const cg = centreCutGains(vocalPercent);
+      [cg.ll, cg.rl, cg.lr, cg.rr].forEach((v,i) =>
+        centreNodes.gains[i].gain.value = v);
+      centreNodes.master.gain.value = volumePercent/100;
+    } else if(!media.paused) syncCentrePlayback();
+  } else if(centreNodes) stopCentreNodes();
   enforceMediaRouting();
 }
 /* One setter for vocal percent: settings stepper, bottom-bar mic
@@ -4216,7 +4359,7 @@ function setVocalPercent(p){
   $("barVocalIcon").innerHTML =
     vocalPercent > 0 ? ICONS.vocalOn : ICONS.vocal;
   refreshVocalsBtn();
-  if(hasStemsForCurrent()) initAudioGraph();
+  if(hasStemsForCurrent() || vocalPercent < 100) initAudioGraph();
   applyVocal();
 }
 $("vocalDownBtn").onclick = () =>
@@ -4626,7 +4769,7 @@ window.addEventListener("message", e => {
 
 
 /* ---------- App updates (public GitHub repo, no token) ---------- */
-const APP_VERSION = "1.52", APP_VERSION_CODE = 53;
+const APP_VERSION = "1.53", APP_VERSION_CODE = 54;
 const UPDATE_REPO = "UK-BreadEnjoyer/freya-ktv";
 function cmpVer(a,b){ const pa=String(a).replace(/^v/,"").split(".").map(Number), pb=String(b).replace(/^v/,"").split(".").map(Number);
   for(let i=0;i<Math.max(pa.length,pb.length);i++){ const d=(pa[i]||0)-(pb[i]||0); if(d) return d; } return 0; }
