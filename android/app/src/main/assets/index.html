@@ -2148,7 +2148,7 @@ function resumeWaiting(songId){
   ytCommand("volume", 0);
   $("npArtist").textContent = song.artist || "";
   refreshStemUi(); refreshVocalsBtn?.(); applyVocal?.();
-  autoSeparate(song); enforceMediaRouting();
+  enforceMediaRouting();
 }
 let dlRenderTimer = null;
 window.__ktvVideoProgress = info => {
@@ -2157,7 +2157,7 @@ window.__ktvVideoProgress = info => {
   const song = songs.find(s => isYt(s) && s.youtubeId === info.videoId);
   if(song) publish(song.id, { download: { state: info.state, percent: info.percent } });
   if(info.state === "error") toast("Download failed: " + info.message);
-  if(song && info.state === "ready"){ resumeWaiting(song.id); autoSeparate(song); }
+  if(song && info.state === "ready") resumeWaiting(song.id);
   else if(info.state === "ready" && info.message) toast(info.message);
   if($("downloadsModal").classList.contains("open") && info.state !== "downloading") showDownloadSettings();
   // Percent ticks often; redraw at most once a second so taps are not swallowed.
@@ -3921,6 +3921,115 @@ function centreAudibleConfirmed(){
     audioCtx.state === "running" && vocalPercent < 100 &&
     !stemsAudibleConfirmed());
 }
+/* Two-stem split of the decoded audio (no AI, seconds): bins that sit in
+   the stereo centre inside the vocal band are the "voice" stem, the rest is
+   the "music" stem (music + voice = original, so music keeps full level).
+   Singer volume = music + p * voice. */
+function centreFreqWeight(hz){
+  if(hz <= 110 || hz >= 11000) return 0;
+  if(hz < 220) return (hz - 110) / 110;
+  if(hz <= 6000) return 1;
+  return (11000 - hz) / 5000;
+}
+function centreSmooth(x, a, b){
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+async function splitCentre(L, R, sr, shouldStop){
+  const N = 4096, H = 1024, half = N / 2, len = L.length;
+  const rev = new Uint32Array(N), cosT = new Float64Array(half), sinT = new Float64Array(half);
+  const bits = Math.log2(N);
+  for(let i = 0; i < N; i++){
+    let r = 0; for(let b = 0; b < bits; b++) if(i & (1 << b)) r |= 1 << (bits - 1 - b);
+    rev[i] = r;
+  }
+  for(let i = 0; i < half; i++){ cosT[i] = Math.cos(2*Math.PI*i/N); sinT[i] = -Math.sin(2*Math.PI*i/N); }
+  const re = new Float64Array(N), im = new Float64Array(N);
+  function fft(){
+    for(let i = 0; i < N; i++){
+      const j = rev[i];
+      if(j > i){ let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
+    }
+    for(let size = 2; size <= N; size <<= 1){
+      const h = size >> 1, step = N / size;
+      for(let start = 0; start < N; start += size){
+        for(let k = 0, t = 0; k < h; k++, t += step){
+          const a = start + k, b = a + h;
+          const xr = re[b]*cosT[t] - im[b]*sinT[t], xi = re[b]*sinT[t] + im[b]*cosT[t];
+          re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi;
+        }
+      }
+    }
+  }
+  const win = new Float64Array(N);
+  for(let i = 0; i < N; i++) win[i] = Math.sqrt(0.5 - 0.5 * Math.cos(2*Math.PI*i/N));
+  const fw = new Float64Array(half + 1);
+  for(let k = 0; k <= half; k++) fw[k] = centreFreqWeight(k * sr / N);
+  const bandLo = Math.max(1, Math.round(200 * N / sr)), bandHi = Math.round(4000 * N / sr);
+  const prevMask = new Float64Array(half + 1);
+  let act = 0;
+  const VL = new Float32Array(len), VR = new Float32Array(len);
+  const frames = Math.ceil(len / H) + N / H;
+  const SIDE = 0.35;
+  for(let f = 0; f < frames; f++){
+    const pos = f * H - (N - H);   // start of this window in the signal
+    for(let i = 0; i < N; i++){
+      const p = pos + i, w = win[i];
+      re[i] = (p >= 0 && p < len) ? L[p] * w : 0;
+      im[i] = (p >= 0 && p < len) ? R[p] * w : 0;
+    }
+    fft();
+    const outR = new Float64Array(N), outI = new Float64Array(N);
+    const mask = new Float64Array(half + 1);
+    const lr = new Float64Array(half + 1), li = new Float64Array(half + 1),
+          rr = new Float64Array(half + 1), ri = new Float64Array(half + 1);
+    let actSum = 0, actW = 0;
+    for(let k = 0; k <= half; k++){
+      const m = (N - k) & (N - 1);
+      lr[k] = (re[k] + re[m]) / 2; li[k] = (im[k] - im[m]) / 2;
+      rr[k] = (im[k] + im[m]) / 2; ri[k] = (re[m] - re[k]) / 2;
+      const mr = (lr[k] + rr[k]) / 2, mi = (li[k] + ri[k]) / 2;
+      const sr_ = (lr[k] - rr[k]) / 2, si = (li[k] - ri[k]) / 2;
+      const eM = mr*mr + mi*mi, eS = sr_*sr_ + si*si;
+      const centred = eM / (eM + eS + 1e-12);
+      let mk = centreSmooth(centred, 0.62, 0.92) * fw[k];
+      mk = Math.max(mk, prevMask[k] * 0.6);
+      prevMask[k] = mk; mask[k] = mk;
+      if(k >= bandLo && k <= bandHi){ actSum += mk * Math.sqrt(eM); actW += Math.sqrt(eM) + 1e-9; }
+    }
+    const a = actW > 0 ? Math.min(1, (actSum / actW) * 2.2) : 0;
+    act = Math.max(a, act * 0.9);
+    for(let k = 0; k <= half; k++){
+      const mk = mask[k];
+      const mr = (lr[k] + rr[k]) / 2, mi = (li[k] + ri[k]) / 2;
+      const sr_ = (lr[k] - rr[k]) / 2, si = (li[k] - ri[k]) / 2;
+      const sw = SIDE * act * fw[k] * (1 - mk);
+      const vlr = mk*mr + sw*sr_, vli = mk*mi + sw*si;
+      const vrr = mk*mr - sw*sr_, vri = mk*mi - sw*si;
+      if(k === 0 || k === half){
+        outR[k] = vlr; outI[k] = vrr;
+      } else {
+        outR[k] = vlr - vri; outI[k] = vli + vrr;
+        outR[N - k] = vlr + vri; outI[N - k] = -vli + vrr;
+      }
+    }
+    // inverse FFT via the swap trick
+    for(let i = 0; i < N; i++){ re[i] = outI[i]; im[i] = outR[i]; }
+    fft();
+    for(let i = 0; i < N; i++){
+      const p = pos + i;
+      if(p < 0 || p >= len) continue;
+      const w = win[i] / N / 2;   // hann OLA at hop N/4 sums to 2
+      VL[p] += im[i] * w;   // swapped back: im = left, re = right
+      VR[p] += re[i] * w;
+    }
+    if(f % 24 === 23){
+      await new Promise(r => setTimeout(r, 0));
+      if(shouldStop && shouldStop()) return null;
+    }
+  }
+  return { VL, VR };
+}
 function stopCentreNodes(){
   const was = centreConfirmed;
   centreConfirmed = false;
@@ -3944,6 +4053,7 @@ function startCentreNodes(){
   }
   stopCentreNodes();
   const prm = improvedCentreParams(vocalPercent);
+  if(centreBuffer.split){ startSplitNodes(prm); return; }
   const src = audioCtx.createBufferSource();
   src.buffer = centreBuffer.buffer;
   src.playbackRate.value = media.playbackRate || 1;
@@ -4055,6 +4165,56 @@ async function nativeCentreBuffer(song){
   }
   throw new Error("centre extraction timed out");
 }
+function startSplitNodes(prm){
+  // Two-stem route: music at full level + voice at the singer volume.
+  const sp = centreBuffer.split;
+  const master = audioCtx.createGain();
+  master.gain.value = volumePercent/100;
+  const gMusic = audioCtx.createGain(), gVoice = audioCtx.createGain();
+  gMusic.gain.value = 1; gVoice.gain.value = prm.centre;
+  const sM = audioCtx.createBufferSource(), sV = audioCtx.createBufferSource();
+  sM.buffer = sp.music; sV.buffer = sp.voice;
+  sM.playbackRate.value = sV.playbackRate.value = media.playbackRate || 1;
+  sM.connect(gMusic); sV.connect(gVoice);
+  gMusic.connect(master); gVoice.connect(master);
+  master.connect(audioCtx.destination);
+  centreNodes = {src:sM, master, centreGain:gVoice,
+                 sideGain:{gain:{setTargetAtTime(){}}}, analyser:null,
+                 all:[sM, sV, gMusic, gVoice, master], gateTimer:null,
+                 lastVocalAt:0, split:true};
+  const off = Math.max(0, Math.min(media.currentTime || 0, sp.music.duration - 0.05));
+  try { sM.start(0, off); sV.start(0, off); }
+  catch(e){
+    centreNodes = null; centreConfirmed = false; centreFailedFor = currentId;
+    audioStatus("Centre cut failed - playing original audio.");
+    enforceMediaRouting(); return;
+  }
+  centreStartCtx = audioCtx.currentTime; centreStartOffset = off;
+  centreConfirmed = true;
+  enforceMediaRouting();
+  return;
+}
+/* Background: turn the decoded audio into music + voice stems (seconds). */
+let centreSplitFor = null;
+async function buildCentreSplit(song, buffer){
+  if(centreSplitFor === song.id || buffer.numberOfChannels < 2) return;
+  centreSplitFor = song.id;
+  try {
+    const out = await splitCentre(buffer.getChannelData(0), buffer.getChannelData(1),
+      buffer.sampleRate, () => currentId !== song.id);
+    if(!out || currentId !== song.id || !centreBuffer || centreBuffer.songId !== song.id) return;
+    const len = buffer.length, sr = buffer.sampleRate;
+    const voice = audioCtx.createBuffer(2, len, sr), music = audioCtx.createBuffer(2, len, sr);
+    voice.copyToChannel(out.VL, 0); voice.copyToChannel(out.VR, 1);
+    const mL = music.getChannelData(0), mR = music.getChannelData(1);
+    const xL = buffer.getChannelData(0), xR = buffer.getChannelData(1);
+    for(let i = 0; i < len; i++){ mL[i] = xL[i] - out.VL[i]; mR[i] = xR[i] - out.VR[i]; }
+    centreBuffer = {songId: song.id, buffer: null, split: {music, voice}};
+    if(centreNodes && !centreNodes.split) startCentreNodes();
+    else if(!centreNodes && vocalPercent < 100 && !media.paused) startCentreNodes();
+  } catch(e){ /* keep the instant filter */ }
+  finally { if(centreSplitFor === song.id) centreSplitFor = null; }
+}
 async function loadCentreBuffer(song){
   // A saved YouTube song has no blob: its audio file is read from the device.
   if(!song || isStream(song) ||
@@ -4091,6 +4251,7 @@ async function loadCentreBuffer(song){
     centreBuffer = {songId: song.id, buffer};
     if(vocalPercent < 100 && !stemsAudibleConfirmed())
       startCentreNodes();
+    buildCentreSplit(song, buffer);
   } catch(e){
     if(currentId === song.id && String(e.message) !== "song changed"){
       centreFailedFor = song.id;
@@ -4413,7 +4574,7 @@ function enqueueSeparation(song, priority){
 }
 function autoSeparate(song, priority){
   if(!song || !bridge()?.stemStatus) return;
-  if(isYt(song) && videoStatus(song.youtubeId).state !== "ready") return; // audio not saved yet
+  if(isYt(song)) return; // YouTube songs use the instant filter; AI separation only by the Separate button
   if(bridge().stemModelStatus?.() !== "ready") return; // never auto-download
   const key = stemKeyFor(song);
   if(key !== song.id && bridge().stemStatus(song.id) === "ready"){
