@@ -477,11 +477,22 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
 .trim-fields{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;align-items:end}
 .trim-fields label{display:flex;flex-direction:column;gap:4px;font-weight:700}
 .trim-fields input{width:110px}
+/* 1.64 home: player block two tiles wide, bottom middle;
+   Add tile overlapping link/import icons, same size */
+.home-tile.wide{grid-column:span 2}
+.home-tile .tile-icon .icon-pair{position:relative;width:72%;height:72%}
+.home-tile .tile-icon .icon-pair svg{position:absolute;width:78%;height:78%}
+.home-tile .tile-icon .icon-pair svg:first-child{left:0;top:0}
+.home-tile .tile-icon .icon-pair svg:last-child{right:0;bottom:0}
+.sort-chips{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 16px}
+.sort-chip{border:2px solid var(--line);border-radius:999px;padding:12px 22px;font-weight:900;font-size:1.1rem;color:#fff;background:rgba(255,255,255,.04)}
+.sort-chip.active{background:var(--orange);color:#140a00;border-color:var(--orange2)}
+#openPlayerBar:focus-visible{box-shadow:0 0 0 4px #fff,0 0 0 8px var(--orange)}
 </style>
 </head>
 <body>
 <header>
-  <h1>FREYA <span>KTV</span> <small style="color:var(--muted);font-size:.95rem">v1.63</small></h1>
+  <h1>FREYA <span>KTV</span> <small style="color:var(--muted);font-size:.95rem">v1.65</small></h1>
   <button class="btn" id="checkUpdateBtn" type="button">Check for updates</button>
   <span id="updateStatus" role="status" style="color:var(--muted)"></span>
   <span id="updateAction"></span>
@@ -506,7 +517,6 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
   </div>
   <div id="tabBody">
     <section class="tab-panel" data-tab-panel="all"><div class="lang-chips-slot"></div><div class="library-slot"></div></section>
-    <section class="tab-panel" data-tab-panel="recent"><div class="lang-chips-slot"></div><div class="library-slot"></div></section>
     <section class="tab-panel" data-tab-panel="artists">
       <div class="lang-chips-slot"></div>
       <div id="artistGrid"></div>
@@ -522,7 +532,8 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
       <div id="ytStatus" role="status"></div>
       <div id="ytResults"></div>
     </section>
-    <section class="tab-panel" data-tab-panel="link" id="linkPanel">
+    <section class="tab-panel" data-tab-panel="add" id="addPanel">
+      <h3>Link</h3>
       <div class="toolbar">
         <label class="grow">Link
           <input id="ytLink" type="url" placeholder="YouTube or Bilibili link">
@@ -530,8 +541,7 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
         <button class="btn big-action" id="ytAddLinkBtn" type="button">Add to queue</button>
       </div>
       <div id="linkStatus" role="status" style="color:var(--muted);margin-top:10px"></div>
-    </section>
-    <section class="tab-panel" data-tab-panel="import" id="importPanel">
+      <h3>Import</h3>
       <div class="toolbar">
         <button class="btn big-action" id="importBtn" type="button">Import songs</button>
         <button class="ghost big-action" id="importFolderBtn" type="button">Import folder</button>
@@ -539,7 +549,7 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
           <select id="importLang">
             <option value="">Auto-detect</option>
             <option>Mandarin</option><option>Cantonese</option><option>Japanese</option>
-            <option>Korean</option><option>English</option><option>Other</option>
+            <option>Korean</option><option>English</option><option>Tagalog</option><option>Other</option>
           </select>
         </label>
         <label>Folder
@@ -598,17 +608,7 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
 <button class="btn" id="openPlayerBar" type="button">Open player</button>
 <!-- Shared library: moved into the open tab (All / Recent / Artists / Search) -->
 <div id="libraryPanel" style="display:none">
-  <div class="library-tools">
-    <label id="sortWrap">Sort
-      <select id="sort">
-        <option value="title">Title A-Z</option>
-        <option value="artist">Artist A-Z</option>
-        <option value="recent">Recently played</option>
-        <option value="added">Recently added</option>
-        <option value="language">Language</option>
-      </select>
-    </label>
-  </div>
+  <div class="sort-chips" id="sortChips" aria-label="Sort"></div>
   <div id="songList"></div>
 </div>
 <input id="fileInput" class="hidden" type="file" multiple
@@ -721,6 +721,15 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
         <button class="icon-btn" id="editLyricsBtn" type="button" aria-label="Edit lyrics" title="Edit lyrics"></button>
       </div>
       <p class="note hidden" id="highlightNote"></p></div>
+    <h3>Audio downloads</h3>
+    <div class="row" id="dlPanel">
+      <div id="dlJobs"></div>
+      <div class="toggle-row" style="margin-top:8px">
+        <button class="ghost" id="dlRetryBtn" type="button">Retry this song</button>
+        <button class="ghost" id="dlCopyBtn" type="button">Copy log</button>
+      </div>
+      <textarea id="dlLog" readonly rows="8" style="width:100%;margin-top:8px;font:12px/1.35 monospace;background:#0c0c0c;color:#ddd;border:1px solid #333;border-radius:8px;padding:6px" aria-label="Download log"></textarea>
+    </div>
     <h3>Song</h3>
     <div class="row">
       <button class="ghost" id="editMetaBtn" type="button">Edit name / artist</button>
@@ -1806,7 +1815,7 @@ const TILE_THEMES = ["rose","green","teal","amber","violet","blue","orange","pin
 function tileTheme(name, index){
   const fixed = {All:"rose",Recent:"violet",__artists:"amber",
     all:"rose",recent:"violet",artists:"amber",search:"teal",
-    link:"blue",import:"green",queue:"pink",settings:"violet",
+    link:"blue",import:"green",add:"green",player:"orange",queue:"pink",settings:"violet",
     Mandarin:"green",Cantonese:"teal",Japanese:"pink",
     Korean:"blue",English:"orange",Other:"violet"};
   return fixed[name] || TILE_THEMES[Math.abs(index||0) % TILE_THEMES.length];
@@ -1814,44 +1823,117 @@ function tileTheme(name, index){
 function tileIcon(name){
   return {All:"music",Recent:"clock",__artists:"users",
     all:"music",recent:"clock",artists:"users",search:"search",
-    link:"link",import:"import",queue:"queue",settings:"gear"}[name]
+    link:"link",import:"import",add:"import",player:"play",queue:"queue",settings:"gear"}[name]
     || "globe";
 }
 /* 1.52 home: ONLY these big tiles (+ slim top line). Each opens a
    full-screen tab; Back returns home. */
 const HOME_TILES = [
   { tab:"all", label:"All songs" },
-  { tab:"recent", label:"Recently played" },
-  { tab:"artists", label:"Artists" },
   { tab:"search", label:"Search songs" },
-  { tab:"link", label:"Link" },
-  { tab:"import", label:"Import" },
   { tab:"queue", label:"Queue" },
+  { tab:"artists", label:"Artists" },
+  { tab:"add", label:"Add your own songs" },
+  { tab:"player", label:"Player", wide:true },
   { tab:"settings", label:"Settings" }
 ];
 function homeNav(state, action){
   const cur = state && state.view === "tab" ? state : { view:"home", tab:"" };
   if(!action) return cur;
-  if(action.type === "open" &&
+  if(action.type === "open" && action.tab !== "player" &&
      HOME_TILES.some(t => t.tab === action.tab))
     return { view:"tab", tab:action.tab };
   if(action.type === "back") return { view:"home", tab:"" };
   return cur;
 }
 function artistLanguageCode(language){
-  return { Mandarin:"CN", Cantonese:"HK", Korean:"KR",
-           Japanese:"JP", English:"EN" }[language] || "Other";
+  const base = { Mandarin:"CN", Cantonese:"HK", Korean:"KR",
+           Japanese:"JP", English:"EN" }[language];
+  if(base) return base;
+  return language && language !== "Other" ? language : "Other";
 }
 const ARTIST_LANG_CHIPS = ["All","CN","HK","KR","JP","EN","Other"];
+/* Dynamic language chips (1.64): a language with at least
+   LANG_CHIP_MIN songs gets its own chip (e.g. Tagalog) instead
+   of hiding in Other. Other = remainder only. */
+const LANG_CHIP_MIN = 3;
+const BASE_LANG_CODES = { Mandarin:"CN", Cantonese:"HK",
+  Korean:"KR", Japanese:"JP", English:"EN" };
+function extraLanguages(songList){
+  const counts = {};
+  for(const s of songList || []){
+    const lang = String((s && s.language) || "").trim();
+    if(!lang || lang === "Other" || BASE_LANG_CODES[lang]) continue;
+    counts[lang] = (counts[lang] || 0) + 1;
+  }
+  return Object.entries(counts)
+    .filter(([,n]) => n >= LANG_CHIP_MIN)
+    .sort((a,b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([lang]) => lang);
+}
+function languageChips(songList){
+  const extras = extraLanguages(songList);
+  const chips = ["All","CN","HK","KR","JP","EN", ...extras];
+  const hasOther = (songList || []).some(s =>
+    songLanguageChip(s, extras) === "Other");
+  if(hasOther || !(songList || []).length) chips.push("Other");
+  return chips;
+}
+function songLanguageChip(song, extras){
+  const lang = String((song && song.language) || "").trim();
+  if(BASE_LANG_CODES[lang]) return BASE_LANG_CODES[lang];
+  if(lang && lang !== "Other" && (extras || []).includes(lang))
+    return lang;
+  return "Other";
+}
+/* Sort chips (1.64): Title/Artist toggle A-Z / Z-A on repeat
+   click; Recently played/added newest first. */
+const SORT_CHIPS = [
+  { mode:"title", label:"Title A-Z" },
+  { mode:"artist", label:"Artist A-Z" },
+  { mode:"recent", label:"Recently played" },
+  { mode:"added", label:"Recently added" }
+];
+function nextSortState(cur, clicked){
+  const c = cur && SORT_CHIPS.some(x => x.mode === cur.mode)
+    ? cur : { mode:"title", dir:1 };
+  if(clicked === c.mode && (clicked === "title" || clicked === "artist"))
+    return { mode:clicked, dir:c.dir === 1 ? -1 : 1 };
+  if(SORT_CHIPS.some(x => x.mode === clicked))
+    return { mode:clicked, dir:1 };
+  return c;
+}
+function sortSongs(list, state){
+  const st = state && SORT_CHIPS.some(x => x.mode === state.mode)
+    ? state : { mode:"title", dir:1 };
+  const dir = st.dir === -1 ? -1 : 1;
+  const by = {
+    title:(a,b)=>dir * String(a.title||"").localeCompare(String(b.title||"")),
+    artist:(a,b)=>dir * (String(a.artist||"").localeCompare(String(b.artist||"")) ||
+      String(a.title||"").localeCompare(String(b.title||""))),
+    recent:(a,b)=>(b.lastPlayed||0)-(a.lastPlayed||0) ||
+      String(a.title||"").localeCompare(String(b.title||"")),
+    added:(a,b)=>(b.addedAt||0)-(a.addedAt||0) ||
+      String(a.title||"").localeCompare(String(b.title||""))
+  }[st.mode];
+  return [...(list || [])].sort(by);
+}
+/* Open player (1.64): queued but not started auto-plays first
+   queued song; QR idle only when nothing playing AND queue empty. */
+function openPlayerPlan(currentId, queueLength){
+  return { idle:!currentId && !queueLength,
+           autoplay:!currentId && queueLength > 0 };
+}
 /* Artist boxes grouped/filtered by language code: an artist shows
    under a code if any of their songs is that language; counts are
    for that language only. */
 /* Strict language filter (1.60): a chip shows ONLY that language.
    No songs in it = empty list, never a fallback to everything. */
-function filterSongsByLanguage(songList, code){
+function filterSongsByLanguage(songList, code, extras){
   if(!code || code === "All") return [...(songList || [])];
+  const ex = extras || extraLanguages(songList);
   return (songList || []).filter(s =>
-    artistLanguageCode(s && s.language) === code);
+    songLanguageChip(s, ex) === code);
 }
 function artistsForLanguage(songList, code){
   const map = new Map();
@@ -1859,7 +1941,7 @@ function artistsForLanguage(songList, code){
     const artist = String((s && s.artist) || "").trim();
     if(!artist) continue;
     if(code && code !== "All" &&
-       artistLanguageCode(s.language) !== code) continue;
+       songLanguageChip(s, extraLanguages(songList)) !== code) continue;
     const cur = map.get(artist) || { artist, count:0, plays:0 };
     cur.count++; cur.plays += (s.playCount || 0);
     map.set(artist, cur);
@@ -2254,7 +2336,7 @@ function parseBilibiliId(input){
 }
 function bilibiliEmbedUrl(bvid, startSec, muted, autoplay){
   return "https://player.bilibili.com/player.html?bvid=" +
-    encodeURIComponent(bvid) + "&page=1&high_quality=1&danmaku=0" +
+    encodeURIComponent(bvid) + "&page=1&high_quality=1&danmaku=0&subtitle=0" +
     "&autoplay=" + (autoplay === false ? "0" : "1") +
     (muted ? "&muted=1" : "") +
     (startSec > 0 ? "&t=" + Math.floor(startSec) : "");
@@ -2331,6 +2413,11 @@ let currentFolder = "All";
 let artistFilter = "", showArtists = false;
 let navState = { view:"home", tab:"" };
 let artistLang = "All";
+let sortState = { mode:"title", dir:1 };
+try { const sv = JSON.parse(localStorage.getItem("ktv-sort") || "null");
+  if(sv && SORT_CHIPS.some(x => x.mode === sv.mode))
+    sortState = { mode:sv.mode, dir:sv.dir === -1 ? -1 : 1 };
+} catch(e){}
 let watchExclusions = [];
 try { watchExclusions = JSON.parse(
   localStorage.getItem("ktv-deleted-watch") || "[]"); }
@@ -2608,7 +2695,11 @@ function dlLabel(song){
   return "";
 }
 function startDownload(song, quality){
-  if(!bridge()?.downloadVideo) return;
+  if(!bridge()?.downloadVideo){
+    dlLog("cannot download: this app build has no downloadVideo bridge");
+    return;
+  }
+  dlLog("asking the app to save the audio of " + song.youtubeId + " (" + song.title + ")");
   bridge().downloadVideo(song.youtubeId, quality,
     ((song.artist ? song.artist + " - " : "") + song.title));
 }
@@ -2668,8 +2759,19 @@ setInterval(() => {
   refreshVocalsBtn();
 }, 3000);
 let dlRenderTimer = null;
+const dlEvents = [];   // page-side log: what the app asked for and what came back
+function dlLog(text){
+  const d = new Date(), p = n => String(n).padStart(2, "0");
+  dlEvents.push(p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds()) + " [app] " + text);
+  if(dlEvents.length > 120) dlEvents.shift();
+}
+const dlErrors = {};   // videoId -> last error message
 window.__ktvVideoProgress = info => {
   const before = videoStates[info.videoId];
+  if(!before || before.state !== info.state)
+    dlLog(info.videoId + " " + info.state + (info.message ? ": " + info.message : ""));
+  if(info.state === "error") dlErrors[info.videoId] = info.message || "unknown error";
+  else if(info.state === "ready") delete dlErrors[info.videoId];
   videoStates[info.videoId] = { state: info.state, percent: info.percent };
   const song = songs.find(s => isYt(s) && s.youtubeId === info.videoId);
   if(song) publish(song.id, { download: { state: info.state, percent: info.percent } });
@@ -2686,6 +2788,50 @@ window.__ktvVideoProgress = info => {
 function fmtBytes(n){
   return n >= 1e9 ? (n/1e9).toFixed(1) + " GB" : Math.round((n||0)/1e6) + " MB";
 }
+/* Player settings > Audio downloads: progress bars, errors and a log to send. */
+function renderDlPanel(){
+  if(!$("settingsPanel").classList.contains("open")) return;
+  const ids = new Set(Object.keys(videoStates));
+  const cur = byId(currentId);
+  if(cur && isYt(cur)) ids.add(cur.youtubeId);
+  const rows = [];
+  for(const id of ids){
+    const song = songs.find(x => isYt(x) && x.youtubeId === id);
+    const v = videoStatus(id);
+    const pct = v.state === "ready" ? 100 : (v.percent || 0);
+    const label = v.state === "ready" ? "Saved"
+      : v.state === "downloading" ? "Saving " + pct + "%" + (v.line ? " - " + v.line : "")
+      : v.state === "queued" ? "Waiting"
+      : v.state === "error" ? "Failed: " + (v.message || dlErrors[id] || "unknown")
+      : "Not started";
+    rows.push('<div style="margin:6px 0"><div style="font-size:14px">' + esc(song ? song.title : id) +
+      '</div><div style="height:8px;background:#222;border-radius:4px;overflow:hidden;margin:3px 0"><div style="height:100%;width:' +
+      pct + '%;background:' + (v.state === "error" ? "#e5484d" : "#ff7a00") + '"></div></div>' +
+      '<div style="font-size:12px;color:' + (v.state === "error" ? "#ff8a8a" : "var(--muted)") + ';overflow-wrap:anywhere">' +
+      esc(label) + '</div></div>');
+  }
+  $("dlJobs").innerHTML = rows.join("") || '<div class="note">No downloads yet.</div>';
+  let native = "";
+  try { native = bridge()?.downloadLog?.() || ""; } catch(e){ native = "(could not read the app log: " + e.message + ")"; }
+  const head = "Freya KTV " + APP_VERSION + " (audio downloader)\n";
+  const box = $("dlLog");
+  const atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 20;
+  const text = head + dlEvents.join("\n") + (native ? "\n--- app log ---\n" + native : "\n--- app log empty: the app never received a download request ---");
+  if(box.value !== text){ box.value = text; if(atEnd) box.scrollTop = box.scrollHeight; }
+}
+setInterval(renderDlPanel, 1000);
+$("dlRetryBtn").onclick = () => {
+  const song = byId(currentId);
+  if(!song || !isYt(song)){ toast("Play a YouTube song first"); return; }
+  dlLog("retry pressed");
+  startDownload(song, 0);
+  renderDlPanel();
+};
+$("dlCopyBtn").onclick = async () => {
+  const box = $("dlLog");
+  try { await navigator.clipboard.writeText(box.value); toast("Log copied"); }
+  catch(e){ box.focus(); box.select(); toast("Log selected - copy it"); }
+};
 function showDownloadSettings(){
   const st = downloadSettings();
   $("dlLocation").value = st.location || "app";
@@ -3006,8 +3152,7 @@ $("folderInput").onchange = e => { importFiles(e.target.files); e.target.value =
 
 /* ---------- Library rendering ---------- */
 function folders(){
-  const list = [{ name:"All", count:songs.length },
-                { name:"Recent", label:"Recently played", count:songs.filter(s=>s.lastPlayed).length }];
+  const list = [{ name:"All", count:songs.length }];
   for(const lang of LANGUAGES){
     const n = songs.filter(s=>s.language===lang).length;
     if(n) list.push({ name:lang, count:n });
@@ -3020,30 +3165,38 @@ function folders(){
 function visibleSongs(){
   const q = navState.tab === "search"
     ? $("search").value.trim().toLowerCase() : "";
-  let list = filterSongsByLanguage(songs, artistLang).filter(s => {
-    if(currentFolder === "Recent" && !s.lastPlayed) return false;
+  const list = filterSongsByLanguage(songs, artistLang).filter(s => {
     if(artistFilter && (s.artist||"") !== artistFilter) return false;
     if(q && !(s.title+" "+s.artist+" "+s.language).toLowerCase().includes(q)) return false;
     return true;
   });
-  const sort = currentFolder === "Recent" ? "recent" : $("sort").value;
-  const by = {
-    title:(a,b)=>a.title.localeCompare(b.title),
-    artist:(a,b)=>(a.artist||"").localeCompare(b.artist||"")||a.title.localeCompare(b.title),
-    recent:(a,b)=>(b.lastPlayed||0)-(a.lastPlayed||0),
-    added:(a,b)=>(b.addedAt||0)-(a.addedAt||0),
-    language:(a,b)=>a.language.localeCompare(b.language)||a.title.localeCompare(b.title)
-  }[sort];
-  return list.sort(by);
+  return sortSongs(list, sortState);
+}
+function renderSortChips(){
+  const el = $("sortChips"); if(!el) return;
+  el.innerHTML = SORT_CHIPS.map(c => {
+    const active = sortState.mode === c.mode;
+    const label = active && sortState.dir === -1
+      ? c.label.replace("A-Z","Z-A") : c.label;
+    return '<button type="button" class="sort-chip' +
+      (active ? " active" : "") + '" data-sort-chip="' + c.mode +
+      '">' + label + "</button>";
+  }).join("");
+  for(const b of el.querySelectorAll("[data-sort-chip]"))
+    b.onclick = () => { sortState = nextSortState(sortState, b.dataset.sortChip);
+      try { localStorage.setItem("ktv-sort", JSON.stringify(sortState)); } catch(e){}
+      renderSortChips(); renderSongs(); };
 }
 /* Language chips at the top of every song list (1.60): one shared
    chip row moved into the open tab. No language folder tiles. */
 function renderFolders(){
   const chips = $("langChips"); if(!chips) return;
-  chips.innerHTML = ARTIST_LANG_CHIPS.map(c =>
+  const list = languageChips(songs);
+  if(!list.includes(artistLang)) artistLang = "All";
+  chips.innerHTML = list.map(c =>
     '<button type="button" class="lang-chip' +
     (artistLang === c ? " active" : "") + '" data-lang-chip="' +
-    c + '">' + c + "</button>").join("");
+    esc(c) + '">' + esc(c) + "</button>").join("");
   for(const b of chips.querySelectorAll("[data-lang-chip]"))
     b.onclick = () => { artistLang = b.dataset.langChip;
       artistFilter = ""; renderFolders(); renderArtists();
@@ -3201,7 +3354,8 @@ function ensureQueueSeparation(){
 }
 function updateReturnButtons(){
   const bar = $("openPlayerBar"); if(!bar) return;
-  bar.classList.toggle("show", playerBarVisible(currentId,
+  bar.classList.toggle("show", navState.view === "tab" &&
+    playerBarVisible(currentId,
     queue.length, $("player").classList.contains("open")));
 }
 function removeCurrentSong(){
@@ -3325,25 +3479,31 @@ function renderPlayerQueue(){
 }
 function homeTileCount(tab){
   if(tab === "all") return songs.length + " songs";
-  if(tab === "recent")
-    return songs.filter(x => x.lastPlayed).length + " songs";
   if(tab === "artists")
     return artistsForLanguage(songs, "All").length + " artists";
   if(tab === "queue") return queue.length + " queued";
+  if(tab === "player") return currentId ? "Playing" :
+    queue.length ? queue.length + " queued" : "";
   return "";
 }
 function renderHome(){
   const grid = $("homeGrid"); if(!grid) return;
-  grid.innerHTML = HOME_TILES.map((t,i) =>
-    '<button type="button" class="home-tile tile-' +
-    tileTheme(t.tab, i) + '" data-home-tab="' + t.tab + '">' +
-    '<span class="tile-icon">' + ICONS[tileIcon(t.tab)] + "</span>" +
+  grid.innerHTML = HOME_TILES.map((t,i) => {
+    const icon = t.tab === "add"
+      ? '<span class="icon-pair">' + ICONS.link + ICONS.import + "</span>"
+      : ICONS[tileIcon(t.tab)];
+    return '<button type="button" class="home-tile tile-' +
+    tileTheme(t.tab, i) + (t.wide ? " wide" : "") +
+    '" data-home-tab="' + t.tab + '">' +
+    '<span class="tile-icon">' + icon + "</span>" +
     '<span class="tile-label">' + esc(t.label) + "</span>" +
     (homeTileCount(t.tab)
       ? "<small>" + esc(homeTileCount(t.tab)) + "</small>" : "") +
-    "</button>").join("");
+    "</button>";
+  }).join("");
   for(const b of grid.querySelectorAll("[data-home-tab]"))
-    b.onclick = () => openTab(b.dataset.homeTab);
+    b.onclick = () => b.dataset.homeTab === "player"
+      ? openPlayer() : openTab(b.dataset.homeTab);
   updateReturnButtons();
 }
 function renderArtists(){
@@ -3369,7 +3529,6 @@ function openTab(tab){
   navState = homeNav(navState, { type:"open", tab });
   if(navState.view !== "tab") return;
   if(tab === "all"){ currentFolder = "All"; artistFilter = ""; }
-  if(tab === "recent"){ currentFolder = "Recent"; artistFilter = ""; }
   if(tab === "artists"){ currentFolder = "All"; }
   if(tab === "search"){ currentFolder = "All"; artistFilter = ""; }
   document.body.dataset.tab = tab;
@@ -3390,7 +3549,7 @@ function openTab(tab){
   $("tabBody").scrollTop = 0;
   renderAll();
   const focusEl = tab === "search" ? $("search")
-    : tab === "link" ? $("ytLink")
+    : tab === "add" ? $("ytLink")
     : $("tabView").querySelector(
         ".tab-panel.open button:not(:disabled), .tab-panel.open input");
   setTimeout(() => (focusEl || $("tabBackBtn")).focus(), 30);
@@ -3408,7 +3567,7 @@ $("returnPlayerBtn").onclick = openPlayer;
 $("tabPlayerBtn").onclick = openPlayer;
 $("settingsCheckUpdateBtn").onclick = () => checkForUpdates(false);
 function renderAll(){
-  renderHome(); renderFolders(); renderArtists();
+  renderHome(); renderFolders(); renderSortChips(); renderArtists();
   renderSongs(); renderQueue();
 }
 /* Search tab: one bar, live. Library instantly, YouTube debounced,
@@ -3424,7 +3583,6 @@ $("search").addEventListener("input", () => {
   }
   searchDebounce = setTimeout(() => runYtSearch(q), 450);
 });
-$("sort").onchange = renderSongs;
 $("clearQueueBtn").onclick = () => { queue = []; saveQueue(); renderQueue(); };
 $("playQueueBtn").onclick = () => { openPlayer(); if(!currentId) playNext(); };
 
@@ -4305,6 +4463,7 @@ async function analyseLocalAudio(song){
 const media = $("media");
 function openPlayer(){
   $("player").classList.add("open");
+  if(openPlayerPlan(currentId, queue.length).autoplay) playNext();
   try { bridge()?.setFullscreen?.(true); } catch(e){}
   if(document.documentElement.requestFullscreen && !document.fullscreenElement)
     document.documentElement.requestFullscreen().catch(()=>{});
@@ -4326,7 +4485,7 @@ function maybeAutoPlay(){
      $("player").classList.contains("open")) playNext();
 }
 function updateIdle(){
-  const idle = !currentId;
+  const idle = openPlayerPlan(currentId, queue.length).idle;
   $("player").classList.toggle("idle", idle);
   $("idleQr").classList.toggle("show", idle);
   $("lyricsBox").style.display = idle ? "none" : "";
@@ -6117,8 +6276,9 @@ function renderYtResults(){
   const el = $("ytResults"); if(!el) return;
   const shown = ytResults.map((r,i) => ({ r, i })).filter(({r}) =>
     artistLang === "All" ||
-    artistLanguageCode(detectSongLanguage(
-      { title:r.title, artist:r.channel }).language) === artistLang);
+    songLanguageChip({ language:detectSongLanguage(
+      { title:r.title, artist:r.channel }).language },
+      extraLanguages(songs)) === artistLang);
   el.innerHTML = shown.length ? shown.map(({r,i}) =>
     '<article class="song-card tile-' + tileTheme("", i) +
     '" tabindex="0" role="button" data-card-key="' + i +
@@ -6462,7 +6622,7 @@ window.addEventListener("message", e => {
 
 
 /* ---------- App updates (public GitHub repo, no token) ---------- */
-const APP_VERSION = "1.63", APP_VERSION_CODE = 64;
+const APP_VERSION = "1.65", APP_VERSION_CODE = 66;
 const UPDATE_REPO = "UK-BreadEnjoyer/freya-ktv";
 function cmpVer(a,b){ const pa=String(a).replace(/^v/,"").split(".").map(Number), pb=String(b).replace(/^v/,"").split(".").map(Number);
   for(let i=0;i<Math.max(pa.length,pb.length);i++){ const d=(pa[i]||0)-(pb[i]||0); if(d) return d; } return 0; }
@@ -6542,12 +6702,19 @@ function focusScope(){
 }
 function focusables(){
   const scope = focusScope();
-  return [...scope.querySelectorAll(
+  let els = [...scope.querySelectorAll(
     "button:not(:disabled),input:not(:disabled),select:not(:disabled)," +
-    "textarea:not(:disabled),summary,[tabindex]")]
+    "textarea:not(:disabled),summary,[tabindex]")];
+  /* Open player bar lives outside #tabView (fixed bottom): include
+     it in tab scope so Down from the last songs reaches it (1.64). */
+  const bar = $("openPlayerBar");
+  if(scope === $("tabView") && bar && bar.classList.contains("show") &&
+     !els.includes(bar)) els.push(bar);
+  return els
     .filter(el => !el.classList.contains("card-edit-strip") &&
                   !el.classList.contains("q-action"))
-    .filter(el => el.offsetParent !== null || el === document.activeElement)
+    .filter(el => { const cs = getComputedStyle(el);
+      return cs.display !== "none" && cs.visibility !== "hidden"; })
     .filter(el => { const r = el.getBoundingClientRect();
       return r.width > 0 && r.height > 0; });
 }

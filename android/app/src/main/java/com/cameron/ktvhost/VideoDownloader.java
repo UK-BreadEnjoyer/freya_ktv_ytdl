@@ -56,6 +56,33 @@ final class VideoDownloader {
     private volatile String activeLine = "";
     private volatile long lastActivity;
     private volatile boolean timedOut;
+    private final java.util.ArrayDeque<String> logLines = new java.util.ArrayDeque<>();
+
+    /** Diagnostic log the player's Settings panel shows, so problems can be sent for fixing. */
+    void log(String id, String text) {
+        String t = new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US)
+                .format(new java.util.Date());
+        synchronized (logLines) {
+            logLines.addLast(t + " " + (id == null ? "" : id + " ") + text);
+            while (logLines.size() > 250) logLines.removeFirst();
+        }
+    }
+
+    String logText() {
+        StringBuilder b = new StringBuilder();
+        synchronized (logLines) { for (String l : logLines) b.append(l).append('\n'); }
+        return b.toString();
+    }
+
+    private static String fullError(Throwable t) {
+        StringBuilder b = new StringBuilder();
+        int depth = 0;
+        for (Throwable c = t; c != null && depth < 4; c = c.getCause(), depth++) {
+            b.append(c.getClass().getSimpleName()).append(": ").append(c.getMessage()).append(" | ");
+        }
+        String m = b.toString();
+        return m.length() > 900 ? m.substring(0, 900) : m;
+    }
 
     VideoDownloader(Context ctx, Listener listener) {
         this.ctx = ctx.getApplicationContext();
@@ -221,7 +248,8 @@ final class VideoDownloader {
     // ------------------------------------------------------------ download
 
     void request(String id, int quality, String title) {
-        if (!validId(id)) return;
+        log(id, "download requested");
+        if (!validId(id)) { log(id, "rejected: not a valid video id"); return; }
         final int q = normaliseQuality(quality);
         final boolean submit;
         synchronized (this) {
@@ -253,6 +281,7 @@ final class VideoDownloader {
         }
         listener.onProgress(id, "downloading", 0, "");
         timedOut = false;
+        log(id, "start: " + (titles.get(id) == null ? "" : titles.get(id)));
         activeLine = "Starting the downloader";
         lastActivity = System.currentTimeMillis();
         final boolean[] finished = {false};
@@ -275,15 +304,18 @@ final class VideoDownloader {
         try {
             YoutubeDL.getInstance().init(ctx);
             FFmpeg.getInstance().init(ctx);
+            log(id, "downloader ready; checking for an update");
             activeLine = "Checking the YouTube downloader";
             lastActivity = System.currentTimeMillis();
             updateEngine(false);
+            log(id, "asking YouTube for the audio");
             activeLine = "Asking YouTube for the audio";
             lastActivity = System.currentTimeMillis();
             File video;
             try {
                 video = fetch(id, quality, temp);
             } catch (Exception first) {
+                log(id, "first try failed: " + fullError(first));
                 if (!isWanted(id)) throw first;
                 // YouTube changes often: refresh yt-dlp and try once more.
                 updateEngine(true);
@@ -292,6 +324,7 @@ final class VideoDownloader {
             if (isWanted(id)) note = store(id, quality, video);
         } catch (Throwable t) {
             failure = timedOut ? "Timed out - YouTube did not answer" : shortError(t);
+            log(id, "FAILED: " + (timedOut ? "timed out (no activity for 2 min)" : fullError(t)));
         }
         synchronized (this) { finished[0] = true; }
         dog.interrupt();
@@ -318,6 +351,7 @@ final class VideoDownloader {
         } else if (failure != null) {
             listener.onProgress(id, "error", 0, failure);
         } else {
+            log(id, "saved" + (note.isEmpty() ? "" : " (" + note + ")"));
             listener.onProgress(id, "ready", 100, note);
         }
     }
@@ -363,6 +397,8 @@ final class VideoDownloader {
             lastActivity = System.currentTimeMillis();
             if (line != null && !line.trim().isEmpty()) {
                 String l = line.trim();
+                if (!l.startsWith("[download]") || l.contains("Destination") || l.contains("100%"))
+                    log(id, l.length() > 200 ? l.substring(0, 200) : l);
                 activeLine = l.length() > 90 ? l.substring(0, 90) : l;
             }
             float p = progress;

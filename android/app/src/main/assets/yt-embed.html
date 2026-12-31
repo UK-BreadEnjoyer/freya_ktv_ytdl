@@ -48,12 +48,19 @@ function snapshot(event) {
   } catch (e) {}
   post(event, extra);
 }
+/* Streamed captions always OFF (Cameron 31 Dec): cc_load_policy=0
+   plus unloading the captions module, re-asserted on ready, API
+   change and every play state. Our own lyrics are unaffected. */
+function captionsOff() {
+  try { if (player && player.unloadModule) player.unloadModule("captions"); } catch (e) {}
+  try { if (player && player.setOption) player.setOption("captions", "track", {}); } catch (e) {}
+}
 function plainFallback() {
   fallback = true; ready = false;
   var host = attempt >= 2 ? "www.youtube.com" : "www.youtube-nocookie.com";
   document.getElementById("player").innerHTML =
     '<iframe src="https://' + host + "/embed/" + videoId +
-    '?autoplay=1&controls=0&disablekb=1&fs=0&rel=0&iv_load_policy=3&playsinline=1&origin=' + encodeURIComponent(APP_ORIGIN) +
+    '?autoplay=1&controls=0&disablekb=1&fs=0&rel=0&iv_load_policy=3&cc_load_policy=0&playsinline=1&origin=' + encodeURIComponent(APP_ORIGIN) +
     '&widget_referrer=' + encodeURIComponent(APP_ORIGIN + "/") +
     (startSec ? '&start=' + Math.floor(startSec) : '') +
     '" referrerpolicy="strict-origin-when-cross-origin" ' +
@@ -82,18 +89,21 @@ function createPlayer(host) {
     videoId: videoId,
     host: host,
     playerVars: {
-      autoplay: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, playsinline: 1,
+      autoplay: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, cc_load_policy: 0, playsinline: 1,
       enablejsapi: 1, origin: APP_ORIGIN, start: Math.floor(startSec),
       widget_referrer: APP_ORIGIN + "/"
     },
     events: {
       onReady: function () {
         ready = true;
+        captionsOff();
         clearTimeout(watchdog);
         try { player.playVideo(); } catch (e) {}
         snapshot("ready");
       },
+      onApiChange: function () { captionsOff(); },
       onStateChange: function (e) {
+        if (e.data === 1 || e.data === 5) captionsOff(); // PLAYING/CUED
         if (e.data === 0) { snapshot("ended"); return; } // ENDED
         if (e.data !== lastState) { lastState = e.data; snapshot("state"); }
       },

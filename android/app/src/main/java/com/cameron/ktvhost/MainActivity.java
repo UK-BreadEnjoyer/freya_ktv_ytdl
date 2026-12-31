@@ -870,6 +870,11 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String downloadLog() {
+            return downloader.logText();
+        }
+
+        @JavascriptInterface
         public String videoStatus(String videoId) {
             return downloader.status(videoId);
         }
