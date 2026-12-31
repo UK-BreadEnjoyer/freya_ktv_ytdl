@@ -53,6 +53,9 @@ final class VideoDownloader {
     private final Map<String, String> errors = new HashMap<>();
     private String activeId;
     private int activePercent;
+    private volatile String activeLine = "";
+    private volatile long lastActivity;
+    private volatile boolean timedOut;
 
     VideoDownloader(Context ctx, Listener listener) {
         this.ctx = ctx.getApplicationContext();
@@ -202,6 +205,7 @@ final class VideoDownloader {
             } else if (id.equals(activeId)) {
                 o.put("state", "downloading");
                 o.put("percent", activePercent);
+                o.put("line", activeLine);
             } else if (wanted.containsKey(id)) {
                 o.put("state", "queued");
             } else if (errors.containsKey(id)) {
@@ -248,13 +252,34 @@ final class VideoDownloader {
             activePercent = 0;
         }
         listener.onProgress(id, "downloading", 0, "");
+        timedOut = false;
+        activeLine = "Starting the downloader";
+        lastActivity = System.currentTimeMillis();
+        final boolean[] finished = {false};
+        Thread dog = new Thread(() -> {
+            while (true) {
+                try { Thread.sleep(5000); } catch (InterruptedException e) { return; }
+                synchronized (VideoDownloader.this) { if (finished[0]) return; }
+                if (System.currentTimeMillis() - lastActivity > 120000) {
+                    timedOut = true;
+                    try { YoutubeDL.getInstance().destroyProcessById(id); } catch (Throwable ignored) { }
+                    return;
+                }
+            }
+        }, "ytdl-watchdog");
+        dog.setDaemon(true);
+        dog.start();
         File temp = new File(tempRoot(), id);
         String failure = null;
         String note = "";
         try {
             YoutubeDL.getInstance().init(ctx);
             FFmpeg.getInstance().init(ctx);
+            activeLine = "Checking the YouTube downloader";
+            lastActivity = System.currentTimeMillis();
             updateEngine(false);
+            activeLine = "Asking YouTube for the audio";
+            lastActivity = System.currentTimeMillis();
             File video;
             try {
                 video = fetch(id, quality, temp);
@@ -266,8 +291,11 @@ final class VideoDownloader {
             }
             if (isWanted(id)) note = store(id, quality, video);
         } catch (Throwable t) {
-            failure = shortError(t);
+            failure = timedOut ? "Timed out - YouTube did not answer" : shortError(t);
         }
+        synchronized (this) { finished[0] = true; }
+        dog.interrupt();
+        activeLine = "";
         deleteRecursive(temp);
 
         boolean again = false;
@@ -301,12 +329,18 @@ final class VideoDownloader {
     private void updateEngine(boolean force) {
         long last = prefs.getLong("dlEngineChecked", 0);
         if (!force && System.currentTimeMillis() - last < UPDATE_EVERY_MS) return;
-        try {
-            YoutubeDL.getInstance().updateYoutubeDL(ctx, YoutubeDL.UpdateChannel._STABLE);
-            prefs.edit().putLong("dlEngineChecked", System.currentTimeMillis()).apply();
-        } catch (Exception ignored) {
-            // Offline or GitHub rate limit: use the copy we have.
-        }
+        // Run it on its own thread so a stuck network cannot block downloads.
+        Thread t = new Thread(() -> {
+            try {
+                YoutubeDL.getInstance().updateYoutubeDL(ctx, YoutubeDL.UpdateChannel._STABLE);
+                prefs.edit().putLong("dlEngineChecked", System.currentTimeMillis()).apply();
+            } catch (Exception ignored) {
+                // Offline or GitHub rate limit: use the copy we have.
+            }
+        }, "ytdl-update");
+        t.setDaemon(true);
+        t.start();
+        try { t.join(30000); } catch (InterruptedException ignored) { }
     }
 
     private File fetch(String id, int quality, File temp) throws Exception {
@@ -319,11 +353,18 @@ final class VideoDownloader {
         request.addOption("-f", "bestaudio[ext=m4a]/bestaudio");
         request.addOption("--no-playlist");
         request.addOption("--no-mtime");
+        request.addOption("--socket-timeout", "20");
+        request.addOption("--retries", "3");
         request.addOption("-o", temp.getAbsolutePath() + "/video.%(ext)s");
 
         final float[] last = {0};
         final int[] stream = {0};
         YoutubeDL.getInstance().execute(request, id, (progress, eta, line) -> {
+            lastActivity = System.currentTimeMillis();
+            if (line != null && !line.trim().isEmpty()) {
+                String l = line.trim();
+                activeLine = l.length() > 90 ? l.substring(0, 90) : l;
+            }
             float p = progress;
             if (p >= 0) {
                 // Video then audio each count 0-100.

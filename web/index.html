@@ -5777,9 +5777,9 @@ function refreshVocalsBtn(){
 /* Why vocal removal is not ready yet for a streaming YouTube song. */
 function audioWaitMessage(song){
   const v = videoStatus(song.youtubeId);
-  if(v.state === "downloading") return "Saving the audio... " + (v.percent || 0) + "%. Vocal removal starts when it is saved.";
+  if(v.state === "downloading") return "Saving the audio... " + (v.percent || 0) + "%" + (v.line ? " (" + v.line + ")" : "") + ". Vocal removal starts when it is saved.";
   if(v.state === "queued") return "Audio download is queued. Vocal removal starts when it is saved.";
-  if(v.state === "error") return "Audio download failed. Trying again.";
+  if(v.state === "error") return "Audio download failed: " + (v.message || "unknown") + ". Trying again.";
   return "Starting the audio download...";
 }
 $("barVocalBox").onclick = () => {
