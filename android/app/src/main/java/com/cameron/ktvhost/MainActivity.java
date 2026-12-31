@@ -1969,6 +1969,12 @@ public class MainActivity extends Activity {
                     out.put("deltaMs", Math.round(d));
                     return out;
                 }
+                case "lyrics-line": {
+                    double t = payload.optDouble("time", -1);
+                    if (Double.isNaN(t) || t < 0 || t > 86400) return null;
+                    out.put("time", t);
+                    return out;
+                }
                 case "highlight-mode":
                     out.put("word", payload.optBoolean("word"));
                     return out;

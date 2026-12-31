@@ -570,22 +570,26 @@ body.tv-mode #controls .icon-btn{min-width:clamp(52px,4.6vw,76px);min-height:cla
 .ctl-inline{position:relative;z-index:2;display:flex;flex-direction:column;gap:clamp(6px,1.1vh,12px);height:100%;justify-content:center}
 .ctl-inline-title{font-weight:900;font-size:clamp(1rem,1.6vw,1.4rem);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 2px 8px rgba(0,0,0,.5)}
 .ctl-inline-title small{font-size:.82em;opacity:.9}
+.ctl-row.wide-first .ctl-btn:nth-child(3){flex-grow:1.6}
+.ctl-row.tap .ctl-btn[data-ctl-act="tap-line"]{background:#fff;color:#140a00;border-color:#fff}
+.ctl-row.tap .ctl-btn[data-ctl-act="tap-line"] svg{stroke:#140a00}
+.ctl-inline{--ctl-gap:clamp(8px,1.2vh,14px)}
 .ctl-row{display:flex;gap:clamp(6px,.8vw,12px);align-items:stretch}
-.ctl-btn{flex:1;min-height:clamp(42px,6vh,56px);border-radius:14px;border:2px solid rgba(255,255,255,.55);
+.ctl-btn{flex:1 1 0;min-width:0;min-height:clamp(42px,6vh,56px);border-radius:14px;border:2px solid rgba(255,255,255,.55);
   background:rgba(0,0,0,.42);color:#fff;font-weight:900;font-size:clamp(.85rem,1.25vw,1.1rem);
   display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:6px 8px;white-space:nowrap}
 .ctl-btn svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .ctl-btn.active{background:#fff;color:#140a00}
 .ctl-btn.active svg{stroke:#140a00}
-.ctl-step{flex:1;display:flex;gap:6px;align-items:stretch}
+.ctl-step{flex:1 1 0;min-width:0;display:flex;gap:6px;align-items:stretch}
 .ctl-step .ctl-btn{flex:0 0 clamp(38px,4vw,52px);padding:6px 0}
-.ctl-pct{flex:1;min-height:clamp(42px,6vh,56px);border-radius:14px;border:2px solid #fff;
+.ctl-pct{flex:1 1 0;min-width:0;min-height:clamp(42px,6vh,56px);border-radius:14px;border:2px solid #fff;
   background:rgba(255,255,255,.92);color:#140a00;font-weight:900;font-size:clamp(.95rem,1.4vw,1.2rem);
   display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:6px}
 .ctl-pct svg{width:20px;height:20px;fill:none;stroke:#140a00;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ctl-pct.off{background:rgba(0,0,0,.45);color:#fff}
 .ctl-pct.off svg{stroke:#fff}
-.ctl-sync-val{flex:1;display:inline-flex;align-items:center;justify-content:center;font-weight:900;
+.ctl-sync-val{flex:1 1 0;min-width:0;display:inline-flex;align-items:center;justify-content:center;font-weight:900;
   font-size:clamp(.9rem,1.3vw,1.1rem);background:rgba(0,0,0,.42);border-radius:14px;
   border:2px solid rgba(255,255,255,.35);min-height:clamp(42px,6vh,56px);white-space:nowrap;padding:6px}
 .step-box{cursor:pointer}
@@ -1005,6 +1009,14 @@ button.step-box{font:inherit}
         <option>Korean</option><option>English</option><option>Other</option>
       </select></label>
       <label>Video link (picture only)<input id="editYtLink" type="text" autocomplete="off" placeholder="YouTube link, or leave blank"></label>
+      <div id="editAudioRow" style="display:none">
+        <label>Audio from another video (e.g. karaoke)<input id="editAudioLink" type="text" autocomplete="off" placeholder="YouTube link, or blank = same video"></label>
+        <div style="display:flex;gap:8px;margin:6px 0">
+          <button class="ghost" id="editFindKaraoke" type="button">Find karaoke version</button>
+          <button class="ghost" id="editAudioSame" type="button">Use the music video</button>
+        </div>
+        <div id="editAudioResults" style="max-height:180px;overflow:auto"></div>
+      </div>
     </div>
     <div class="trim-box">
       <h3>Trim</h3>
@@ -2937,7 +2949,7 @@ const CTL_CMDS = ["queue-add","queue-stream","queue-remove",
   "song-delete","separate","sep-method","sep-all","auto-sep","seek","text-input",
   "lyrics-offset","highlight-mode","roman","script","key","qr",
   "yt-api-key","sep-cancel","host-player","host-update",
-  "update-check","watch-folder","open-search"];
+  "update-check","watch-folder","open-search","lyrics-line"];
 function ctlPercent(v, fallback){
   const n = v == null ? fallback : Number(v);
   return stepPercent(isFinite(n) ? n : fallback, 0);
@@ -3067,6 +3079,10 @@ function ctlCmd(raw){
     out.method = raw.method;
   } else if(cmd === "auto-sep"){
     out.enabled = !!raw.enabled;
+  } else if(cmd === "lyrics-line"){
+    const t = Number(raw.time);
+    if(!isFinite(t) || t < 0 || t > 86400) return null;
+    out.time = t;
   } else if(cmd === "lyrics-offset"){
     const d = Number(raw.deltaMs);
     if(!isFinite(d) || d === 0 || Math.abs(d) > 60000) return null;
@@ -3492,7 +3508,7 @@ function downloadSettings(){
   } catch(e){ return { auto: false, quality: 1080, ask: false }; }
 }
 function dlLabel(song){
-  const v = videoStates[song.youtubeId] || (videoStates[song.youtubeId] = videoStatus(song.youtubeId));
+  const v = videoStates[audioIdOf(song)] || (videoStates[audioIdOf(song)] = videoStatus(audioIdOf(song)));
   if(v.state === "ready") return " · Downloaded";
   if(v.state === "downloading") return " · Downloading " + (v.percent || 0) + "%";
   if(v.state === "queued") return " · Waiting to download";
@@ -3504,19 +3520,19 @@ function startDownload(song, quality){
     dlLog("cannot download: this app build has no downloadVideo bridge");
     return;
   }
-  dlLog("asking the app to save the audio of " + song.youtubeId + " (" + song.title + ")");
-  bridge().downloadVideo(song.youtubeId, quality,
+  dlLog("asking the app to save the audio of " + audioIdOf(song) + " (" + song.title + ")");
+  bridge().downloadVideo(audioIdOf(song), quality,
     ((song.artist ? song.artist + " - " : "") + song.title));
 }
 function guestDownload(song){
-  const v = videoStatus(song.youtubeId);
+  const v = videoStatus(audioIdOf(song));
   if(v.state === "ready") publish(song.id, { download: { state: "ready" } });
   else if(v.state !== "downloading" && v.state !== "queued") startDownload(song, 0);
 }
 /* Host queued a YouTube song: it streams at once, audio saves in the background. */
 function hostDownload(song){
   if(!isYt(song)) return;
-  if(["ready","downloading","queued"].includes(videoStatus(song.youtubeId).state)) return;
+  if(["ready","downloading","queued"].includes(videoStatus(audioIdOf(song)).state)) return;
   startDownload(song, 0);
 }
 let waitingFor = null;   // kept for old code paths; songs never wait now
@@ -3529,13 +3545,13 @@ function showWaiting(song){
 function resumeWaiting(songId){
   const song = byId(songId);
   if(!song || currentId !== songId || !isYt(song) || playingLocal) return;
-  const saved = videoStatus(song.youtubeId);
+  const saved = videoStatus(audioIdOf(song));
   if(saved.state !== "ready") return;
   const t = currentTimeSec(), wasPlaying = ytPlaying || ytFallback;
   playingLocal = true; localUri = saved.uri;
   if(objectUrl){ URL.revokeObjectURL(objectUrl); objectUrl = null; }
   media.crossOrigin = "anonymous";
-  media.src = localVideoUrl(song.youtubeId);
+  media.src = localVideoUrl(audioIdOf(song));
   media.classList.add("hide");
   const go = () => {
     media.removeEventListener("loadedmetadata", go);
@@ -3545,6 +3561,10 @@ function resumeWaiting(songId){
   };
   media.addEventListener("loadedmetadata", go);
   media.load();
+  if(audioIdOf(song) !== song.youtubeId){
+    // Karaoke audio is now playing: show the music video, muted.
+    $("ytFrame").src = ytEmbedUrl(song.youtubeId, Math.max(0, Math.floor(t)));
+  }
   ytCommand("volume", 0);
   $("npArtist").textContent = song.artist || "";
   refreshStemUi(); refreshVocalsBtn?.(); applyVocal?.();
@@ -3556,7 +3576,7 @@ let audioRetryAt = 0;
 setInterval(() => {
   const song = byId(currentId);
   if(!song || !isYt(song) || playingLocal) return;
-  const v = videoStatus(song.youtubeId);
+  const v = videoStatus(audioIdOf(song));
   if(v.state === "ready"){ resumeWaiting(song.id); refreshVocalsBtn(); return; }
   if(["none","error"].includes(v.state) && Date.now() - audioRetryAt > 20000){
     audioRetryAt = Date.now(); startDownload(song, 0);
@@ -3578,7 +3598,7 @@ window.__ktvVideoProgress = info => {
   if(info.state === "error") dlErrors[info.videoId] = info.message || "unknown error";
   else if(info.state === "ready") delete dlErrors[info.videoId];
   videoStates[info.videoId] = { state: info.state, percent: info.percent };
-  const song = songs.find(s => isYt(s) && s.youtubeId === info.videoId);
+  const song = songs.find(s => isYt(s) && audioIdOf(s) === info.videoId);
   if(song) publish(song.id, { download: { state: info.state, percent: info.percent } });
   if(info.state === "error") toast("Download failed: " + info.message);
   if(song && info.state === "ready") resumeWaiting(song.id);
@@ -3598,12 +3618,12 @@ function renderDlPanel(){
   if(!$("settingsPanel").classList.contains("open")) return;
   const ids = new Set(Object.keys(videoStates));
   const cur = byId(currentId);
-  if(cur && isYt(cur)) ids.add(cur.youtubeId);
+  if(cur && isYt(cur)) ids.add(audioIdOf(cur));
   const rows = [];
   for(const id of ids){
-    const song = songs.find(x => isYt(x) && x.youtubeId === id);
+    const song = songs.find(x => isYt(x) && audioIdOf(x) === id);
     const v = videoStatus(id);
-    if(v.state === "none" && !(cur && cur.youtubeId === id)) continue;
+    if(v.state === "none" && !(cur && audioIdOf(cur) === id)) continue;
     const pct = v.state === "ready" ? 100 : (v.percent || 0);
     const label = v.state === "ready" ? "Saved"
       : v.state === "downloading" ? "Saving " + pct + "%" + (v.line ? " - " + v.line : "")
@@ -4186,7 +4206,7 @@ async function deleteSong(song){
     updateLyrics(true); updateIdle();
     $("npTitle").textContent = ""; $("npArtist").textContent = "";
   }
-  if(isYt(song)) bridge()?.deleteVideo?.(song.youtubeId);
+  if(isYt(song) && !songs.some(x => x.id !== song.id && isYt(x) && audioIdOf(x) === audioIdOf(song))) bridge()?.deleteVideo?.(audioIdOf(song));
   songs = songs.filter(x => x.id !== song.id);
   queue = queue.filter(q => q !== song.id);
   await idbDelete(song.id).catch(()=>{});
@@ -4398,11 +4418,11 @@ function controlBoxHtml(){
       ? " <small>" + esc(now.title) +
         (now.artist ? " \u00b7 " + esc(now.artist) : "") + "</small>"
       : " <small>Nothing playing</small>") + "</div>" +
-    '<div class="ctl-row">' +
+    '<div class="ctl-row wide-first">' +
       btn("restart", "Restart", "restart") +
-      btn("back10", "Back 10s", "back10") +
+      btn("back10", "-10s", "back10") +
       btn("toggle", playing ? "Pause" : "Play", playing ? "pause" : "play") +
-      btn("fwd10", "Forward 10s", "fwd10") +
+      btn("fwd10", "+10s", "fwd10") +
       btn("skip", "Next", "next") +
     "</div>" +
     '<div class="ctl-row">' +
@@ -4410,30 +4430,72 @@ function controlBoxHtml(){
         vocalPercent > 0 ? "vocalOn" : "vocal", vocalPercent) +
       step("volume", "Volume", "headphones", volumePercent) +
     "</div>" +
-    '<div class="ctl-row">' +
+    '<div class="ctl-row tap">' +
       '<button type="button" class="ctl-btn" data-ctl-act="offset-down" aria-label="Lyrics earlier">' + ICONS.minus + "<span>Sync</span></button>" +
       '<span class="ctl-sync-val" id="ctlSyncVal">' +
         (off > 0 ? "+" : "") + off.toFixed(1) + "s</span>" +
       '<button type="button" class="ctl-btn" data-ctl-act="offset-up" aria-label="Lyrics later">' + ICONS.plus + "<span>Sync</span></button>" +
+      btn("tap-line", "Tap line", "highlight") +
+    "</div>" +
+    '<div class="ctl-row">' +
       btn("line-mode", word ? "Character" : "Line", "highlight", word) +
       '<button type="button" class="ctl-btn' + (romanOn ? " active" : "") +
         '" data-ctl-act="roman" aria-label="Romanisation"><span>A</span></button>' +
+      btn("script", scriptLabel, "globe") +
+      btn("key-down", "Key -", "minus") +
+      btn("key-up", "Key +", "plus") +
     "</div>" +
     '<div class="ctl-row">' +
       btn("queue", "Queue", "queue") +
       btn("settings", "Settings", "gear") +
       btn("type", "Type on TV", "edit") +
-      btn("script", scriptLabel, "globe") +
-      btn("key-down", "Key -", "minus") +
-      btn("key-up", "Key +", "plus") +
       btn("qr", "QR", "qr", qrOn) +
     "</div></div>";
+}
+/* Controller: pick the line being sung so the host shifts the lyrics to it. */
+function openCtlLinePicker(){
+  const lines = (ctl.state && ctl.state.lyricsLines) || [];
+  if(!lines.length){ toast("No lyrics playing yet."); return; }
+  let panel = $("ctlLinePicker");
+  if(!panel){
+    panel = document.createElement("div");
+    panel.id = "ctlLinePicker";
+    panel.style.cssText = "position:fixed;inset:0;z-index:60;background:rgba(10,8,6,.94);display:flex;flex-direction:column;padding:16px;gap:10px";
+    document.body.appendChild(panel);
+  }
+  panel.innerHTML = "";
+  const head = document.createElement("div");
+  head.style.cssText = "display:flex;justify-content:space-between;align-items:center;font-weight:900;font-size:1.2rem;color:#fff";
+  head.textContent = "Tap the line being sung now";
+  const close = document.createElement("button");
+  close.type = "button"; close.className = "ghost"; close.textContent = "Close";
+  close.onclick = () => panel.remove();
+  head.appendChild(close); panel.appendChild(head);
+  const list = document.createElement("div");
+  list.style.cssText = "overflow:auto;flex:1;display:flex;flex-direction:column;gap:6px";
+  const cur = ctl.state.lineIndex;
+  lines.forEach((l, i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "ghost";
+    b.style.cssText = "text-align:left;font-size:1.15rem;padding:12px 14px" +
+      (i === cur ? ";box-shadow:inset 0 0 0 3px var(--orange)" : "");
+    b.textContent = l.text;
+    b.onclick = () => {
+      sendCtlCmd({ cmd:"lyrics-line", time:l.time });
+      panel.remove(); toast("Lyrics synced to that line");
+    };
+    list.appendChild(b);
+  });
+  panel.appendChild(list);
+  const target = list.children[Math.max(0, cur)];
+  if(target) setTimeout(() => target.scrollIntoView({ block:"center" }), 30);
 }
 function bindControlBox(grid){
   for(const b of grid.querySelectorAll("[data-ctl-act]"))
     b.onclick = () => {
       const act = b.dataset.ctlAct;
-      if(act === "restart") sendCtlCmd({ cmd:"restart" });
+      if(act === "tap-line") openCtlLinePicker();
+      else if(act === "restart") sendCtlCmd({ cmd:"restart" });
       else if(act === "back10") sendCtlCmd({ cmd:"seek", delta:-10 });
       else if(act === "fwd10") sendCtlCmd({ cmd:"seek", delta:10 });
       else if(act === "toggle") sendCtlCmd({ cmd:"toggle" });
@@ -5076,6 +5138,9 @@ function openEditMeta(song){
   $("editTitle").value = song.title || "";
   $("editLanguage").value = LANGUAGES.includes(song.language)
     ? song.language : "Other";
+  $("editAudioRow").style.display = (isYt(song) && !window.__ctlJoined) ? "" : "none";
+  $("editAudioLink").value = song.audioYtId ? "https://youtu.be/" + song.audioYtId : "";
+  $("editAudioResults").innerHTML = "";
   $("editYtLink").value = song.pairedYtId
     ? "https://youtu.be/" + song.pairedYtId
     : isYt(song) ? "https://youtu.be/" + song.youtubeId : "";
@@ -5158,8 +5223,52 @@ $("trimTimeline").addEventListener("pointerdown", e => {
   addEventListener("pointermove", move);
   addEventListener("pointerup", up);
 });
+$("editAudioSame").onclick = () => {
+  $("editAudioLink").value = ""; $("editAudioResults").innerHTML = ""; };
+$("editFindKaraoke").onclick = async () => {
+  const s = byId(editMetaSongId); if(!s) return;
+  const box = $("editAudioResults");
+  box.textContent = "Searching...";
+  try {
+    const q = ($("editTitle").value + " " + $("editArtist").value + " karaoke").trim();
+    const { results } = await searchYouTube(q);
+    box.innerHTML = "";
+    for(const r of results.slice(0, 8)){
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "ghost"; b.style.cssText = "display:block;width:100%;text-align:left;margin:3px 0";
+      b.textContent = r.title || r.videoId;
+      b.onclick = () => { $("editAudioLink").value = "https://youtu.be/" + r.videoId;
+        box.textContent = "Chosen: " + (r.title || r.videoId); };
+      box.appendChild(b);
+    }
+    if(!results.length) box.textContent = "Nothing found";
+  } catch(e){ box.textContent = "Search failed"; }
+};
+function applyAudioChoice(s){
+  if(!isYt(s) || $("editAudioRow").style.display === "none") return;
+  const link = $("editAudioLink").value.trim();
+  let id = link ? (parseYouTubeId(link) || "") : "";
+  if(id === s.youtubeId) id = "";
+  if(link && !id && link !== "https://youtu.be/" + s.youtubeId){ toast("That audio link was not recognised."); return; }
+  const before = audioIdOf(s);
+  s.audioYtId = id;
+  const after = audioIdOf(s);
+  if(before === after) return;
+  if(!songs.some(x => x.id !== s.id && isYt(x) && audioIdOf(x) === before))
+    bridge()?.deleteVideo?.(before);
+  delete videoStates[before]; delete videoStates[after];
+  if(s.id === currentId){
+    // Restart the song on the new audio.
+    playingLocal = false; localUri = "";
+    media.removeAttribute("src"); media.load();
+    startYt(s); refreshStemUi();
+  }
+  if(queue.includes(s.id) || s.id === currentId) startDownload(s, 0);
+  toast(id ? "Audio will come from the other video." : "Audio back to the music video.");
+}
 async function saveEditMeta(searchLyrics){
   const s = byId(editMetaSongId); if(!s) return;
+  applyAudioChoice(s);
   const changed = applyMetaEdit(s, $("editArtist").value, $("editTitle").value);
   if(!isOnlineSong(s)){
     const link = $("editYtLink").value.trim();
@@ -5743,7 +5852,7 @@ async function playSong(song){
   if(song.id !== currentId){ stopStemNodes(); stopCentreNodes(); centreBuffer = null; centreFailedFor = null; stemBuffers = null; stemConfirmed = false; }
   enforceMediaRouting(); // direct original until stems confirmed
   currentId = song.id;
-  const saved = isYt(song) ? videoStatus(song.youtubeId) : null;
+  const saved = isYt(song) ? videoStatus(audioIdOf(song)) : null;
   playingLocal = !!(saved && saved.state === "ready");
   localUri = playingLocal ? saved.uri : "";
   waitingFor = null;
@@ -5776,7 +5885,7 @@ async function playSong(song){
     if(playingLocal){
       // CORS mode, otherwise WebAudio (vocal cut) is silent.
       media.crossOrigin = "anonymous";
-      media.src = localVideoUrl(song.youtubeId);
+      media.src = localVideoUrl(audioIdOf(song));
     } else if(song.blob){
       objectUrl = URL.createObjectURL(song.blob);
       media.src = objectUrl;
@@ -6546,7 +6655,7 @@ async function loadCentreBuffer(song){
       } catch(e){ buffer = null; } // fall through to native
     }
     if(plan.route === "decode-url"){
-      const res = await fetch(localVideoUrl(song.youtubeId));
+      const res = await fetch(localVideoUrl(audioIdOf(song)));
       buffer = await audioCtx.decodeAudioData(await res.arrayBuffer());
     }
     if(!buffer) buffer = await nativeCentreBuffer(song);
@@ -6903,7 +7012,7 @@ function enqueueSeparation(song, priority, method, source){
 function autoSeparate(song, priority){
   if(window.__ctlJoined) return;
   if(!song || !aiSepAuto || sepMethod === "centre") return;
-  if(isYt(song) && videoStatus(song.youtubeId).state !== "ready") return; // audio not saved yet
+  if(isYt(song) && videoStatus(audioIdOf(song)).state !== "ready") return; // audio not saved yet
   let stemState = "", modelState = "";
   try {
     stemState = String(bridge()?.stemStatus?.(stemKeyFor(song)) || "");
@@ -7119,7 +7228,7 @@ async function separateSong(song, method){
   if(m === "centre") return; // instant, no stems
   const key = stemKeyFor(song);
   if(isYt(song)){
-    const v = videoStatus(song.youtubeId);
+    const v = videoStatus(audioIdOf(song));
     if(v.state === "ready" && v.uri) bridge().stemSeparateDoc?.(key, v.uri, m);
   }
   else if(song.docUri && !song.blob){
@@ -7313,7 +7422,7 @@ function refreshVocalsBtn(){
 }
 /* Why vocal removal is not ready yet for a streaming YouTube song. */
 function audioWaitMessage(song){
-  const v = videoStatus(song.youtubeId);
+  const v = videoStatus(audioIdOf(song));
   if(v.state === "downloading") return "Saving the audio... " + (v.percent || 0) + "%" + (v.line ? " (" + v.line + ")" : "") + ". Vocal removal starts when it is saved.";
   if(v.state === "queued") return "Audio download is queued. Vocal removal starts when it is saved.";
   if(v.state === "error") return "Audio download failed: " + (v.message || "unknown") + ". Trying again.";
@@ -7323,7 +7432,7 @@ $("barVocalBox").onclick = () => {
   const cur = byId(currentId);
   if(cur && isYt(cur) && isStreamSong(cur)){
     toast(audioWaitMessage(cur));
-    if(["none","error"].includes(videoStatus(cur.youtubeId).state)) startDownload(cur, 0);
+    if(["none","error"].includes(videoStatus(audioIdOf(cur)).state)) startDownload(cur, 0);
     return;
   }
   if(isStreamSong(byId(currentId)) || !currentId) return;
@@ -7335,6 +7444,12 @@ $("volumeBox").onclick = () => togglePercent("volume");
 refreshVocalsBtn();
 
 /* ---------- YouTube: search, queue, official IFrame embed ---------- */
+/* The YouTube video whose audio is saved/streamed: a separate (karaoke)
+   version if one was chosen, else the music video itself. */
+function audioIdOf(song){
+  return (song && song.audioYtId && isValidVideoId(song.audioYtId))
+    ? song.audioYtId : (song ? song.youtubeId : "");
+}
 function isYt(song){ return !!(song && song.source === "youtube" && song.youtubeId); }
 function isOnlineSong(song){ return isYt(song); }
 /* A YouTube song plays through the embed unless its saved audio file is playing. */
@@ -7356,14 +7471,14 @@ $("media").addEventListener("error", () => {
   if(!playingLocal || !isYt(song)) return;
   if(reloadedFor !== song.id){
     reloadedFor = song.id;
-    media.src = localVideoUrl(song.youtubeId); media.load();
+    media.src = localVideoUrl(audioIdOf(song)); media.load();
     media.play().catch(()=>{});
     return;
   }
   const t = currentTimeSec();
   playingLocal = false; localUri = "";
   media.removeAttribute("src"); media.load();
-  bridge()?.deleteVideo?.(song.youtubeId);
+  bridge()?.deleteVideo?.(audioIdOf(song));
   startYt(song); ytTime = t; setTimeout(() => ytCommand("seek", t), 1500);
   refreshStemUi();
   toast("Saved audio would not play - streaming instead and saving it again.");
@@ -7755,7 +7870,9 @@ function startYt(song){
   media.classList.add("hide");
   const frame = $("ytFrame");
   frame.classList.add("show");
-  frame.src = ytEmbedUrl(song.youtubeId, trimRange(song, song.duration).start);
+  frame.src = audioIdOf(song) === song.youtubeId
+    ? ytEmbedUrl(song.youtubeId, trimRange(song, song.duration).start)
+    : ytEmbedUrl(audioIdOf(song), trimRange(song, song.duration).start);
   setIcon($("playPauseBtn"), "pause");
 }
 function stopYt(){
@@ -7806,7 +7923,7 @@ window.addEventListener("message", e => {
     if(d.event === "ready"){ ytCommand("volume", 0); syncPairedYt(true); }
     return; // local audio stays the clock; never playNext from picture
   }
-  if(!isYt(song) || !isStream(song) || d.videoId !== song.youtubeId) return;
+  if(!isYt(song) || !isStream(song) || d.videoId !== audioIdOf(song)) return;
   if(d.event === "ready"){
     if(d.duration) ytDuration = d.duration;
     if(d.title && isPlaceholderYtTitle(song.title)){
@@ -8303,6 +8420,18 @@ function applyCtlCmd(raw){
     setVolumePercent(cmd.percent);
   } else if(cmd.cmd === "lyrics-offset"){
     nudgeOffset(cmd.deltaMs);
+  } else if(cmd.cmd === "lyrics-line"){
+    // Controller tapped the line being sung: shift lyrics so it matches now.
+    const song = byId(currentId);
+    let line = null;
+    for(const l of lyricsLines)
+      if(!line || Math.abs(l.time - cmd.time) < Math.abs(line.time - cmd.time)) line = l;
+    if(song && line){
+      song.lyricsOffset = Math.round((line.time - currentTimeSec()) * 1000);
+      song.offsetManual = true; wordTimesInvalidate(song); song.lyricsScale = 1;
+      $("offsetVal").textContent = (song.lyricsOffset/1000).toFixed(2) + "s";
+      idbPut(song).catch(()=>{}); updateLyrics(true);
+    }
   } else if(cmd.cmd === "highlight-mode"){
     wordMode = !!cmd.word;
     try { localStorage.setItem("ktv-highlight-word",
@@ -8675,7 +8804,7 @@ try {
   loadRoman();
   const st = downloadSettings();
   for(const s of queue.map(byId))
-    if(isYt(s) && videoStatus(s.youtubeId).state === "none") startDownload(s, 0);
+    if(isYt(s) && videoStatus(audioIdOf(s)).state === "none") startDownload(s, 0);
   pollRequests();
   $("checkUpdateBtn").style.display = "none";
   setTimeout(() => checkForUpdates(true), 1200);
