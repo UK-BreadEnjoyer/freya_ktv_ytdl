@@ -289,10 +289,10 @@ final class VideoDownloader {
             while (true) {
                 try { Thread.sleep(5000); } catch (InterruptedException e) { return; }
                 synchronized (VideoDownloader.this) { if (finished[0]) return; }
-                if (System.currentTimeMillis() - lastActivity > 120000) {
+                if (System.currentTimeMillis() - lastActivity > 60000) {
                     timedOut = true;
                     try { YoutubeDL.getInstance().destroyProcessById(id); } catch (Throwable ignored) { }
-                    return;
+                    lastActivity = System.currentTimeMillis();
                 }
             }
         }, "ytdl-watchdog");
@@ -304,6 +304,8 @@ final class VideoDownloader {
         try {
             YoutubeDL.getInstance().init(ctx);
             FFmpeg.getInstance().init(ctx);
+            try { log(id, "yt-dlp version: " + YoutubeDL.getInstance().version(ctx)); }
+            catch (Throwable v) { log(id, "yt-dlp version unknown"); }
             log(id, "downloader ready; checking for an update");
             activeLine = "Checking the YouTube downloader";
             lastActivity = System.currentTimeMillis();
@@ -313,13 +315,18 @@ final class VideoDownloader {
             lastActivity = System.currentTimeMillis();
             File video;
             try {
-                video = fetch(id, quality, temp);
+                video = fetch(id, quality, temp, 1);
             } catch (Exception first) {
-                log(id, "first try failed: " + fullError(first));
+                log(id, "first try failed: " + (timedOut ? "no answer for 60 s" : fullError(first)));
                 if (!isWanted(id)) throw first;
-                // YouTube changes often: refresh yt-dlp and try once more.
+                // YouTube changes often: refresh yt-dlp and try once more with other clients.
+                timedOut = false;
+                activeLine = "Updating the downloader, then trying again";
+                lastActivity = System.currentTimeMillis();
                 updateEngine(true);
-                video = fetch(id, quality, temp);
+                log(id, "retrying with a refreshed downloader");
+                lastActivity = System.currentTimeMillis();
+                video = fetch(id, quality, temp, 2);
             }
             if (isWanted(id)) note = store(id, quality, video);
         } catch (Throwable t) {
@@ -377,7 +384,7 @@ final class VideoDownloader {
         try { t.join(30000); } catch (InterruptedException ignored) { }
     }
 
-    private File fetch(String id, int quality, File temp) throws Exception {
+    private File fetch(String id, int quality, File temp, int attempt) throws Exception {
         deleteRecursive(temp);
         if (!temp.mkdirs()) throw new IOException("Could not create a temporary folder");
         YoutubeDLRequest request =
@@ -387,7 +394,9 @@ final class VideoDownloader {
         request.addOption("-f", "bestaudio[ext=m4a]/bestaudio");
         request.addOption("--no-playlist");
         request.addOption("--no-mtime");
-        request.addOption("--socket-timeout", "20");
+        request.addOption("--socket-timeout", "15");
+        request.addOption("--force-ipv4");
+        if (attempt == 2) request.addOption("--extractor-args", "youtube:player_client=mweb,android_vr");
         request.addOption("--retries", "3");
         request.addOption("-o", temp.getAbsolutePath() + "/video.%(ext)s");
 
