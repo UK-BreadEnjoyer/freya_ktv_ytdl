@@ -122,6 +122,8 @@ import java.util.concurrent.TimeUnit;
 public class MainActivity extends Activity {
 
     private static final int PORT = 8765;
+    private static final int DISCOVERY_PORT = 8766;
+    private volatile long lastCtlSeenMs = 0;
     private static final int FILE_CHOOSER_REQUEST = 1001;
     private static final int WATCH_FOLDER_REQUEST = 1002;
     private static final int DOWNLOAD_FOLDER_REQUEST = 1003;
@@ -699,6 +701,93 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 return "{}";
             }
+        }
+
+        @JavascriptInterface
+        public boolean controllerConnected() {
+            return System.currentTimeMillis() - lastCtlSeenMs < 10000;
+        }
+
+        /** LAN discovery: broadcast the room code, collect host
+         *  replies, call back window.__ktvDiscovered(json). */
+        @JavascriptInterface
+        public void discoverHost(String code) {
+            final String wanted = code == null ? "" : code.trim();
+            new Thread(() -> {
+                java.util.LinkedHashSet<String> hosts =
+                        new java.util.LinkedHashSet<>();
+                try {
+                    android.net.wifi.WifiManager wifi =
+                            (android.net.wifi.WifiManager)
+                            getApplicationContext().getSystemService(
+                                    Context.WIFI_SERVICE);
+                    android.net.wifi.WifiManager.MulticastLock lock =
+                            wifi != null ? wifi.createMulticastLock(
+                                    "freya-ktv-discovery") : null;
+                    if (lock != null) {
+                        lock.setReferenceCounted(false);
+                        lock.acquire();
+                    }
+                    try (java.net.DatagramSocket socket =
+                            new java.net.DatagramSocket()) {
+                        socket.setBroadcast(true);
+                        socket.setSoTimeout(700);
+                        byte[] payload = ("FREYAKTV-DISCOVER " + wanted)
+                                .getBytes(StandardCharsets.UTF_8);
+                        java.net.DatagramPacket packet =
+                                new java.net.DatagramPacket(payload,
+                                        payload.length,
+                                        java.net.InetAddress.getByName(
+                                                "255.255.255.255"),
+                                        DISCOVERY_PORT);
+                        long deadline = System.currentTimeMillis() + 2800;
+                        int sends = 0;
+                        while (System.currentTimeMillis() < deadline) {
+                            if (sends < 3) {
+                                socket.send(packet);
+                                sends++;
+                            }
+                            byte[] buf = new byte[256];
+                            java.net.DatagramPacket reply =
+                                    new java.net.DatagramPacket(
+                                            buf, buf.length);
+                            try {
+                                socket.receive(reply);
+                            } catch (java.net.SocketTimeoutException e) {
+                                continue;
+                            }
+                            String text = new String(reply.getData(), 0,
+                                    reply.getLength(),
+                                    StandardCharsets.UTF_8).trim();
+                            if (text.startsWith("FREYAKTV-HOST")) {
+                                hosts.add(reply.getAddress()
+                                        .getHostAddress());
+                            }
+                        }
+                    } finally {
+                        if (lock != null && lock.isHeld()) lock.release();
+                    }
+                } catch (Exception ignored) { }
+                try {
+                    org.json.JSONArray array = new org.json.JSONArray();
+                    for (String host : hosts) {
+                        JSONObject item = new JSONObject();
+                        item.put("host", host);
+                        item.put("code", wanted);
+                        array.put(item);
+                    }
+                    final String json = array.toString();
+                    runOnUiThread(() -> {
+                        if (webView != null) {
+                            webView.evaluateJavascript(
+                                    "window.__ktvDiscovered && " +
+                                    "window.__ktvDiscovered(" +
+                                    JSONObject.quote(json) + ")",
+                                    null);
+                        }
+                    });
+                } catch (Exception ignored) { }
+            }).start();
         }
 
         /** Copy a watched-folder file to cache so the player can play it
@@ -1348,10 +1437,40 @@ public class MainActivity extends Activity {
         return fallback != null ? fallback : "127.0.0.1";
     }
 
+    /** Answer LAN discovery broadcasts that carry our room code,
+     *  so a controller only needs the code, never the IP. */
+    private void startDiscoveryResponder() {
+        Thread thread = new Thread(() -> {
+            try (java.net.DatagramSocket socket =
+                    new java.net.DatagramSocket(DISCOVERY_PORT)) {
+                socket.setBroadcast(true);
+                byte[] buf = new byte[256];
+                while (serverRunning) {
+                    java.net.DatagramPacket packet =
+                            new java.net.DatagramPacket(buf, buf.length);
+                    socket.receive(packet);
+                    String text = new String(packet.getData(), 0,
+                            packet.getLength(),
+                            StandardCharsets.UTF_8).trim();
+                    if (text.equals("FREYAKTV-DISCOVER " + roomCode)) {
+                        byte[] reply = ("FREYAKTV-HOST " + roomCode)
+                                .getBytes(StandardCharsets.UTF_8);
+                        socket.send(new java.net.DatagramPacket(reply,
+                                reply.length, packet.getAddress(),
+                                packet.getPort()));
+                    }
+                }
+            } catch (Exception ignored) { }
+        });
+        thread.setDaemon(true);
+        thread.start();
+    }
+
     // ---------------------------------------------------------- HTTP server
 
     private void startServer() {
         serverRunning = true;
+        startDiscoveryResponder();
         serverThread = new Thread(() -> {
             try {
                 serverSocket = new ServerSocket(PORT);
@@ -1421,9 +1540,17 @@ public class MainActivity extends Activity {
                     }
                 }
             }
-            if (contentLength < 0 || contentLength > 65536) {
+            boolean ctlUpload = "POST".equals(method)
+                    && "/ctl/upload".equals(path);
+            int bodyLimit = "/ctl/cmd".equals(path) ? 262144 : 65536;
+            if (contentLength < 0 || (!ctlUpload
+                    && contentLength > bodyLimit)) {
                 send(client, 413, "application/json",
                         "{\"ok\":false,\"error\":\"too large\"}");
+                return;
+            }
+            if (ctlUpload) {
+                handleCtlUpload(client, in, query, contentLength);
                 return;
             }
             String body = "";
@@ -1726,7 +1853,60 @@ public class MainActivity extends Activity {
                     "{\"ok\":false,\"error\":\"wrong code\"}");
             return;
         }
+        lastCtlSeenMs = System.currentTimeMillis();
         send(client, 200, "application/json; charset=utf-8", ctlStateJson);
+    }
+
+    /** Controller file upload: raw body streamed to the imports
+     *  cache; host web imports it like an Open-with file. Room
+     *  code gates it; name is sanitised; 500MB cap. */
+    private void handleCtlUpload(Socket client, InputStream in,
+            String query, int contentLength) throws IOException {
+        Map<String, String> params = parseQuery(query);
+        if (!roomCode.equals(params.getOrDefault("code", "").trim())) {
+            send(client, 403, "application/json",
+                    "{\"ok\":false,\"error\":\"wrong code\"}");
+            return;
+        }
+        if (contentLength <= 0 || contentLength > 500L * 1024 * 1024) {
+            send(client, 413, "application/json",
+                    "{\"ok\":false,\"error\":\"too large\"}");
+            return;
+        }
+        String name = params.getOrDefault("name", "song.mp3");
+        name = name.replaceAll("[^A-Za-z0-9._ \u4e00-\u9fff-]", "_");
+        if (name.isEmpty() || name.startsWith(".")) name = "song.mp3";
+        if (name.length() > 120) name = name.substring(name.length() - 120);
+        File dir = new File(getCacheDir(), "imports");
+        if (!dir.exists()) dir.mkdirs();
+        File out = new File(dir, name);
+        int suffix = 1;
+        while (out.exists()) {
+            int dot = name.lastIndexOf('.');
+            String stem = dot > 0 ? name.substring(0, dot) : name;
+            String ext = dot > 0 ? name.substring(dot) : "";
+            out = new File(dir, stem + " (" + (++suffix) + ")" + ext);
+        }
+        long remaining = contentLength;
+        byte[] buffer = new byte[65536];
+        try (java.io.FileOutputStream fos =
+                new java.io.FileOutputStream(out)) {
+            while (remaining > 0) {
+                int n = in.read(buffer, 0,
+                        (int) Math.min(buffer.length, remaining));
+                if (n < 0) break;
+                fos.write(buffer, 0, n);
+                remaining -= n;
+            }
+        }
+        if (remaining > 0) {
+            out.delete();
+            send(client, 400, "application/json",
+                    "{\"ok\":false,\"error\":\"incomplete\"}");
+            return;
+        }
+        pendingImports.add(out.getName());
+        send(client, 200, "application/json", "{\"ok\":true}");
     }
 
     private void handleCtlCmd(Socket client, String body)
@@ -1744,6 +1924,7 @@ public class MainActivity extends Activity {
                     "{\"ok\":false,\"error\":\"wrong code\"}");
             return;
         }
+        lastCtlSeenMs = System.currentTimeMillis();
         JSONObject cmd = validateCtlCmd(payload);
         if (cmd == null) {
             send(client, 400, "application/json",
@@ -1822,6 +2003,70 @@ public class MainActivity extends Activity {
                     out.put("to", to);
                     return out;
                 }
+                case "song-edit": case "song-lyrics":
+                case "song-delete": case "separate": {
+                    String songId = payload.optString("songId", "").trim();
+                    if (songId.isEmpty() || songId.length() > 200) {
+                        return null;
+                    }
+                    out.put("songId", songId);
+                    if ("song-edit".equals(name)) {
+                        String title = cap(payload.optString(
+                                "title", "").trim(), 200);
+                        if (title.isEmpty()) return null;
+                        out.put("title", title);
+                        out.put("artist", cap(payload.optString(
+                                "artist", "").trim(), 200));
+                        String language = payload.optString(
+                                "language", "Other");
+                        out.put("language", java.util.Arrays.asList(
+                                "Mandarin", "Cantonese", "Japanese",
+                                "Korean", "English", "Tagalog", "Other")
+                                .contains(language) ? language : "Other");
+                        String paired = payload.optString(
+                                "pairedYtId", "");
+                        out.put("pairedYtId", paired.matches(
+                                "[A-Za-z0-9_-]{11}") ? paired : "");
+                        out.put("trimStart", Math.max(0, Math.min(86400,
+                                payload.optDouble("trimStart", 0))));
+                        out.put("trimEnd", Math.max(0, Math.min(86400,
+                                payload.optDouble("trimEnd", 0))));
+                    }
+                    if ("song-lyrics".equals(name)) {
+                        out.put("lyrics", cap(payload.optString(
+                                "lyrics", ""), 60000));
+                        out.put("title", cap(payload.optString(
+                                "title", "").trim(), 200));
+                        out.put("artist", cap(payload.optString(
+                                "artist", "").trim(), 200));
+                    }
+                    return out;
+                }
+                case "sep-method": {
+                    String method = payload.optString("method", "");
+                    if (!method.equals("centre") && !method.equals("dsp")
+                            && !method.equals("ai")) return null;
+                    out.put("method", method);
+                    return out;
+                }
+                case "sep-all":
+                    return out;
+                case "text-input":
+                    out.put("fieldId", cap(payload.optString(
+                            "fieldId", ""), 80));
+                    out.put("value", cap(payload.optString(
+                            "value", ""), 4000));
+                    return out;
+                case "seek": {
+                    double delta = payload.optDouble("delta", 0);
+                    if (delta == 0 || Math.abs(delta) > 3600
+                            || Double.isNaN(delta)) return null;
+                    out.put("delta", delta);
+                    return out;
+                }
+                case "auto-sep":
+                    out.put("enabled", payload.optBoolean("enabled"));
+                    return out;
                 case "vocal": case "volume": {
                     if (!payload.has("percent")) return null;
                     double percent = payload.optDouble("percent",
