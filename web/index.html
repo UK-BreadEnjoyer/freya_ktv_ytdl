@@ -596,6 +596,16 @@ body.tv-mode #controls .icon-btn{min-width:clamp(52px,4.6vw,76px);min-height:cla
 button.step-box{font:inherit}
 #kbHideBtn{margin-left:auto}
 .kb-hidden #initialsBox{display:none}
+
+/* 1.76-ytdl fit: smaller lyric text, a compact QR, and the lyric box + countdown
+   bar kept clear of the QR / now-playing corner on short (TV) screens. */
+:root{--lb-bottom:clamp(110px,14vh,160px);--lb-h:clamp(170px,36vh,300px)}
+#lyricsBox{bottom:var(--lb-bottom);height:var(--lb-h)}
+.ktv-line{font-size:clamp(1.3rem,min(3.4vw,6.2vh),2.9rem)}
+#qrBox{padding:8px;max-width:none}
+#qrBox img{width:clamp(80px,15vh,130px);height:clamp(80px,15vh,130px)}
+#qrBox .qr-code{font-size:clamp(1rem,2.6vh,1.5rem);margin-top:4px}
+#cueBar{top:calc(100vh - var(--lb-bottom) - var(--lb-h) - 12px);transform:translateX(-50%);font-size:clamp(1.3rem,min(3.4vw,6.2vh),2.9rem)}
 </style>
 </head>
 <body>
