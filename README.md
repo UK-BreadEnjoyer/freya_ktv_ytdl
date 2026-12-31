@@ -322,3 +322,27 @@ cards/queue/catalogue/controller state re-rendered).
   (web/ was updated, assets/ was not). Assets copy synced,
   workflow now copies web/index.html into assets before every
   build, test asserts they match. Update straight to 1.75.
+
+## 1.76 — Queue trap fix, inline Control box, host settings
+Cameron TV/tablet photos 31 Dec: queue side panel kept showing when
+scrolling right and could not be closed — closed panels are now
+visibility:hidden and their buttons are excluded from D-pad focus,
+so the queue only opens from the Queue button and Back/close shuts
+it. Controller Control box on home now has the buttons inside it
+(transport, vocal/volume arrows + tap-% mute, lyrics sync offset,
+character/line mode, A romanisation, script, key, QR, queue,
+settings, Type on TV); the box itself is not a button and the old
+Control modal is gone. Percentage boxes are clickable everywhere
+(player bar, queue tab, settings panel). Player controls are
+compact one-line, centre transport lifted clear of lyrics; Up
+closes controls, Up again reopens. Home/menu labels stay one line
+at any size (nowrap + width-scaled type). YouTube pause/end
+recommendation cards are covered (rel=0 already set; YouTube
+forces cards on pause, so the frame is covered while paused/ended,
+lyrics stay above). Settings in controller are host settings:
+separation method/auto/cancel, watched folder (picker opens on
+TV), Player/QR, YouTube API key (sent to host, never echoed),
+Open search, Check for updates and Versions install all act on
+the host. Search keyboard Characters mode removed (Initials/
+QWERTY only, stored Characters falls back to Initials) and an
+icon-only hide-keyboard button added.

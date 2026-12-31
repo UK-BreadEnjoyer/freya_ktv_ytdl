@@ -530,11 +530,71 @@ body.tv-mode .home-tile small{font-size:.95rem}
 .ctl-stepper{display:flex;align-items:center;gap:8px}
 .ctl-stepper .step-label{font-weight:800}
 .sep-method-btn.active{background:var(--orange);color:#140a00;border-color:var(--orange2)}
+
+/* ===== 1.76 queue trap, inline control box, one-line menus ===== */
+/* Closed side panels must be truly gone: translateX alone left
+   their buttons D-pad focusable off-screen, so scrolling right
+   focused/scrolled the queue panel into view and trapped it. */
+.side-panel{visibility:hidden;pointer-events:none}
+.side-panel.open{visibility:visible;pointer-events:auto}
+/* Home/menu labels: one line on every device, scale with width */
+.home-tile .tile-label{white-space:nowrap;font-size:clamp(.92rem,1.5vw,1.6rem)}
+.home-tile small{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+header{flex-wrap:nowrap;overflow:hidden}
+header h1{white-space:nowrap}
+header .btn{white-space:nowrap}
+#tabBar{flex-wrap:nowrap}
+#tabBar h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Player: compact one-line bottom bar, centre transport lifted
+   clear of the lyric rows, nothing huge over the words */
+#controls{flex-wrap:nowrap;gap:clamp(2px,1vw,14px);padding:10px clamp(10px,2.5vw,48px) clamp(12px,2.4vh,26px)}
+#controls .icon-btn{min-width:clamp(48px,5.2vw,68px);min-height:clamp(48px,5.2vw,68px)}
+#controls .icon-btn svg{width:clamp(22px,2.4vw,32px);height:clamp(22px,2.4vw,32px)}
+.bar-stepper .step-btn{width:clamp(32px,3.4vw,44px);height:clamp(44px,4.6vw,56px);min-width:clamp(32px,3.4vw,44px)}
+.bar-stepper .step-box{width:clamp(48px,5vw,60px);height:clamp(48px,5vw,60px)}
+#centreControls{padding-bottom:16vh;gap:clamp(16px,4vw,64px)}
+.centre-btn{width:clamp(64px,8.5vw,104px);height:clamp(64px,8.5vw,104px)}
+#playPauseBtn{width:clamp(84px,11vw,132px);height:clamp(84px,11vw,132px)}
+body.tv-mode #controls .icon-btn{min-width:clamp(52px,4.6vw,76px);min-height:clamp(52px,4.6vw,76px)}
+/* YouTube pause/end recommendation cover (rel=0 already set;
+   YouTube still shows cards on pause - cover the frame, lyrics
+   and controls stay above it) */
+#ytCover{position:absolute;inset:0;z-index:3;background:rgba(0,0,0,.82);display:none;pointer-events:none}
+#ytCover.show{display:block}
+/* Controller inline control box: buttons inside the wide tile,
+   the box itself is not a button */
+.home-tile.control-box{cursor:default;align-items:stretch;justify-content:flex-start;text-align:left;padding:clamp(12px,1.6vw,22px)}
+.home-tile.control-box .tile-icon{display:none}
+.ctl-inline{position:relative;z-index:2;display:flex;flex-direction:column;gap:clamp(6px,1.1vh,12px);height:100%;justify-content:center}
+.ctl-inline-title{font-weight:900;font-size:clamp(1rem,1.6vw,1.4rem);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 2px 8px rgba(0,0,0,.5)}
+.ctl-inline-title small{font-size:.82em;opacity:.9}
+.ctl-row{display:flex;gap:clamp(6px,.8vw,12px);align-items:stretch}
+.ctl-btn{flex:1;min-height:clamp(42px,6vh,56px);border-radius:14px;border:2px solid rgba(255,255,255,.55);
+  background:rgba(0,0,0,.42);color:#fff;font-weight:900;font-size:clamp(.85rem,1.25vw,1.1rem);
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:6px 8px;white-space:nowrap}
+.ctl-btn svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ctl-btn.active{background:#fff;color:#140a00}
+.ctl-btn.active svg{stroke:#140a00}
+.ctl-step{flex:1;display:flex;gap:6px;align-items:stretch}
+.ctl-step .ctl-btn{flex:0 0 clamp(38px,4vw,52px);padding:6px 0}
+.ctl-pct{flex:1;min-height:clamp(42px,6vh,56px);border-radius:14px;border:2px solid #fff;
+  background:rgba(255,255,255,.92);color:#140a00;font-weight:900;font-size:clamp(.95rem,1.4vw,1.2rem);
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:6px}
+.ctl-pct svg{width:20px;height:20px;fill:none;stroke:#140a00;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ctl-pct.off{background:rgba(0,0,0,.45);color:#fff}
+.ctl-pct.off svg{stroke:#fff}
+.ctl-sync-val{flex:1;display:inline-flex;align-items:center;justify-content:center;font-weight:900;
+  font-size:clamp(.9rem,1.3vw,1.1rem);background:rgba(0,0,0,.42);border-radius:14px;
+  border:2px solid rgba(255,255,255,.35);min-height:clamp(42px,6vh,56px);white-space:nowrap;padding:6px}
+.step-box{cursor:pointer}
+button.step-box{font:inherit}
+#kbHideBtn{margin-left:auto}
+.kb-hidden #initialsBox{display:none}
 </style>
 </head>
 <body>
 <header>
-  <h1>FREYA <span>KTV</span> <small style="color:var(--muted);font-size:.95rem">v1.75</small></h1>
+  <h1>FREYA <span>KTV</span> <small style="color:var(--muted);font-size:.95rem">v1.76</small></h1>
   <button class="btn" id="checkUpdateBtn" type="button">Check for updates</button>
   <span id="updateStatus" role="status" style="color:var(--muted)"></span>
   <span id="updateAction"></span>
@@ -619,13 +679,13 @@ body.tv-mode .home-tile small{font-size:.95rem}
       <div class="ctl-steppers">
         <div class="ctl-stepper" aria-label="Vocal volume">
           <button class="step-btn" id="queueVocalDownBtn" type="button" aria-label="Vocal volume down"></button>
-          <div class="step-box"><span id="queueVocalIcon"></span><span class="step-val" id="queueVocalVal">100%</span></div>
+          <button class="step-box" id="queueVocalBox" type="button" aria-label="Toggle vocals on or off"><span id="queueVocalIcon"></span><span class="step-val" id="queueVocalVal">100%</span></button>
           <button class="step-btn" id="queueVocalUpBtn" type="button" aria-label="Vocal volume up"></button>
           <span class="step-label">Vocal volume</span>
         </div>
         <div class="ctl-stepper" aria-label="Volume">
           <button class="step-btn" id="queueVolumeDownBtn" type="button" aria-label="Volume down"></button>
-          <div class="step-box"><span id="queueVolumeIcon"></span><span class="step-val" id="queueVolumeVal">90%</span></div>
+          <button class="step-box" id="queueVolumeBox" type="button" aria-label="Mute or unmute volume"><span id="queueVolumeIcon"></span><span class="step-val" id="queueVolumeVal">90%</span></button>
           <button class="step-btn" id="queueVolumeUpBtn" type="button" aria-label="Volume up"></button>
           <span class="step-label">Volume</span>
         </div>
@@ -712,6 +772,7 @@ body.tv-mode .home-tile small{font-size:.95rem}
   <iframe id="ytFrame" title="YouTube player" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
     allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
   <div id="playerShade"></div>
+  <div id="ytCover"></div>
   <div id="nowPlaying"><b id="npTitle"></b><span id="npArtist"></span></div>
   <div id="nextBanner"><span class="track" id="nextBannerText"></span></div>
   <div id="qrBox">
@@ -750,7 +811,7 @@ body.tv-mode .home-tile small{font-size:.95rem}
     </div>
     <div class="bar-stepper" aria-label="Volume">
       <button class="step-btn" id="barVolumeDownBtn" type="button" aria-label="Volume down"></button>
-      <div class="step-box" title="Volume"><span id="barVolumeIcon"></span><span class="step-val" id="barVolumeVal">90%</span></div>
+      <button class="step-box" id="barVolumeBox" type="button" aria-label="Mute or unmute volume" title="Volume"><span id="barVolumeIcon"></span><span class="step-val" id="barVolumeVal">90%</span></button>
       <button class="step-btn" id="barVolumeUpBtn" type="button" aria-label="Volume up"></button>
     </div>
     <button class="icon-btn" id="settingsBtn" type="button" aria-label="Settings" title="Settings" data-label="Settings"></button>
@@ -761,7 +822,7 @@ body.tv-mode .home-tile small{font-size:.95rem}
     <h3>Vocals</h3>
     <div class="row"><div class="stepper" aria-label="Vocal volume">
       <button class="step-btn" id="vocalDownBtn" type="button" aria-label="Vocal volume down"></button>
-      <div class="step-box"><span id="vocalBoxIcon"></span><span class="step-val" id="vocalVal">100%</span></div>
+      <button class="step-box" id="vocalBox" type="button" aria-label="Toggle vocals on or off"><span id="vocalBoxIcon"></span><span class="step-val" id="vocalVal">100%</span></button>
       <button class="step-btn" id="vocalUpBtn" type="button" aria-label="Vocal volume up"></button>
       <span class="step-label">Vocal volume</span>
     </div></div>
@@ -781,7 +842,7 @@ body.tv-mode .home-tile small{font-size:.95rem}
       </div></div>
     <div class="row"><div class="stepper" aria-label="Volume">
       <button class="step-btn" id="volumeDownBtn" type="button" aria-label="Volume down"></button>
-      <div class="step-box"><span id="volumeBoxIcon"></span><span class="step-val" id="volumeVal">90%</span></div>
+      <button class="step-box" id="volumeBox" type="button" aria-label="Mute or unmute volume"><span id="volumeBoxIcon"></span><span class="step-val" id="volumeVal">90%</span></button>
       <button class="step-btn" id="volumeUpBtn" type="button" aria-label="Volume up"></button>
       <span class="step-label">Volume</span>
     </div></div>
@@ -862,44 +923,6 @@ body.tv-mode .home-tile small{font-size:.95rem}
     <div class="modal-actions">
       <button class="ghost" id="ctlJoinCancelBtn" type="button">Cancel</button>
       <button class="btn big-action" id="ctlJoinBtn" type="button">Join room</button>
-    </div>
-  </div>
-</div>
-
-<div class="modal" id="controlModal" role="dialog" aria-modal="true" aria-labelledby="controlTitle">
-  <div class="modal-card">
-    <h2 id="controlTitle">Control</h2>
-    <div id="controlNow" style="font-weight:800"></div>
-    <div class="ctl-transport">
-      <button class="ghost big-action" id="ctlRestartBtn" type="button">Restart</button>
-      <button class="ghost big-action" id="ctlBack10Btn" type="button">Back 10s</button>
-      <button class="btn big-action" id="ctlPlayPauseBtn" type="button">Play</button>
-      <button class="ghost big-action" id="ctlFwd10Btn" type="button">Forward 10s</button>
-      <button class="ghost big-action" id="ctlSkipBtn" type="button">Next</button>
-    </div>
-    <div class="ctl-steppers">
-      <div class="ctl-stepper" aria-label="Vocal volume">
-        <button class="step-btn" id="ctlVocalDownBtn" type="button" aria-label="Vocal volume down"></button>
-        <div class="step-box"><span id="ctlVocalIcon"></span><span class="step-val" id="ctlVocalVal">100%</span></div>
-        <button class="step-btn" id="ctlVocalUpBtn" type="button" aria-label="Vocal volume up"></button>
-        <span class="step-label">Vocal volume</span>
-      </div>
-      <div class="ctl-stepper" aria-label="Volume">
-        <button class="step-btn" id="ctlVolumeDownBtn" type="button" aria-label="Volume down"></button>
-        <div class="step-box"><span id="ctlVolumeIcon"></span><span class="step-val" id="ctlVolumeVal">90%</span></div>
-        <button class="step-btn" id="ctlVolumeUpBtn" type="button" aria-label="Volume up"></button>
-        <span class="step-label">Volume</span>
-      </div>
-    </div>
-    <label>Type on TV
-      <textarea id="ctlTypeText" rows="2" autocomplete="off"></textarea>
-    </label>
-    <div class="modal-actions" style="justify-content:flex-start">
-      <button class="btn big-action" id="ctlTypeSendBtn" type="button">Send</button>
-      <button class="ghost big-action" id="ctlQueueBtn" type="button">Queue</button>
-      <button class="ghost big-action" id="ctlSettingsBtn" type="button">Settings</button>
-      <button class="ghost big-action" id="ctlLeaveBtn" type="button" style="color:var(--danger)">Leave room</button>
-      <button class="btn big-action" id="ctlCloseBtn" type="button">Close</button>
     </div>
   </div>
 </div>
@@ -2725,8 +2748,7 @@ const KB_LANGUAGES = [
 { id:"jyutping", label:"Jyutping"}, { id:"romaji", label:"Romaji"},
 { id:"korean", label:"Korean"}];
 const KB_MODES = [
-{ id:"initials", label:"Initials"}, { id:"qwerty", label:"QWERTY"},
-{ id:"native", label:"Characters"}];
+{ id:"initials", label:"Initials"}, { id:"qwerty", label:"QWERTY"}];
 function kbChoice(storedLang, storedMode){
 return { lang: KB_LANGUAGES.some(x=>x.id===storedLang)?storedLang:"pinyin",
 mode: KB_MODES.some(x=>x.id===storedMode)?storedMode:"initials"};
@@ -2880,6 +2902,21 @@ outR.push((lpR2 + p*cHigh - gate*sHigh)*g);
 }
 return { left:outL, right:outR};
 }
+/* 1.76: percentage box tap = mute/unmute (restore last level). */
+function percentToggle(cur, last){
+  const c = stepPercent(cur, 0);
+  if(c > 0) return { percent:0, last:c };
+  const restore = stepPercent(last, 0);
+  return { percent:restore > 0 ? restore : 90, last:restore > 0 ? restore : 90 };
+}
+/* 1.76: Up in player toggles controls (open->close, closed->open)
+   only when focus is not already moving inside the control bar. */
+function controlsUpAction(playerOpen, controlsHidden, focusInControls){
+  if(!playerOpen) return "focus";
+  if(controlsHidden) return "show";
+  if(focusInControls) return "focus";
+  return "hide";
+}
 function playerTilePlan(song){
 if(!song) return { image:"", label:"Player", sub:""};
 const card = songCardPlan(song);
@@ -2895,7 +2932,10 @@ sub:song.artist || ""};
 const CTL_CMDS = ["queue-add","queue-stream","queue-remove",
   "queue-move","queue-clear","play","pause","toggle","skip",
   "restart","vocal","volume","song-edit","song-lyrics",
-  "song-delete","separate","sep-method","sep-all","auto-sep","seek","text-input"];
+  "song-delete","separate","sep-method","sep-all","auto-sep","seek","text-input",
+  "lyrics-offset","highlight-mode","roman","script","key","qr",
+  "yt-api-key","sep-cancel","host-player","host-update",
+  "update-check","watch-folder","open-search"];
 function ctlPercent(v, fallback){
   const n = v == null ? fallback : Number(v);
   return stepPercent(isFinite(n) ? n : fallback, 0);
@@ -2937,6 +2977,13 @@ function ctlState(input){
     positionSec, durationSec,
     sepMethod:String(x.sepMethod || "centre"),
     aiSepAuto:!!x.aiSepAuto,
+    wordMode:x.wordMode !== false,
+    showRoman:x.showRoman !== false,
+    lyricsScript:["original","simplified","traditional"]
+      .includes(x.lyricsScript) ? x.lyricsScript : "original",
+    keySemis:Math.max(-6, Math.min(6, Math.round(Number(x.keySemis) || 0))),
+    qrVisible:x.qrVisible !== false,
+    lyricsOffsetMs:Math.round(Number(x.lyricsOffsetMs) || 0),
     vocalPercent:ctlPercent(x.vocalPercent, 100),
     volumePercent:ctlPercent(x.volumePercent, 90),
     focusedField:(x.focusedField && x.focusedField.id) ? {
@@ -3018,6 +3065,33 @@ function ctlCmd(raw){
     out.method = raw.method;
   } else if(cmd === "auto-sep"){
     out.enabled = !!raw.enabled;
+  } else if(cmd === "lyrics-offset"){
+    const d = Number(raw.deltaMs);
+    if(!isFinite(d) || d === 0 || Math.abs(d) > 60000) return null;
+    out.deltaMs = Math.round(d);
+  } else if(cmd === "highlight-mode"){
+    out.word = !!raw.word;
+  } else if(cmd === "roman"){
+    out.show = !!raw.show;
+  } else if(cmd === "qr"){
+    out.show = !!raw.show;
+  } else if(cmd === "script"){
+    if(!["original","simplified","traditional"].includes(raw.script))
+      return null;
+    out.script = raw.script;
+  } else if(cmd === "key"){
+    const d = Number(raw.delta);
+    if(d !== 1 && d !== -1) return null;
+    out.delta = d;
+  } else if(cmd === "yt-api-key"){
+    out.key = capS(raw.key, 200).trim();
+  } else if(cmd === "host-update"){
+    const url = String(raw.url || "");
+    if(!/^https:\/\/github\.com\/UK-BreadEnjoyer\/freya-ktv\/releases\/download\/v[0-9.]+\/freya-ktv-[0-9.]+\.apk$/.test(url))
+      return null;
+    out.url = url; out.tag = capS(raw.tag, 30);
+  } else if(cmd === "open-search"){
+    out.query = capS(raw.query, 200);
   } else if(cmd === "vocal" || cmd === "volume"){
     if(raw.percent == null || !isFinite(Number(raw.percent)))
       return null;
@@ -3316,6 +3390,8 @@ function syncCompanion(){
       current:withBadge(cur),
       playing, positionSec, durationSec,
       vocalPercent, volumePercent, sepMethod, aiSepAuto,
+      wordMode, showRoman, lyricsScript, keySemis, qrVisible,
+      lyricsOffsetMs:cur ? (cur.lyricsOffset || 0) : 0,
       lyricsLines:(cur && lyricsSongId === cur.id) ? lyricsLines : [],
       lyricLineIndex:cur ? lastLineIdx : -1 })));
   } catch(e){}
@@ -3872,7 +3948,9 @@ window.__ktvScanWatch = async () => {
   } catch(e){} finally { watchScanBusy = false; }
 };
 $("watchFolderBtn").onclick = () => {
-  if(window.__ctlJoined){ toast("Watched folder is on the host"); return; }
+  if(window.__ctlJoined){
+    sendCtlCmd({ cmd:"watch-folder" });
+    toast("Pick the watched folder on the TV"); return; }
   if(bridge()?.pickWatchFolder) bridge().pickWatchFolder();
   else setStatus("Watch a folder needs the Android app.");
 };
@@ -4281,31 +4359,158 @@ function homeTileCount(tab){
     queue.length ? queue.length + " queued" : "";
   return "";
 }
+/* 1.76 controller: buttons INSIDE the wide Control box on home,
+   inline - the box itself is not a button, no modal to open. */
+function controlBoxHtml(){
+  const now = byId(currentId);
+  const playing = !!(typeof ctl !== "undefined" && ctl.state &&
+    ctl.state.playing);
+  const off = ((typeof ctl !== "undefined" && ctl.state &&
+    ctl.state.lyricsOffsetMs) || 0) / 1000;
+  const word = typeof ctl !== "undefined" && ctl.state
+    ? ctl.state.wordMode !== false : wordMode;
+  const romanOn = typeof ctl !== "undefined" && ctl.state
+    ? ctl.state.showRoman !== false : showRoman;
+  const script = typeof ctl !== "undefined" && ctl.state
+    ? ctl.state.lyricsScript : lyricsScript;
+  const scriptLabel = script === "simplified" ? "\u7b80"
+    : script === "traditional" ? "\u7e41" : "\u539f";
+  const qrOn = typeof ctl !== "undefined" && ctl.state
+    ? ctl.state.qrVisible !== false : qrVisible;
+  const btn = (act, label, icon, active) =>
+    '<button type="button" class="ctl-btn' + (active ? " active" : "") +
+    '" data-ctl-act="' + act + '" aria-label="' + label + '">' +
+    (icon ? ICONS[icon] : "") + "<span>" + label + "</span></button>";
+  const step = (which, label, icon, val) =>
+    '<div class="ctl-step" aria-label="' + label + '">' +
+    '<button type="button" class="ctl-btn" data-ctl-act="' + which +
+    '-down" aria-label="' + label + ' down">' + ICONS.minus + "</button>" +
+    '<button type="button" class="ctl-pct' + (val > 0 ? "" : " off") +
+    '" data-ctl-act="' + which + '-toggle" aria-label="Toggle ' +
+    label.toLowerCase() + '">' + ICONS[icon] + "<span>" + val +
+    "%</span></button>" +
+    '<button type="button" class="ctl-btn" data-ctl-act="' + which +
+    '-up" aria-label="' + label + ' up">' + ICONS.plus + "</button></div>";
+  return '<div class="ctl-inline">' +
+    '<div class="ctl-inline-title">Control' + (now
+      ? " <small>" + esc(now.title) +
+        (now.artist ? " \u00b7 " + esc(now.artist) : "") + "</small>"
+      : " <small>Nothing playing</small>") + "</div>" +
+    '<div class="ctl-row">' +
+      btn("restart", "Restart", "restart") +
+      btn("back10", "Back 10s", "back10") +
+      btn("toggle", playing ? "Pause" : "Play", playing ? "pause" : "play") +
+      btn("fwd10", "Forward 10s", "fwd10") +
+      btn("skip", "Next", "next") +
+    "</div>" +
+    '<div class="ctl-row">' +
+      step("vocal", "Vocal volume",
+        vocalPercent > 0 ? "vocalOn" : "vocal", vocalPercent) +
+      step("volume", "Volume", "headphones", volumePercent) +
+    "</div>" +
+    '<div class="ctl-row">' +
+      '<button type="button" class="ctl-btn" data-ctl-act="offset-down" aria-label="Lyrics earlier">' + ICONS.minus + "<span>Sync</span></button>" +
+      '<span class="ctl-sync-val" id="ctlSyncVal">' +
+        (off > 0 ? "+" : "") + off.toFixed(1) + "s</span>" +
+      '<button type="button" class="ctl-btn" data-ctl-act="offset-up" aria-label="Lyrics later">' + ICONS.plus + "<span>Sync</span></button>" +
+      btn("line-mode", word ? "Character" : "Line", "highlight", word) +
+      '<button type="button" class="ctl-btn' + (romanOn ? " active" : "") +
+        '" data-ctl-act="roman" aria-label="Romanisation"><span>A</span></button>' +
+    "</div>" +
+    '<div class="ctl-row">' +
+      btn("queue", "Queue", "queue") +
+      btn("settings", "Settings", "gear") +
+      btn("type", "Type on TV", "edit") +
+      btn("script", scriptLabel, "globe") +
+      btn("key-down", "Key -", "minus") +
+      btn("key-up", "Key +", "plus") +
+      btn("qr", "QR", "qr", qrOn) +
+    "</div></div>";
+}
+function bindControlBox(grid){
+  for(const b of grid.querySelectorAll("[data-ctl-act]"))
+    b.onclick = () => {
+      const act = b.dataset.ctlAct;
+      if(act === "restart") sendCtlCmd({ cmd:"restart" });
+      else if(act === "back10") sendCtlCmd({ cmd:"seek", delta:-10 });
+      else if(act === "fwd10") sendCtlCmd({ cmd:"seek", delta:10 });
+      else if(act === "toggle") sendCtlCmd({ cmd:"toggle" });
+      else if(act === "skip") sendCtlCmd({ cmd:"skip" });
+      else if(act === "vocal-down") queuePercent("vocal", -5);
+      else if(act === "vocal-up") queuePercent("vocal", 5);
+      else if(act === "volume-down") queuePercent("volume", -5);
+      else if(act === "volume-up") queuePercent("volume", 5);
+      else if(act === "vocal-toggle") togglePercent("vocal");
+      else if(act === "volume-toggle") togglePercent("volume");
+      else if(act === "offset-down" || act === "offset-up"){
+        const d = act === "offset-up" ? 100 : -100;
+        if(ctl.state) ctl.state.lyricsOffsetMs =
+          (ctl.state.lyricsOffsetMs || 0) + d;
+        sendCtlCmd({ cmd:"lyrics-offset", deltaMs:d });
+        renderHome();
+      }
+      else if(act === "line-mode"){
+        const word = !(ctl.state && ctl.state.wordMode !== false);
+        if(ctl.state) ctl.state.wordMode = word;
+        sendCtlCmd({ cmd:"highlight-mode", word });
+        renderHome();
+      }
+      else if(act === "roman"){
+        const show = !(ctl.state && ctl.state.showRoman !== false);
+        if(ctl.state) ctl.state.showRoman = show;
+        sendCtlCmd({ cmd:"roman", show });
+        renderHome();
+      }
+      else if(act === "script"){
+        const order = ["original","simplified","traditional"];
+        const cur = (ctl.state && ctl.state.lyricsScript) || "original";
+        const next = order[(order.indexOf(cur) + 1) % order.length];
+        if(ctl.state) ctl.state.lyricsScript = next;
+        sendCtlCmd({ cmd:"script", script:next });
+        renderHome();
+      }
+      else if(act === "key-down" || act === "key-up"){
+        sendCtlCmd({ cmd:"key",
+          delta:act === "key-up" ? 1 : -1 });
+      }
+      else if(act === "qr"){
+        const show = !(ctl.state && ctl.state.qrVisible !== false);
+        if(ctl.state) ctl.state.qrVisible = show;
+        sendCtlCmd({ cmd:"qr", show });
+        renderHome();
+      }
+      else if(act === "queue") openTab("queue");
+      else if(act === "settings") openTab("settings");
+      else if(act === "type") openTab("settings");
+    };
+}
 function renderHome(){
   const grid = $("homeGrid"); if(!grid) return;
   grid.innerHTML = HOME_TILES.map((t,i) => {
     const icon = ICONS[tileIcon(t.tab)];
-const joined = !!window.__ctlJoined && t.tab === "player";
-const plan = t.tab === "player" && !joined? playerTilePlan(byId(currentId)): null;
-const label = joined? "Control": plan && currentId? plan.label: t.label;
-const sub = joined? (byId(currentId)
-  ? byId(currentId).title : ""):
-  plan && currentId? plan.sub: homeTileCount(t.tab);
-const bg = plan && plan.image
-? "background-image:linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.72)),url('" + esc(plan.image) + "')": "";
-return '<button type="button" class="home-tile tile-' +
-tileTheme(t.tab, i) + (t.wide? " wide": "") +
-(bg? " player-art": "") +
-'" data-home-tab="' + t.tab + '" style="' + bg + '">' +
-'<span class="tile-icon">' + icon + "</span>" +
-'<span class="tile-label">' + esc(label) + "</span>" +
-(sub? "<small>" + esc(sub) + "</small>": "") +
-"</button>";
+    const joined = !!window.__ctlJoined && t.tab === "player";
+    if(joined)
+      return '<div class="home-tile tile-' + tileTheme(t.tab, i) +
+        ' wide control-box" data-control-box="1">' +
+        controlBoxHtml() + "</div>";
+    const plan = t.tab === "player" ? playerTilePlan(byId(currentId)) : null;
+    const label = plan && currentId ? plan.label : t.label;
+    const sub = plan && currentId ? plan.sub : homeTileCount(t.tab);
+    const bg = plan && plan.image
+      ? "background-image:linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.72)),url('" + esc(plan.image) + "')" : "";
+    return '<button type="button" class="home-tile tile-' +
+      tileTheme(t.tab, i) + (t.wide ? " wide" : "") +
+      (bg ? " player-art" : "") +
+      '" data-home-tab="' + t.tab + '" style="' + bg + '">' +
+      '<span class="tile-icon">' + icon + "</span>" +
+      '<span class="tile-label">' + esc(label) + "</span>" +
+      (sub ? "<small>" + esc(sub) + "</small>" : "") +
+      "</button>";
   }).join("");
   for(const b of grid.querySelectorAll("[data-home-tab]"))
     b.onclick = () => b.dataset.homeTab === "player"
-      ? (window.__ctlJoined ? openControl() : openPlayer())
-      : openTab(b.dataset.homeTab);
+      ? openPlayer() : openTab(b.dataset.homeTab);
+  bindControlBox(grid);
   updateReturnButtons();
 }
 function renderArtists(){
@@ -4367,7 +4572,12 @@ function closeTab(){
 $("tabBackBtn").onclick = closeTab;
 $("returnPlayerBtn").onclick = openPlayer;
 $("tabPlayerBtn").onclick = openPlayer;
-$("settingsCheckUpdateBtn").onclick = () => checkForUpdates(false);
+$("settingsCheckUpdateBtn").onclick = () => {
+  if(window.__ctlJoined){
+    sendCtlCmd({ cmd:"update-check" });
+    toast("Checking for updates on host"); return; }
+  checkForUpdates(false);
+};
 function renderAll(){
   renderHome(); renderFolders(); renderSortChips(); renderArtists();
  renderKeyboard(); renderSongs(); renderQueue();
@@ -4383,13 +4593,15 @@ lr.innerHTML = KB_LANGUAGES.map(x =>
 '" data-kb-lang="' + x.id + '">' + x.label + "</button>").join("");
 mr.innerHTML = KB_MODES.map(x =>
 '<button type="button" class="kb-chip' + (kbMode===x.id?" active":"") +
-'" data-kb-mode="' + x.id + '">' + x.label + "</button>").join("");
-$("initialsQuery").textContent = kbMode === "native"? "": kbQuery;
-if(kbMode === "native"){
-kk.innerHTML = "";
-$("search").placeholder = "Search songs";
-return;
-}
+'" data-kb-mode="' + x.id + '">' + x.label + "</button>").join("") +
+'<button type="button" class="kb-chip" id="kbHideBtn" aria-label="Hide keyboard" title="Hide keyboard">' +
+'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10M9 21l3-3 3 3"/></svg></button>';
+const kbHide = $("kbHideBtn");
+if(kbHide) kbHide.onclick = () => {
+  document.body.classList.toggle("kb-hidden");
+  if(document.activeElement) document.activeElement.blur();
+};
+$("initialsQuery").textContent = kbQuery;
 const rows = kbMode === "qwerty"
 ? ["QWERTYUIOP","ASDFGHJKL","ZXCVBNM"]
 : ["ABCDEFGHIJ","KLMNOPQRST","UVWXYZ"];
@@ -4407,8 +4619,7 @@ renderKeyboard(); renderSongs();};
 for(const b of mr.querySelectorAll("[data-kb-mode]"))
 b.onclick = () => { kbMode = b.dataset.kbMode; kbQuery = "";
 try{localStorage.setItem("ktv-kb-mode",kbMode);}catch(e){}
-renderKeyboard(); renderSongs();
-if(kbMode === "native") $("search").focus();};
+renderKeyboard(); renderSongs();};
 for(const b of kk.querySelectorAll("[data-kb-key]"))
 b.onclick = () => {
 const k = b.dataset.kbKey;
@@ -4467,13 +4678,29 @@ $("queueVocalDownBtn").onclick = () => queuePercent("vocal", -5);
 $("queueVocalUpBtn").onclick = () => queuePercent("vocal", 5);
 $("queueVolumeDownBtn").onclick = () => queuePercent("volume", -5);
 $("queueVolumeUpBtn").onclick = () => queuePercent("volume", 5);
+let lastNonZeroVolume = 90;
+function togglePercent(which){
+  if(which === "vocal"){
+    const t = percentToggle(vocalPercent, lastNonZeroVocal);
+    lastNonZeroVocal = t.last;
+    if(window.__ctlJoined) sendCtlCmd({ cmd:"vocal", percent:t.percent });
+    else setVocalPercent(t.percent);
+  } else {
+    const t = percentToggle(volumePercent, lastNonZeroVolume);
+    lastNonZeroVolume = t.last;
+    if(window.__ctlJoined) sendCtlCmd({ cmd:"volume", percent:t.percent });
+    else setVolumePercent(t.percent);
+  }
+  refreshQueueTransport();
+}
+$("queueVocalBox").onclick = () => togglePercent("vocal");
+$("queueVolumeBox").onclick = () => togglePercent("volume");
 setIcon($("queueVocalDownBtn"),"minus"); setIcon($("queueVocalUpBtn"),"plus");
 setIcon($("queueVolumeDownBtn"),"minus"); setIcon($("queueVolumeUpBtn"),"plus");
 $("queueVocalIcon").innerHTML = ICONS.vocalOn;
 $("queueVolumeIcon").innerHTML = ICONS.headphones;
 function refreshQueueTransport(){
-  if(typeof ctl !== "undefined" && ctl.joined &&
-     $("controlModal")?.classList.contains("open")) refreshControl();
+  if(typeof ctl !== "undefined" && ctl.joined) refreshControl();
   const b = $("queuePlayPauseBtn"); if(!b) return;
   const playing = window.__ctlJoined
     ? !!(ctl.state && ctl.state.playing) : isPlayingNow();
@@ -5452,7 +5679,10 @@ function closePlayer(){
   if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
   updateReturnButtons();
 }
-$("openPlayerBtn").onclick = openPlayer;
+$("openPlayerBtn").onclick = () => {
+  if(window.__ctlJoined){ sendCtlCmd({ cmd:"host-player" }); return; }
+  openPlayer();
+};
 $("openPlayerBar").onclick = openPlayer;
 $("exitIdleBtn").onclick = closePlayer;
 /* Queue finished + idle QR showing: first song added starts playing. */
@@ -5674,6 +5904,7 @@ $("settingsCloseBtn").onclick = () => togglePanel("");
 $("queueCloseBtn").onclick = () => togglePanel("");
 function setVolumePercent(p){
   volumePercent = stepPercent(p, 0);
+  if(volumePercent > 0) lastNonZeroVolume = volumePercent;
   $("volumeVal").textContent = volumePercent + "%";
   $("barVolumeVal").textContent = volumePercent + "%";
   /* Never unmute the original in stems mode: volume is the stem
@@ -7093,11 +7324,12 @@ $("barVocalBox").onclick = () => {
     if(["none","error"].includes(videoStatus(cur.youtubeId).state)) startDownload(cur, 0);
     return;
   }
-  if(isStreamSong(byId(currentId)) || !currentId) return; // disabled state says it; no pop-up
-  const next = micTogglePercent(vocalPercent, lastNonZeroVocal);
-  lastNonZeroVocal = next.lastNonZero;
-  setVocalPercent(next.percent);
+  if(isStreamSong(byId(currentId)) || !currentId) return;
+  togglePercent("vocal");
 };
+$("barVolumeBox").onclick = () => togglePercent("volume");
+$("vocalBox").onclick = () => togglePercent("vocal");
+$("volumeBox").onclick = () => togglePercent("volume");
 refreshVocalsBtn();
 
 /* ---------- YouTube: search, queue, official IFrame embed ---------- */
@@ -7192,12 +7424,16 @@ $("braveBtn").onclick = () => {
 };
 $("braveSearchBtn").onclick = () => {
   const q = $("search").value.trim();
+  if(window.__ctlJoined){
+    sendCtlCmd({ cmd:"open-search", query:q }); return; }
   openInBrave(q ? "https://www.youtube.com/results?search_query=" + encodeURIComponent(q)
                 : "https://www.youtube.com");
 };
 $("ytOpenSearchBtn").onclick = () => {
   const q = $("search").value.trim();
   if(!q){ toast("Search songs first"); return; }
+  if(window.__ctlJoined){
+    sendCtlCmd({ cmd:"open-search", query:q }); return; }
   openInBrave("https://www.youtube.com/results?search_query=" + encodeURIComponent(q));
 };
 function setYtStatus(msg){ $("ytStatus").textContent = msg || ""; const l=$("linkStatus"); if(l) l.textContent = msg || ""; }
@@ -7463,7 +7699,10 @@ $("separateAllBtn").onclick = () => {
     sendCtlCmd({ cmd:"sep-all" });
     $("sepBatchStatus").textContent = "Separating on host"; return; }
   separateAllSongs(); };
-$("sepBatchCancelBtn").onclick = cancelSepBatch;
+$("sepBatchCancelBtn").onclick = () => {
+  if(window.__ctlJoined){ sendCtlCmd({ cmd:"sep-cancel" }); return; }
+  cancelSepBatch();
+};
 updateSepBatchUi();
 $("search").addEventListener("keydown", e => {
   if(e.key === "Enter") runYtSearch();
@@ -7478,6 +7717,11 @@ $("ytAddLinkBtn").onclick = () => {
 };
 try { $("ytApiKey").value = localStorage.getItem("ktv-yt-api-key") || ""; } catch(e){}
 $("ytSaveKeyBtn").onclick = () => {
+  if(window.__ctlJoined){
+    sendCtlCmd({ cmd:"yt-api-key",
+      key:$("ytApiKey").value.trim() });
+    toast("API key sent to host"); return;
+  }
   try {
     const v = $("ytApiKey").value.trim();
     if(v) localStorage.setItem("ktv-yt-api-key", v);
@@ -7568,6 +7812,7 @@ window.addEventListener("message", e => {
     }
     if(ytDuration && !song.duration){ song.duration = Math.round(ytDuration); idbPut(song).catch(()=>{}); }
     ytCommand("volume", volumePercent);
+    $("ytCover").classList.remove("show");
     buildLyricsLines(song);
     maybeAutoIntroOffset(song, false);
   } else if(d.event === "time" || d.event === "state"){
@@ -7576,6 +7821,9 @@ window.addEventListener("message", e => {
     if(typeof d.playing === "boolean"){
       const changed = d.playing !== ytPlaying;
       ytPlaying = d.playing;
+      /* Cover YouTube pause/end recommendation cards (rel=0 only
+         limits them to the same channel; YouTube forces the rest). */
+      $("ytCover").classList.toggle("show", !ytPlaying);
       setIcon($("playPauseBtn"), ytPlaying ? "pause" : "play");
       // Only on play/pause change: time updates arrive 4x/sec and must
       // not keep resetting the auto-hide timer.
@@ -7593,6 +7841,7 @@ window.addEventListener("message", e => {
     setIcon($("playPauseBtn"), "pause");
     toast("Playing via fallback embed (lyric timing estimated).");
   } else if(d.event === "ended"){
+    $("ytCover").classList.add("show");
     if(ytEndedFor === song.id) return;
     ytEndedFor = song.id; ytPlaying = false;
     playNext();            // mixed queue: next item may be a file or YouTube
@@ -7677,7 +7926,9 @@ function applyCtlState(){
   const st = ctl.state; if(!st) return;
   const sig = JSON.stringify([st.library, st.queue,
     st.nowPlaying && st.nowPlaying.id, st.playing,
-    st.vocalPercent, st.volumePercent, st.sepMethod, st.aiSepAuto]);
+    st.vocalPercent, st.volumePercent, st.sepMethod, st.aiSepAuto,
+    st.wordMode, st.showRoman, st.lyricsScript, st.keySemis,
+    st.qrVisible, st.lyricsOffsetMs]);
   const changed = sig !== ctl.sig; ctl.sig = sig;
   songs = (st.library || []).map(ctlMetaToSong);
   queue = (st.queue || []).map(x => x.id);
@@ -7687,7 +7938,19 @@ function applyCtlState(){
   if(st.sepMethod){ sepMethod = sepMethodChoice(st.sepMethod);
     refreshSepMethodUi(); }
   aiSepAuto = !!st.aiSepAuto; refreshAiSepToggle();
-  if($("controlModal").classList.contains("open")) refreshControl();
+  /* Settings in controller = HOST settings (1.76): mirror every
+     host value so the tablet shows what the TV is doing. */
+  wordMode = st.wordMode !== false; refreshHighlightBtn();
+  showRoman = st.showRoman !== false;
+  $("romanToggleBtn").classList.toggle("active", showRoman);
+  lyricsScript = ["original","simplified","traditional"]
+    .includes(st.lyricsScript) ? st.lyricsScript : "original";
+  refreshScriptBtn();
+  keySemis = Math.max(-6, Math.min(6, Math.round(st.keySemis || 0)));
+  applyRate();
+  qrVisible = st.qrVisible !== false;
+  $("qrToggleBtn").classList.toggle("active", qrVisible);
+  refreshControl();
   maybePromptTypeField();
   if(!changed) return;
   /* Don't rebuild under an open editor/modal or while typing:
@@ -7705,7 +7968,11 @@ function disconnectCtl(message){
     vocalPercent = ctl.stash.vocalPercent;
     volumePercent = ctl.stash.volumePercent;
     sepMethod = ctl.stash.sepMethod; aiSepAuto = ctl.stash.aiSepAuto;
+    wordMode = ctl.stash.wordMode; showRoman = ctl.stash.showRoman;
+    lyricsScript = ctl.stash.lyricsScript;
+    keySemis = ctl.stash.keySemis; qrVisible = ctl.stash.qrVisible;
     ctl.stash = null;
+    refreshHighlightBtn(); refreshScriptBtn(); applyRate();
   }
   ctl.joined = false; ctl.state = null; ctl.failCount = 0; ctl.sig = "";
   if(ctl.pollTimer){ clearInterval(ctl.pollTimer); ctl.pollTimer = null; }
@@ -7788,7 +8055,8 @@ async function joinCtl(){
       return;
     }
     ctl.stash = { songs, queue, currentId, vocalPercent,
-      volumePercent, sepMethod, aiSepAuto };
+      volumePercent, sepMethod, aiSepAuto, wordMode, showRoman,
+      lyricsScript, keySemis, qrVisible };
     ctl.joined = true; ctl.base = addr.base;
     ctl.host = addr.host + (addr.port === 8765 ? "" : ":" + addr.port);
     ctl.code = code; ctl.state = state; ctl.stateAt = Date.now();
@@ -7827,24 +8095,15 @@ function sendTypeOnTv(value, fieldId){
     value:String(value || "").slice(0, 4000) });
   toast("Sent to TV");
 }
-function openControl(){
-  if(!ctl.joined) return;
-  refreshControl();
-  $("controlModal").classList.add("open");
-  setTimeout(() => $("ctlPlayPauseBtn").focus(), 30);
-}
 function refreshControl(){
-  const now = byId(currentId);
-  $("controlNow").textContent = now
-    ? now.title + (now.artist ? " · " + now.artist : "")
-    : "Nothing playing";
-  $("ctlPlayPauseBtn").textContent =
-    (ctl.state && ctl.state.playing) ? "Pause" : "Play";
-  $("ctlVocalVal").textContent = vocalPercent + "%";
-  $("ctlVolumeVal").textContent = volumePercent + "%";
-  $("ctlVocalIcon").innerHTML =
-    vocalPercent > 0 ? ICONS.vocalOn : ICONS.vocal;
-  $("ctlVolumeIcon").innerHTML = ICONS.headphones;
+  if(!ctl.joined) return;
+  const ae = document.activeElement;
+  const act = ae && ae.dataset ? ae.dataset.ctlAct : "";
+  const hadFocus = !!(ae && ae.closest &&
+    ae.closest("[data-control-box]"));
+  renderHome();
+  if(hadFocus && act)
+    document.querySelector('[data-ctl-act="' + act + '"]')?.focus();
 }
 async function pollCtlState(){
   if(!ctl.joined) return;
@@ -7925,25 +8184,6 @@ $("typePromptSendBtn").onclick = () => {
   sendTypeOnTv($("typePromptText").value, promptedFieldId);
   $("typePromptText").value = "";
   $("typePromptModal").classList.remove("open"); };
-$("ctlCloseBtn").onclick = () =>
-  $("controlModal").classList.remove("open");
-$("ctlLeaveBtn").onclick = () => {
-  $("controlModal").classList.remove("open"); leaveRoom(); };
-$("ctlQueueBtn").onclick = () => {
-  $("controlModal").classList.remove("open"); openTab("queue"); };
-$("ctlSettingsBtn").onclick = () => {
-  $("controlModal").classList.remove("open"); openTab("settings"); };
-$("ctlRestartBtn").onclick = () => sendCtlCmd({ cmd:"restart" });
-$("ctlBack10Btn").onclick = () => sendCtlCmd({ cmd:"seek", delta:-10 });
-$("ctlFwd10Btn").onclick = () => sendCtlCmd({ cmd:"seek", delta:10 });
-$("ctlPlayPauseBtn").onclick = () => sendCtlCmd({ cmd:"toggle" });
-$("ctlSkipBtn").onclick = () => sendCtlCmd({ cmd:"skip" });
-$("ctlVocalDownBtn").onclick = () => queuePercent("vocal", -5);
-$("ctlVocalUpBtn").onclick = () => queuePercent("vocal", 5);
-$("ctlVolumeDownBtn").onclick = () => queuePercent("volume", -5);
-$("ctlVolumeUpBtn").onclick = () => queuePercent("volume", 5);
-setIcon($("ctlVocalDownBtn"),"minus"); setIcon($("ctlVocalUpBtn"),"plus");
-setIcon($("ctlVolumeDownBtn"),"minus"); setIcon($("ctlVolumeUpBtn"),"plus");
 $("ctlJoinCancelBtn").onclick = closeJoinModal;
 $("ctlJoinBtn").onclick = joinCtl;
 for(const id of ["ctlHostInput","ctlCodeInput"])
@@ -8054,6 +8294,56 @@ function applyCtlCmd(raw){
     setVocalPercent(cmd.percent);
   } else if(cmd.cmd === "volume"){
     setVolumePercent(cmd.percent);
+  } else if(cmd.cmd === "lyrics-offset"){
+    nudgeOffset(cmd.deltaMs);
+  } else if(cmd.cmd === "highlight-mode"){
+    wordMode = !!cmd.word;
+    try { localStorage.setItem("ktv-highlight-word",
+      wordMode ? "1" : "0"); } catch(e){}
+    refreshHighlightBtn(); updateLyrics(true);
+  } else if(cmd.cmd === "roman"){
+    showRoman = !!cmd.show;
+    $("romanToggleBtn").classList.toggle("active", showRoman);
+    $("romanToggleBtn").setAttribute("aria-pressed", String(showRoman));
+    updateLyrics(true);
+  } else if(cmd.cmd === "script"){
+    lyricsScript = cmd.script;
+    try { localStorage.setItem("ktv-lyrics-script", lyricsScript); }
+    catch(e){}
+    refreshScriptBtn(); updateLyrics(true);
+  } else if(cmd.cmd === "key"){
+    keySemis = Math.max(-6, Math.min(6, keySemis + cmd.delta));
+    applyRate();
+  } else if(cmd.cmd === "qr"){
+    qrVisible = !!cmd.show;
+    $("qrToggleBtn").classList.toggle("active", qrVisible);
+    $("qrToggleBtn").setAttribute("aria-pressed", String(qrVisible));
+    refreshQr();
+  } else if(cmd.cmd === "yt-api-key"){
+    try {
+      if(cmd.key) localStorage.setItem("ktv-yt-api-key", cmd.key);
+      else localStorage.removeItem("ktv-yt-api-key");
+      $("ytApiKey").value = cmd.key;
+    } catch(e){}
+    toast("YouTube API key saved on host");
+  } else if(cmd.cmd === "sep-cancel"){
+    cancelSepBatch();
+  } else if(cmd.cmd === "host-player"){
+    openPlayer();
+  } else if(cmd.cmd === "watch-folder"){
+    if(bridge()?.pickWatchFolder) bridge().pickWatchFolder();
+  } else if(cmd.cmd === "open-search"){
+    openInBrave(cmd.query
+      ? "https://www.youtube.com/results?search_query=" +
+        encodeURIComponent(cmd.query)
+      : "https://www.youtube.com");
+  } else if(cmd.cmd === "update-check"){
+    checkForUpdates(false);
+  } else if(cmd.cmd === "host-update"){
+    updateTag = cmd.tag || "";
+    updateDownloadUrl = cmd.url;
+    toast("Downloading " + updateTag + " on host");
+    startUpdateDownload();
   }
   syncCompanion();
 }
@@ -8068,7 +8358,7 @@ setInterval(pollCtlCmds, 700);
 setInterval(() => { if(!window.__ctlJoined) refreshQr(); }, 5000);
 
 /* ---------- App updates (public GitHub repo, no token) ---------- */
-const APP_VERSION = "1.75", APP_VERSION_CODE = 76;
+const APP_VERSION = "1.76", APP_VERSION_CODE = 77;
 const UPDATE_REPO = "UK-BreadEnjoyer/freya-ktv";
 function cmpVer(a,b){ const pa=String(a).replace(/^v/,"").split(".").map(Number), pb=String(b).replace(/^v/,"").split(".").map(Number);
   for(let i=0;i<Math.max(pa.length,pb.length);i++){ const d=(pa[i]||0)-(pb[i]||0); if(d) return d; } return 0; }
@@ -8125,7 +8415,12 @@ async function checkForUpdates(auto){
   } else st.textContent += " (no APK asset on that release)";
   mirror();
 }
-$("checkUpdateBtn").onclick = () => checkForUpdates(false);
+$("checkUpdateBtn").onclick = () => {
+  if(window.__ctlJoined){
+    sendCtlCmd({ cmd:"update-check" });
+    toast("Checking for updates on host"); return; }
+  checkForUpdates(false);
+};
 $("versionsBtn").onclick = async () => {
   const list = $("versionList");
   if(!list.classList.contains("hidden")){
@@ -8160,6 +8455,11 @@ $("versionsBtn").onclick = async () => {
           ? "\nAndroid may block downgrades - if it does, " +
             "uninstall Freya KTV first, then install " + tag + "."
           : ""))) return;
+        if(window.__ctlJoined){
+          sendCtlCmd({ cmd:"host-update", tag,
+            url:b.dataset.versionUrl });
+          toast("Installing " + tag + " on host"); return;
+        }
         updateTag = tag;
         updateDownloadUrl = b.dataset.versionUrl;
         $("updateBannerText").textContent = "Downloading " + tag;
@@ -8202,6 +8502,17 @@ function focusables(){
   if(scope === $("tabView") && bar && bar.classList.contains("show") &&
      !els.includes(bar)) els.push(bar);
   return els
+    .filter(el => {
+      /* 1.76: closed side panel / modal buttons are NOT focusable.
+         D-pad right used to focus the off-screen queue panel and
+         scrollIntoView dragged it open with no way to close it. */
+      const panel = el.closest(".side-panel");
+      if(panel && !panel.classList.contains("open")) return false;
+      const modal = el.closest(".modal");
+      if(modal && !modal.classList.contains("open")) return false;
+      const tab = el.closest(".tab-panel");
+      if(tab && tab.classList.contains("hidden")) return false;
+      return true; })
     .filter(el => el.tabIndex >= 0)
     .filter(el => !el.classList.contains("card-edit-strip") &&
                   !el.classList.contains("q-action"))
@@ -8228,6 +8539,27 @@ window.__ktvRemoteKey = key => {
   const dir = { ArrowLeft:"left", ArrowRight:"right",
                 ArrowUp:"up", ArrowDown:"down" }[key];
   if(dir){
+    if(key === "ArrowUp" && $("player").classList.contains("open") &&
+       !document.querySelector(".side-panel.open") &&
+       !document.querySelector(".modal.open")){
+      const ae0 = document.activeElement;
+      const inControls = !!(ae0 && ae0.closest &&
+        (ae0.closest("#controls") || ae0.closest("#centreControls") ||
+         ae0.closest("#playerTop")));
+      const action = controlsUpAction(true,
+        $("player").classList.contains("controls-hidden"), inControls);
+      if(action === "hide"){
+        clearTimeout(hideTimer);
+        $("player").classList.add("controls-hidden");
+        if(ae0 && ae0.blur) ae0.blur();
+        return true;
+      }
+      if(action === "show"){
+        showControls();
+        setTimeout(() => $("playPauseBtn").focus(), 30);
+        return true;
+      }
+    }
     if($("player").classList.contains("open")) showControls();
     const ae = document.activeElement;
     if(ae && ae.id === "trimTimeline" &&

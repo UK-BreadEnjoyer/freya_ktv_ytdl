@@ -1959,6 +1959,54 @@ public class MainActivity extends Activity {
             switch (name) {
                 case "play": case "pause": case "toggle": case "skip":
                 case "restart": case "queue-clear":
+                case "sep-cancel": case "host-player":
+                case "watch-folder": case "update-check":
+                    return out;
+                case "lyrics-offset": {
+                    double d = payload.optDouble("deltaMs", 0);
+                    if (d == 0 || Math.abs(d) > 60000
+                            || Double.isNaN(d)) return null;
+                    out.put("deltaMs", Math.round(d));
+                    return out;
+                }
+                case "highlight-mode":
+                    out.put("word", payload.optBoolean("word"));
+                    return out;
+                case "roman": case "qr":
+                    out.put("show", payload.optBoolean("show"));
+                    return out;
+                case "script": {
+                    String script = payload.optString("script", "");
+                    if (!script.equals("original")
+                            && !script.equals("simplified")
+                            && !script.equals("traditional")) return null;
+                    out.put("script", script);
+                    return out;
+                }
+                case "key": {
+                    double d = payload.optDouble("delta", 0);
+                    if (d != 1 && d != -1) return null;
+                    out.put("delta", (int) d);
+                    return out;
+                }
+                case "yt-api-key":
+                    out.put("key", cap(payload.optString(
+                            "key", "").trim(), 200));
+                    return out;
+                case "host-update": {
+                    String url = payload.optString("url", "");
+                    if (!url.matches("https://github\\.com/"
+                            + "UK-BreadEnjoyer/freya-ktv/releases/"
+                            + "download/v[0-9.]+/freya-ktv-[0-9.]+"
+                            + "\\.apk")) return null;
+                    out.put("url", url);
+                    out.put("tag", cap(payload.optString(
+                            "tag", ""), 30));
+                    return out;
+                }
+                case "open-search":
+                    out.put("query", cap(payload.optString(
+                            "query", ""), 200));
                     return out;
                 case "queue-add": {
                     Object id = payload.opt("songId");

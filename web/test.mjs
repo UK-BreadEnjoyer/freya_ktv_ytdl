@@ -21,14 +21,14 @@ vm.runInNewContext(
   pure + "\n;Object.assign(this.__api, {parseLRC, parseFilename, detectLanguage," +
   "pickConfidentLyrics, spreadPlainLyrics, lyricsToLines, romanizeLine, romanizeKorean, fmtTime," +
   "isValidVideoId, parseYouTubeId, cleanYouTubeTitle, parseYouTubeTitle, isPlaceholderYtTitle, parseOEmbed, ytEmbedFallbackUrl," +
-  "normalizeYtResults, lyricsIndexAt, stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, audioRouting, centreCutGains, improvedCentreParams, echoGateGain, pairedYtId, pairedVideoTime, parseLinkSidecar, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, ktvLineState, sweepProgress, lineSweepProgress, stemWatchdogStuck, queueStemPriority, tileTheme, tileIcon, nextFocusIndex, isTvMode, mediaKeyAction, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES, stemJobAction, HOME_TILES, homeNav, artistLanguageCode, ARTIST_LANG_CHIPS, artistsForLanguage, queueNowPlaying, watchExclusionKeys, isWatchExcluded, addWatchExclusions, removeWatchExclusionForName, deletePlan, searchResultOrder, lyricLayoutPlan, splitLyricHalves, plainSepError, centreCutPlan, detectSongLanguage, providerLanguage, parseFetchedRoman, alignFetchedRoman, romanForLine, songCardPlan, highlightProgress, syllableSweepProgress, syllableTimingPlan, isBilibiliLink, isLegacyBiliSong, aiSeparationAutoEnabled, filterSongsByLanguage, cardEditReady, cardUpAction, queueMove, playerBarVisible, normalizeTrim, trimRange, trimClampTime, trimEnded, trimLyricTime, removeCurrentPlan, languageChips, extraLanguages, songLanguageChip, LANG_CHIP_MIN, SORT_CHIPS, nextSortState, sortSongs, openPlayerPlan, KB_LANGUAGES, KB_MODES, kbChoice, initialsForTitle, matchesInitials, matchesFullWord, echoGateGain2, analyseCentreMakeup, centreMakeupGain, simulateCentreCut, playerTilePlan, CTL_CMDS, ctlSongMeta, ctlState, ctlCmd, ctlQueueApply, ctlHostAddress, ctlJoinError, ctlSearchLibrary, SEP_METHODS, sepMethodChoice, sepMethodLabel, separationRequestPlan, autoSeparationPlan, separateAllPlan, sepBatchStatusText, aiStemsReady, stemMethodFromInfo, releaseList, canonicalArtist, artistVariants, artistAliasMatch, titleVariants, lyricsFreeQueries});",
+  "normalizeYtResults, lyricsIndexAt, stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, audioRouting, centreCutGains, improvedCentreParams, echoGateGain, pairedYtId, pairedVideoTime, parseLinkSidecar, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, ktvLineState, sweepProgress, lineSweepProgress, stemWatchdogStuck, queueStemPriority, tileTheme, tileIcon, nextFocusIndex, isTvMode, mediaKeyAction, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES, stemJobAction, HOME_TILES, homeNav, artistLanguageCode, ARTIST_LANG_CHIPS, artistsForLanguage, queueNowPlaying, watchExclusionKeys, isWatchExcluded, addWatchExclusions, removeWatchExclusionForName, deletePlan, searchResultOrder, lyricLayoutPlan, splitLyricHalves, plainSepError, centreCutPlan, detectSongLanguage, providerLanguage, parseFetchedRoman, alignFetchedRoman, romanForLine, songCardPlan, highlightProgress, syllableSweepProgress, syllableTimingPlan, isBilibiliLink, isLegacyBiliSong, aiSeparationAutoEnabled, filterSongsByLanguage, cardEditReady, cardUpAction, queueMove, playerBarVisible, normalizeTrim, trimRange, trimClampTime, trimEnded, trimLyricTime, removeCurrentPlan, languageChips, extraLanguages, songLanguageChip, LANG_CHIP_MIN, SORT_CHIPS, nextSortState, sortSongs, openPlayerPlan, KB_LANGUAGES, KB_MODES, kbChoice, initialsForTitle, matchesInitials, matchesFullWord, echoGateGain2, analyseCentreMakeup, centreMakeupGain, simulateCentreCut, playerTilePlan, percentToggle, controlsUpAction, CTL_CMDS, ctlSongMeta, ctlState, ctlCmd, ctlQueueApply, ctlHostAddress, ctlJoinError, ctlSearchLibrary, SEP_METHODS, sepMethodChoice, sepMethodLabel, separationRequestPlan, autoSeparationPlan, separateAllPlan, sepBatchStatusText, aiStemsReady, stemMethodFromInfo, releaseList, canonicalArtist, artistVariants, artistAliasMatch, titleVariants, lyricsFreeQueries});",
   { __api: api, URL }
 );
 const { parseLRC, parseFilename, detectLanguage, pickConfidentLyrics,
         spreadPlainLyrics, romanizeLine, romanizeKorean, isValidVideoId,
         parseYouTubeId, cleanYouTubeTitle, parseYouTubeTitle, isPlaceholderYtTitle,
         parseOEmbed, ytEmbedFallbackUrl, normalizeYtResults, lyricsIndexAt,
-        stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, audioRouting, centreCutGains, improvedCentreParams, echoGateGain, pairedYtId, pairedVideoTime, parseLinkSidecar, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, ktvLineState, sweepProgress, lineSweepProgress, stemWatchdogStuck, queueStemPriority, tileTheme, tileIcon, nextFocusIndex, isTvMode, mediaKeyAction, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES, stemJobAction, HOME_TILES, homeNav, artistLanguageCode, ARTIST_LANG_CHIPS, artistsForLanguage, queueNowPlaying, watchExclusionKeys, isWatchExcluded, addWatchExclusions, removeWatchExclusionForName, deletePlan, searchResultOrder, lyricLayoutPlan, splitLyricHalves, plainSepError, centreCutPlan, detectSongLanguage, providerLanguage, parseFetchedRoman, alignFetchedRoman, romanForLine, songCardPlan, highlightProgress, syllableSweepProgress, syllableTimingPlan, isBilibiliLink, isLegacyBiliSong, aiSeparationAutoEnabled, filterSongsByLanguage, cardEditReady, cardUpAction, queueMove, playerBarVisible, normalizeTrim, trimRange, trimClampTime, trimEnded, trimLyricTime, removeCurrentPlan, languageChips, extraLanguages, songLanguageChip, LANG_CHIP_MIN, SORT_CHIPS, nextSortState, sortSongs, openPlayerPlan, KB_LANGUAGES, KB_MODES, kbChoice, initialsForTitle, matchesInitials, matchesFullWord, echoGateGain2, analyseCentreMakeup, centreMakeupGain, simulateCentreCut, playerTilePlan, CTL_CMDS, ctlSongMeta, ctlState, ctlCmd, ctlQueueApply, ctlHostAddress, ctlJoinError, ctlSearchLibrary, SEP_METHODS, sepMethodChoice, sepMethodLabel, separationRequestPlan, autoSeparationPlan, separateAllPlan, sepBatchStatusText, aiStemsReady, stemMethodFromInfo, releaseList, canonicalArtist, artistVariants, artistAliasMatch, titleVariants, lyricsFreeQueries } = api;
+        stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, audioRouting, centreCutGains, improvedCentreParams, echoGateGain, pairedYtId, pairedVideoTime, parseLinkSidecar, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, ktvLineState, sweepProgress, lineSweepProgress, stemWatchdogStuck, queueStemPriority, tileTheme, tileIcon, nextFocusIndex, isTvMode, mediaKeyAction, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES, stemJobAction, HOME_TILES, homeNav, artistLanguageCode, ARTIST_LANG_CHIPS, artistsForLanguage, queueNowPlaying, watchExclusionKeys, isWatchExcluded, addWatchExclusions, removeWatchExclusionForName, deletePlan, searchResultOrder, lyricLayoutPlan, splitLyricHalves, plainSepError, centreCutPlan, detectSongLanguage, providerLanguage, parseFetchedRoman, alignFetchedRoman, romanForLine, songCardPlan, highlightProgress, syllableSweepProgress, syllableTimingPlan, isBilibiliLink, isLegacyBiliSong, aiSeparationAutoEnabled, filterSongsByLanguage, cardEditReady, cardUpAction, queueMove, playerBarVisible, normalizeTrim, trimRange, trimClampTime, trimEnded, trimLyricTime, removeCurrentPlan, languageChips, extraLanguages, songLanguageChip, LANG_CHIP_MIN, SORT_CHIPS, nextSortState, sortSongs, openPlayerPlan, KB_LANGUAGES, KB_MODES, kbChoice, initialsForTitle, matchesInitials, matchesFullWord, echoGateGain2, analyseCentreMakeup, centreMakeupGain, simulateCentreCut, playerTilePlan, percentToggle, controlsUpAction, CTL_CMDS, ctlSongMeta, ctlState, ctlCmd, ctlQueueApply, ctlHostAddress, ctlJoinError, ctlSearchLibrary, SEP_METHODS, sepMethodChoice, sepMethodLabel, separationRequestPlan, autoSeparationPlan, separateAllPlan, sepBatchStatusText, aiStemsReady, stemMethodFromInfo, releaseList, canonicalArtist, artistVariants, artistAliasMatch, titleVariants, lyricsFreeQueries } = api;
 let n = 0;
 const eq = (a, b, msg) => { assert.deepStrictEqual(JSON.parse(JSON.stringify(a)), b, msg); n++; };
 
@@ -183,7 +183,7 @@ assert.ok(html.includes("https://api.piped.private.coffee"),
           "proven search instance present"); n++;
 assert.ok(html.includes('"https://com.cameron.ktvhost"'),
           "embed loads from app-ID origin"); n++;
-assert.ok(html.includes('APP_VERSION = "1.75"'), "version label current"); n++;
+assert.ok(html.includes('APP_VERSION = "1.76"'), "version label current"); n++;
 const embedPage = readFileSync(join(here, "yt-embed.html"), "utf8");
 assert.ok(embedPage.includes('APP_ORIGIN'), "embed sets origin identity"); n++;
 assert.ok(!/attempt === 2[\\s\\S]{0,80}plainFallback/.test(embedPage),
@@ -917,11 +917,11 @@ eq(ARTIST_LANG_CHIPS, ["All","CN","HK","KR","JP","EN","Other"]);
             html.includes("runYtSearch(q)"), "live search as typing"); n++;
 }
 // Version strings
-assert.ok(html.includes("v1.75") && html.includes('APP_VERSION = "1.75"') &&
-          html.includes("APP_VERSION_CODE = 76"), "1.75 version strings"); n++;
+assert.ok(html.includes("v1.76") && html.includes('APP_VERSION = "1.76"') &&
+          html.includes("APP_VERSION_CODE = 77"), "1.76 version strings"); n++;
 const gradle152 = readFileSync(join(here, "../android/app/build.gradle"), "utf8");
-assert.ok(gradle152.includes("versionCode 76") &&
-          gradle152.includes('versionName "1.75"'), "gradle 1.75 vc76"); n++;
+assert.ok(gradle152.includes("versionCode 77") &&
+          gradle152.includes('versionName "1.76"'), "gradle 1.76 vc77"); n++;
 console.log("1.53 batch: " + n + " assertions total");
 
 // 1.53 centre cut: p=1 identity, p=0 side only, routing modes.
@@ -1399,7 +1399,7 @@ console.log("1.65 tests ok, " + n + " assertions total");
   eq(matchesFullWord({title:"Bohemian Rhapsody",artist:"Queen"},"queen bohemian","english",roman66),true);
   eq(kbChoice("jyutping","qwerty"),{lang:"jyutping",mode:"qwerty"});
   eq(kbChoice("x","y"),{lang:"pinyin",mode:"initials"});
-  eq(KB_MODES.map(m=>m.id),["initials","qwerty","native"]);
+  eq(KB_MODES.map(m=>m.id),["initials","qwerty"]);
   assert.ok(html.includes('id="kbLangRow"')&&html.includes('id="kbModeRow"')&&html.includes('id="kbKeys"'),"keyboard UI");n++;
   assert.ok(html.includes("ktv-kb-mode"),"keyboard mode remembered");n++;
   assert.ok(html.includes('id="editChooseLyrics"')&&html.includes('id="chooseLyricsBtn"'),"Choose lyrics buttons");n++;
@@ -1765,8 +1765,8 @@ console.log("stem badge tests ok, " + n + " assertions total");
             html.includes("openPlayer blocked") ||
             html.includes('joined? "Leave room"'),
             "Player tile Leave room, no accidental host"); n++;
-  assert.ok(html.includes('joined? "Control"'),
-            "home Player tile becomes Control"); n++;
+  assert.ok(html.includes("controlBoxHtml()"),
+            "home Player tile becomes Control box"); n++;
   eq(ctlCmd({cmd:"song-edit", songId:"a", title:" 新歌 ",
      artist:"歌手", language:"Cantonese",
      pairedYtId:"abcdefghijk", trimStart:5, trimEnd:200}),
@@ -1899,13 +1899,9 @@ console.log("1.72 naming tests ok, " + n + " assertions total");
   eq(ctlCmd({cmd:"seek", delta:-10}), {cmd:"seek", delta:-10});
   eq(ctlCmd({cmd:"seek", delta:0}), null);
   eq(ctlCmd({cmd:"seek", delta:9999}), null);
-  for(const id of ["disconnectBtn","controlModal","ctlPlayPauseBtn",
-      "ctlBack10Btn","ctlFwd10Btn","ctlRestartBtn","ctlSkipBtn",
-      "ctlQueueBtn","ctlSettingsBtn","ctlLeaveBtn","ctlManualIp"])
+  for(const id of ["disconnectBtn","ctlManualIp"])
     assert.ok(html.includes('id="' + id + '"'), "control " + id), n++;
-  assert.ok(html.includes('joined? "Control"') &&
-            html.includes("openControl()") &&
-            !html.includes('joined? "Leave room"'),
+  assert.ok(!html.includes('joined? "Leave room"'),
             "Control tile same spot as Player"); n++;
   assert.ok(html.includes('$("disconnectBtn").onclick = leaveRoom'),
             "Disconnect top-right leaves room"); n++;
@@ -1943,7 +1939,7 @@ console.log("1.73 control/discovery tests ok, " + n + " assertions total");
     value:"paomo"}});
   eq(stF2.focusedField.value, "paomo");
   eq(ctlState({}).focusedField, null);
-  for(const id of ["ctlTypeText","ctlTypeSendBtn","settingsTypeText",
+  for(const id of ["settingsTypeText",
       "settingsTypeSendBtn","typePromptModal","typePromptText",
       "typePromptSendBtn"])
     assert.ok(html.includes('id="' + id + '"'), "type " + id), n++;
@@ -1973,3 +1969,97 @@ console.log("1.74 remote keyboard tests ok, " + n + " assertions total");
     "workflow syncs web assets before build"); n++;
 }
 console.log("1.75 assets tests ok, " + n + " assertions total");
+
+// 1.76 queue trap, inline Control box, host settings, no Characters.
+{
+  // Queue panel only from Queue button: closed panels unfocusable.
+  assert.ok(html.includes(".side-panel{visibility:hidden"),
+            "closed side panel hidden"); n++;
+  assert.ok(html.includes('el.closest(".side-panel")') &&
+            html.includes('!panel.classList.contains("open")'),
+            "closed panel buttons excluded from D-pad focus"); n++;
+  assert.ok(html.includes('el.closest(".modal")'),
+            "closed modal buttons excluded from D-pad focus"); n++;
+  // Inline control box, box is not a button, no modal.
+  assert.ok(!html.includes('id="controlModal"'), "control modal gone"); n++;
+  assert.ok(html.includes('data-control-box="1"') &&
+            html.includes("controlBoxHtml()") &&
+            html.includes("bindControlBox(grid)"),
+            "inline control box on home"); n++;
+  for(const act of ["restart","back10","toggle","fwd10","skip",
+      "vocal-down","vocal-up","vocal-toggle","volume-down",
+      "volume-up","volume-toggle","offset-down","offset-up",
+      "line-mode","roman","script","key-down","key-up","qr",
+      "queue","settings","type"])
+    assert.ok(html.includes('"' + act + '"'), "ctl act " + act), n++;
+  // Percentage tap mute/unmute.
+  eq(percentToggle(5, 100), {percent:0, last:5});
+  eq(percentToggle(0, 5), {percent:5, last:5});
+  eq(percentToggle(0, 0), {percent:90, last:90});
+  for(const id of ["queueVocalBox","queueVolumeBox","barVolumeBox",
+      "vocalBox","volumeBox"])
+    assert.ok(html.includes('id="' + id + '"'), "pct box " + id), n++;
+  // Up toggles player controls.
+  eq(controlsUpAction(true, false, false), "hide");
+  eq(controlsUpAction(true, true, false), "show");
+  eq(controlsUpAction(true, false, true), "focus");
+  eq(controlsUpAction(false, false, false), "focus");
+  assert.ok(html.includes("controlsUpAction(true,"),
+            "remote Up toggles controls"); n++;
+  // One-line menu labels.
+  assert.ok(html.includes(".home-tile .tile-label{white-space:nowrap"),
+            "home labels one line"); n++;
+  assert.ok(html.includes("#controls{flex-wrap:nowrap"),
+            "player bar one line"); n++;
+  // YouTube recommendations covered on pause/end, rel=0 kept.
+  assert.ok(html.includes('id="ytCover"'), "yt cover present"); n++;
+  assert.ok(html.includes('$("ytCover").classList.toggle("show", !ytPlaying)'),
+            "yt cover on pause"); n++;
+  // Host settings commands validated.
+  eq(ctlCmd({cmd:"lyrics-offset", deltaMs:100}),
+     {cmd:"lyrics-offset", deltaMs:100});
+  eq(ctlCmd({cmd:"lyrics-offset", deltaMs:0}), null);
+  eq(ctlCmd({cmd:"highlight-mode", word:false}),
+     {cmd:"highlight-mode", word:false});
+  eq(ctlCmd({cmd:"roman", show:true}), {cmd:"roman", show:true});
+  eq(ctlCmd({cmd:"script", script:"simplified"}),
+     {cmd:"script", script:"simplified"});
+  eq(ctlCmd({cmd:"script", script:"x"}), null);
+  eq(ctlCmd({cmd:"key", delta:1}), {cmd:"key", delta:1});
+  eq(ctlCmd({cmd:"key", delta:2}), null);
+  eq(ctlCmd({cmd:"qr", show:false}), {cmd:"qr", show:false});
+  eq(ctlCmd({cmd:"sep-cancel"}), {cmd:"sep-cancel"});
+  eq(ctlCmd({cmd:"host-player"}), {cmd:"host-player"});
+  eq(ctlCmd({cmd:"host-update", tag:"v1.75",
+     url:"https://github.com/UK-BreadEnjoyer/freya-ktv/releases/download/v1.75/freya-ktv-1.75.apk"}).tag,
+     "v1.75");
+  eq(ctlCmd({cmd:"host-update", tag:"x",
+     url:"https://evil.example/freya-ktv-1.75.apk"}), null);
+  const stS = ctlState({wordMode:false, showRoman:false,
+    lyricsScript:"traditional", keySemis:3, qrVisible:false,
+    lyricsOffsetMs:-200});
+  eq(stS.wordMode, false); eq(stS.showRoman, false);
+  eq(stS.lyricsScript, "traditional"); eq(stS.keySemis, 3);
+  eq(stS.qrVisible, false); eq(stS.lyricsOffsetMs, -200);
+  for(const frag of ['cmd:"watch-folder"', 'cmd:"yt-api-key"',
+      'cmd:"sep-cancel"', 'cmd:"host-player"', 'cmd:"host-update"',
+      'cmd:"update-check"', 'cmd:"open-search"'])
+    assert.ok(html.includes(frag), "host setting " + frag), n++;
+  const mainJava = readFileSync(join(here,
+    "../android/app/src/main/java/com/cameron/ktvhost/MainActivity.java"),
+    "utf8");
+  for(const frag of ['"lyrics-offset"', '"highlight-mode"', '"roman"',
+      '"script"', '"key"', '"qr"', '"yt-api-key"', '"sep-cancel"',
+      '"host-player"', '"host-update"', '"update-check"',
+      '"watch-folder"', '"open-search"'])
+    assert.ok(mainJava.includes(frag), "native " + frag), n++;
+  // Characters keyboard mode removed; stored value falls back.
+  eq(KB_MODES.map(m => m.id), ["initials", "qwerty"]);
+  eq(kbChoice("pinyin", "native"), {lang:"pinyin", mode:"initials"});
+  assert.ok(!html.includes('label:"Characters"'),
+            "Characters option gone"); n++;
+  assert.ok(html.includes('id="kbHideBtn"') &&
+            html.includes('aria-label="Hide keyboard"'),
+            "icon-only hide keyboard button"); n++;
+}
+console.log("1.76 control/host-settings tests ok, " + n + " assertions total");
