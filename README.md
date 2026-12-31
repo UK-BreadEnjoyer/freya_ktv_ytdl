@@ -243,3 +243,20 @@ stems with no recorded method count as AI (pre-DSP); DSP/centre/
 in-progress songs get no badge. Updates live when separation or a
 Separate-all batch finishes (cache cleared on stem progress/prune,
 cards/queue/catalogue/controller state re-rendered).
+
+## 1.71 — No Bilibili, read-only trim seconds
+- Bilibili removed: no search source, embed/player, paired picture,
+  guest or controller Bilibili. YouTube only; a pasted Bilibili link
+  gets a plain "YouTube link only" status. A local song that had a
+  paired Bilibili picture plays its local audio with no picture; a
+  legacy Bilibili-only song toasts and skips instead of crashing.
+- Song settings: "Video offset seconds" field removed (stored offset
+  data left harmless). Trim Start/End seconds are read-only outputs
+  (tabindex -1, skipped by D-pad focus) — only the Start/End trim
+  flags edit trim; Clear trim stays.
+- Controller mode: Player tab/panel and Open player removed; that
+  spot is Leave room (disconnects to local). Home Player tile also
+  becomes Leave room while joined and the Open-player bar hides, so
+  a controller cannot start the local player. Transport/vocal/volume
+  controls live in the controller Queue panel. Host/local Player
+  unchanged.

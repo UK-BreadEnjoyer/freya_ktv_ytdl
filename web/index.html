@@ -465,12 +465,6 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
 #controls #romanToggleBtn::after{display:none!important;content:none!important}
 /* Search bar with source dropdown inside right side */
 .search-wrap{position:relative}
-.search-wrap #search{padding-right:168px}
-#searchSource{position:absolute;right:8px;top:50%;transform:translateY(-50%);
-  height:calc(100% - 16px);border-radius:12px;font-weight:900;font-size:1.05rem;
-  background:rgba(255,122,0,.16);border:2px solid var(--orange);color:#fff;padding:0 12px}
-#biliFrame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;display:none}
-#biliFrame.show{display:block}
 .song-settings-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .trim-box{margin-top:16px}
 .trim-box h3{margin:0 0 8px;color:var(--orange2);text-transform:uppercase;letter-spacing:.1em;font-size:.9rem}
@@ -482,7 +476,7 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
 .trim-flag.active{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--orange)}
 .trim-fields{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;align-items:end}
 .trim-fields label{display:flex;flex-direction:column;gap:4px;font-weight:700}
-.trim-fields input{width:110px}
+.trim-fields output{width:110px;padding:12px;border:2px solid var(--line);border-radius:12px;background:rgba(255,255,255,.04);font-weight:800}
 /* 1.64 home: player block two tiles wide, bottom middle;
    Add tile overlapping link/import icons, same size */
 .home-tile.wide{grid-column:span 2}
@@ -528,19 +522,12 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
 .ctl-join input{font-size:1.35rem;padding:16px 18px;border-radius:16px;width:100%}
 #ctlJoinStatus,#ctlSearchStatus{color:var(--muted);min-height:1.2em;margin:10px 0}
 .ctl-search-wrap{position:relative}
-.ctl-search-wrap input{width:100%;font-size:1.35rem;padding:16px 168px 16px 18px;border-radius:16px}
-#ctlSearchSource{position:absolute;right:8px;top:50%;transform:translateY(-50%);height:calc(100% - 16px);border-radius:12px;font-weight:900;font-size:1.05rem;background:rgba(255,122,0,.16);border:2px solid var(--orange);color:#fff;padding:0 12px}
+.ctl-search-wrap input{width:100%;font-size:1.35rem;padding:16px 18px;border-radius:16px}
 .ctl-now{border:2px solid var(--orange);border-radius:18px;padding:16px;margin-bottom:18px;background:rgba(255,122,0,.1)}
 .ctl-now .now-label{color:var(--orange2);font-weight:900;letter-spacing:.12em;font-size:.85rem}
 .ctl-now b{display:block;font-size:1.5rem;margin-top:4px}
 .ctl-now span{color:var(--muted)}
 .ctl-q-btn{min-width:52px;min-height:52px;font-size:1.25rem;font-weight:900}
-.ctl-player-title{font-size:clamp(1.6rem,4vw,2.6rem);font-weight:900;line-height:1.15}
-.ctl-player-artist{color:var(--muted);font-size:1.2rem;font-weight:700;margin-top:4px}
-.ctl-position{color:var(--orange2);font-weight:900;font-size:1.2rem;margin:14px 0}
-.ctl-lyrics{margin:18px 0;display:flex;flex-direction:column;gap:8px}
-.ctl-line{color:var(--muted);font-size:clamp(1.1rem,2.6vw,1.7rem);font-weight:700;line-height:1.3}
-.ctl-line.cur{color:#fff;font-size:clamp(1.5rem,3.6vw,2.4rem);font-weight:900;text-shadow:0 2px 10px rgba(0,0,0,.7)}
 .ctl-transport{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0}
 .ctl-steppers{display:flex;flex-wrap:wrap;gap:28px;margin:18px 0}
 .ctl-stepper{display:flex;align-items:center;gap:8px}
@@ -550,7 +537,7 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
 </head>
 <body>
 <header>
-  <h1>FREYA <span>KTV</span> <small style="color:var(--muted);font-size:.95rem">v1.70</small></h1>
+  <h1>FREYA <span>KTV</span> <small style="color:var(--muted);font-size:.95rem">v1.71</small></h1>
   <button class="btn" id="checkUpdateBtn" type="button">Check for updates</button>
   <span id="updateStatus" role="status" style="color:var(--muted)"></span>
   <span id="updateAction"></span>
@@ -582,8 +569,7 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
       <div class="library-slot"></div>
     </section>
     <section class="tab-panel" data-tab-panel="search">
-      <div class="search-wrap"><input id="search" type="search" placeholder="Search songs" aria-label="Search songs" autocomplete="off">
-      <select id="searchSource" aria-label="Search source"><option value="youtube">YouTube</option><option value="bilibili">Bilibili</option></select></div>
+      <div class="search-wrap"><input id="search" type="search" placeholder="Search songs" aria-label="Search songs" autocomplete="off"></div>
       <div id="initialsBox" aria-label="Keyboard">
 <div class="kb-row" id="kbLangRow"></div>
 <div class="kb-row" id="kbModeRow"></div>
@@ -593,7 +579,7 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
 <div class="lang-chips-slot" style="margin-top:14px"></div>
       <h3>Library</h3>
       <div class="library-slot"></div>
-      <h3 id="searchSourceTitle">YouTube</h3>
+      <h3>YouTube</h3>
       <div id="ytStatus" role="status"></div>
       <div id="ytResults"></div>
     </section>
@@ -601,7 +587,7 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
       <h3>Link</h3>
       <div class="toolbar">
         <label class="grow">Link
-          <input id="ytLink" type="url" placeholder="YouTube or Bilibili link">
+          <input id="ytLink" type="url" placeholder="YouTube link">
         </label>
         <button class="btn big-action" id="ytAddLinkBtn" type="button">Add to queue</button>
       </div>
@@ -638,7 +624,7 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
         <div class="toolbar">
           <span id="roomInfo" role="status" style="font-weight:800"></span>
           <button class="btn big-action" id="settingsJoinRoomBtn" type="button">Join room</button>
-          <button class="ghost big-action hidden" id="settingsDisconnectBtn" type="button">Disconnect</button>
+          <button class="ghost big-action hidden" id="settingsDisconnectBtn" type="button">Leave room</button>
         </div>
       </div>
       <div class="settings-group">
@@ -700,7 +686,6 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
   <video id="media" playsinline></video>
   <iframe id="ytFrame" title="YouTube player" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
     allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
-  <iframe id="biliFrame" title="Bilibili player" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
   <div id="playerShade"></div>
   <div id="nowPlaying"><b id="npTitle"></b><span id="npArtist"></span></div>
   <div id="nextBanner"><span class="track" id="nextBannerText"></span></div>
@@ -839,14 +824,14 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
     <button class="ghost" id="ctlBackBtn" type="button">&#8592; Back</button>
     <h2>Controller</h2>
     <span id="ctlRoomLabel"></span>
-    <button class="ghost hidden" id="ctlDisconnectBtn" type="button">Disconnect</button>
+    <button class="ghost hidden" id="ctlDisconnectBtn" type="button">Leave room</button>
   </div>
   <div id="ctlTabs">
     <button class="ctl-tab" type="button" data-ctl-tab="all">All songs</button>
     <button class="ctl-tab" type="button" data-ctl-tab="search">Search songs</button>
     <button class="ctl-tab" type="button" data-ctl-tab="artists">Artists</button>
     <button class="ctl-tab" type="button" data-ctl-tab="queue">Queue</button>
-    <button class="ctl-tab" type="button" data-ctl-tab="player">Player</button>
+    <button class="ctl-tab" id="ctlLeaveRoomBtn" type="button">Leave room</button>
   </div>
   <div id="ctlBody">
     <section class="ctl-panel" data-ctl-panel="join">
@@ -869,32 +854,19 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
       <div class="ctl-grid" id="ctlArtistSongs"></div>
     </section>
     <section class="ctl-panel" data-ctl-panel="search">
-      <div class="ctl-search-wrap"><input id="ctlSearch" type="search" placeholder="Search songs" aria-label="Search songs" autocomplete="off">
-      <select id="ctlSearchSource" aria-label="Search source"><option value="youtube">YouTube</option><option value="bilibili">Bilibili</option></select></div>
+      <div class="ctl-search-wrap"><input id="ctlSearch" type="search" placeholder="Search songs" aria-label="Search songs" autocomplete="off"></div>
       <h3>Library</h3>
       <div class="ctl-grid" id="ctlSearchLibrary"></div>
-      <h3 id="ctlStreamTitle">YouTube</h3>
+      <h3>YouTube</h3>
       <div id="ctlSearchStatus" role="status"></div>
       <div class="ctl-grid" id="ctlSearchStream"></div>
     </section>
     <section class="ctl-panel" data-ctl-panel="queue">
       <div id="ctlQueueNow"></div>
-      <h3>Up next</h3>
-      <div id="ctlQueueList"></div>
-      <div class="modal-actions" style="justify-content:flex-start">
-        <button class="ghost big-action" id="ctlClearQueueBtn" type="button">Clear</button>
-      </div>
-    </section>
-    <section class="ctl-panel" data-ctl-panel="player">
-      <div class="ctl-player-title" id="ctlNpTitle"></div>
-      <div class="ctl-player-artist" id="ctlNpArtist"></div>
-      <div class="ctl-lyrics" id="ctlLyrics"></div>
-      <div class="ctl-position" id="ctlPosition"></div>
       <div class="ctl-transport">
         <button class="ghost big-action" id="ctlRestartBtn" type="button">Restart</button>
         <button class="btn big-action" id="ctlPlayPauseBtn" type="button">Play</button>
         <button class="ghost big-action" id="ctlSkipBtn" type="button">Next</button>
-        <button class="ghost big-action" id="ctlOpenPlayerBtn" type="button">Open player</button>
       </div>
       <div class="ctl-steppers">
         <div class="ctl-stepper" aria-label="Vocal volume">
@@ -911,7 +883,10 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
         </div>
       </div>
       <h3>Up next</h3>
-      <div id="ctlPlayerQueue"></div>
+      <div id="ctlQueueList"></div>
+      <div class="modal-actions" style="justify-content:flex-start">
+        <button class="ghost big-action" id="ctlClearQueueBtn" type="button">Clear</button>
+      </div>
     </section>
   </div>
 </div>
@@ -978,8 +953,7 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
         <option>Mandarin</option><option>Cantonese</option><option>Japanese</option>
         <option>Korean</option><option>English</option><option>Other</option>
       </select></label>
-      <label>Video link (picture only)<input id="editYtLink" type="text" autocomplete="off" placeholder="YouTube or Bilibili link, or leave blank"></label>
-      <label>Video offset seconds<input id="editYtOffset" type="number" step="0.5" autocomplete="off"></label>
+      <label>Video link (picture only)<input id="editYtLink" type="text" autocomplete="off" placeholder="YouTube link, or leave blank"></label>
     </div>
     <div class="trim-box">
       <h3>Trim</h3>
@@ -989,8 +963,8 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
         <button type="button" class="trim-flag end" id="trimEndFlag">End</button>
       </div>
       <div class="trim-fields">
-        <label>Start seconds<input id="trimStartInput" type="number" min="0" step="1" autocomplete="off"></label>
-        <label>End seconds<input id="trimEndInput" type="number" min="0" step="1" autocomplete="off"></label>
+        <label>Start seconds<output id="trimStartInput" tabindex="-1" aria-readonly="true">0</output></label>
+        <label>End seconds<output id="trimEndInput" tabindex="-1" aria-readonly="true">0</output></label>
         <button class="ghost" id="trimClear" type="button">Clear trim</button>
       </div>
     </div>
@@ -1954,7 +1928,7 @@ function plainSepError(msg){
    they engage exactly like local songs. */
 function centreCutPlan(song, percent, stemsConfirmed){
   if(!song || song.source === "youtube" ||
-     song.source === "bilibili" || percent >= 100 ||
+     percent >= 100 ||
      stemsConfirmed)
     return { engage:false, route:"none" };
   const name = String(song.fileName || "").toLowerCase();
@@ -2202,7 +2176,7 @@ function mediaKeyAction(key){
 }
 
 /* ---- 1.59: song language, fetched romanisation, cards,
-   highlight modes, syllable timing, Bilibili ---- */
+   highlight modes, syllable timing ---- */
 /* Language from ALL signals, not script alone (Cameron: a
    Cantonese song has Chinese characters but is not Mandarin).
    Signals: provider language, Cantonese-only characters/words,
@@ -2386,8 +2360,6 @@ function stemMethodFromInfo(info){
 function songCardPlan(song, stem){
   const ytId = song && song.source === "youtube" ? song.youtubeId
     : pairedYtId(song);
-  const biliId = song && song.source === "bilibili" ? song.bilibiliId
-    : (song && song.pairedBiliId) || "";
   const image = (song && song.artwork) ||
     (ytId ? ytThumb(ytId) : "") ||
     (song && song.thumbnail) || "";
@@ -2510,43 +2482,15 @@ function syllableTimingPlan(env, hopSec, lines, unitCounts, offsetSec, scale){
       lineEnd: Math.round((voiceEnd*sc+off)*1000)/1000 };
   });
 }
-/* ---- Bilibili (official embed only; no downloading) ---- */
-function isValidBvid(id){ return /^BV[0-9A-Za-z]{10}$/.test(String(id||"")); }
-function parseBilibiliId(input){
-  const s = String(input || "").trim();
-  if(isValidBvid(s)) return s;
-  const m = s.match(/(?:bilibili\.com\/video\/|player\.bilibili\.com\/player\.html\?[^#]*bvid=)(BV[0-9A-Za-z]{10})/);
-  return m && isValidBvid(m[1]) ? m[1] : "";
+/* Legacy Bilibili links (removed 1.71): detected only so they
+   can be refused plainly / ignored. No Bilibili search or player.
+   A local song that had a paired Bilibili picture keeps playing
+   its local audio with no picture. */
+function isBilibiliLink(input){
+  return /bilibili\.com\/video\/BV[0-9A-Za-z]{10}/.test(String(input || ""));
 }
-function bilibiliEmbedUrl(bvid, startSec, muted, autoplay){
-  return "https://player.bilibili.com/player.html?bvid=" +
-    encodeURIComponent(bvid) + "&page=1&high_quality=1&danmaku=0&subtitle=0" +
-    "&autoplay=" + (autoplay === false ? "0" : "1") +
-    (muted ? "&muted=1" : "") +
-    (startSec > 0 ? "&t=" + Math.floor(startSec) : "");
-}
-/* Bilibili embed has no position API, so we keep our own clock
-   (Cameron: "we can do that ourselves anyway"): base position +
-   elapsed while playing; pause freezes, seek rebases. Drift is
-   corrected with tap-line / offset like any other song. */
-function embedClockTime(clock, nowMs){
-  if(!clock) return 0;
-  return Math.max(0, (clock.baseSec || 0) +
-    (clock.playing && clock.startedAtMs
-      ? (nowMs - clock.startedAtMs) / 1000 : 0));
-}
-function embedClockPause(clock, nowMs){
-  return { baseSec: embedClockTime(clock, nowMs),
-           startedAtMs: 0, playing: false };
-}
-function embedClockPlay(clock, nowMs){
-  return { baseSec: embedClockTime(clock, nowMs),
-           startedAtMs: nowMs, playing: true };
-}
-function embedClockSeek(clock, sec, nowMs){
-  return { baseSec: Math.max(0, sec || 0),
-           startedAtMs: clock && clock.playing ? nowMs : 0,
-           playing: !!(clock && clock.playing) };
+function isLegacyBiliSong(song){
+  return !!(song && song.source === "bilibili" && song.bilibiliId);
 }
 /* AI separation auto-run: OFF unless Cameron turns it on in
    Settings (1.59 - stuck at 6%, centre cut is the method).
@@ -2612,39 +2556,6 @@ function sepBatchStatusText(batch){
   return "Separated " + batch.done + " of " + batch.total +
     skipped + failed;
 }
-function parseBilibiliDuration(d){
-  if(typeof d === "number") return d;
-  const parts = String(d || "").split(":").map(Number);
-  if(parts.some(isNaN)) return 0;
-  return parts.reduce((a,v) => a*60 + v, 0);
-}
-function normalizeBilibiliResults(data){
-  const root = data && data.data ? data.data : data;
-  let items = root && Array.isArray(root.result) ? root.result : [];
-  // search/all/v2 nests by type
-  if(items.length && items[0] && Array.isArray(items[0].data))
-    items = items.filter(x => x.result_type === "video" || x.type === "video")
-                 .flatMap(x => x.data || []);
-  const out = [], seen = new Set();
-  for(const it of items){
-    const bvid = it && it.bvid;
-    if(!isValidBvid(bvid) || seen.has(bvid)) continue;
-    seen.add(bvid);
-    const title = String(it.title || "").replace(/<[^>]*>/g, "").trim();
-    if(!title) continue;
-    let pic = String(it.pic || "");
-    if(pic.startsWith("//")) pic = "https:" + pic;
-    out.push({ source:"bilibili", bilibiliId:bvid, videoId:bvid, title,
-      channel:String(it.author || "").trim(),
-      duration:parseBilibiliDuration(it.duration), thumbnail:pic });
-    if(out.length >= 20) break;
-  }
-  return out;
-}
-function searchSourceChoice(stored){
-  return stored === "bilibili" ? "bilibili" : "youtube";
-}
-
 /* ---- 1.66 initials search ---- */
 const KB_LANGUAGES = [
 { id:"english", label:"English"}, { id:"pinyin", label:"Pinyin"},
@@ -2820,7 +2731,7 @@ sub:song.artist || ""};
    the current song's timed lyric lines. */
 const CTL_CMDS = ["queue-add","queue-stream","queue-remove",
   "queue-move","queue-clear","play","pause","toggle","skip",
-  "restart","open-player","vocal","volume"];
+  "restart","vocal","volume"];
 function ctlPercent(v, fallback){
   const n = v == null ? fallback : Number(v);
   return stepPercent(isFinite(n) ? n : fallback, 0);
@@ -2853,7 +2764,6 @@ function ctlState(input){
     positionSec, durationSec,
     vocalPercent:ctlPercent(x.vocalPercent, 100),
     volumePercent:ctlPercent(x.volumePercent, 90),
-    searchSource:x.searchSource === "bilibili" ? "bilibili" : "youtube",
     lyrics:{ songId:cur ? cur.id : "",
       lineIndex:cur && Number.isInteger(x.lyricLineIndex)
         ? x.lyricLineIndex : -1,
@@ -2874,16 +2784,11 @@ function ctlCmd(raw){
     if(!id || id.length > 200) return null;
     out.songId = id;
   } else if(cmd === "queue-stream"){
-    const yt = raw.youtube, bb = raw.bilibili;
+    const yt = raw.youtube;
     if(yt && isValidVideoId(yt.videoId))
       out.youtube = { videoId:yt.videoId,
         title:capS(yt.title, 200), channel:capS(yt.channel, 100),
         duration:Math.max(0, Math.round(Number(yt.duration) || 0)) };
-    else if(bb && isValidBvid(bb.bilibiliId))
-      out.bilibili = { bilibiliId:bb.bilibiliId,
-        title:capS(bb.title, 200), channel:capS(bb.channel, 100),
-        duration:Math.max(0, Math.round(Number(bb.duration) || 0)),
-        thumbnail:capS(bb.thumbnail, 500) };
     else return null;
   } else if(cmd === "queue-remove"){
     if(!Number.isInteger(raw.index) || raw.index < 0 ||
@@ -2989,19 +2894,12 @@ let lyricsLines = [];      // [{time,text,roman}]
 let lyricsSongId = null;
 let showRoman = true, wordMode = true, qrVisible = true;
 try { wordMode = localStorage.getItem("ktv-highlight-word") !== "0"; } catch(e){}
-let searchSource = "youtube";
-try { searchSource = searchSourceChoice(
-  localStorage.getItem("ktv-search-source")); } catch(e){}
 let aiSepAuto = false;
 try { aiSepAuto = aiSeparationAutoEnabled(
   localStorage.getItem("ktv-ai-separation")); } catch(e){}
 let sepMethod = "centre";
 try { sepMethod = sepMethodChoice(
   localStorage.getItem("ktv-sep-method")); } catch(e){}
-/* Bilibili embed state: own clock (no position API). */
-let biliClock = { baseSec:0, startedAtMs:0, playing:false };
-let biliDuration = 0, biliEndedFor = null, biliPaired = false,
-    biliClockPending = false;
 let lyricsScript = "original"; // original | simplified | traditional
 try { lyricsScript = localStorage.getItem("ktv-lyrics-script") || "original"; } catch(e){}
 /* Single source of truth for vocals: vocalPercent (singer volume).
@@ -3139,7 +3037,6 @@ function serverInfo(){
   return { url: location.href.split("#")[0], code: "" };
 }
 function syncCatalogue(){
-  try { bridge()?.setSearchSource?.(searchSource); } catch(e){}
   try {
     bridge()?.setCatalogue?.(JSON.stringify(songs.filter(s => !isOnlineSong(s)).map(s => ({
       id: s.id, title: s.title, artist: s.artist, language: s.language,
@@ -3166,7 +3063,7 @@ function syncCompanion(){
       queue:queue.map(id => withBadge(byId(id))),
       current:withBadge(cur),
       playing, positionSec, durationSec,
-      vocalPercent, volumePercent, searchSource,
+      vocalPercent, volumePercent,
       lyricsLines:(cur && lyricsSongId === cur.id) ? lyricsLines : [],
       lyricLineIndex:cur ? lastLineIdx : -1 })));
   } catch(e){}
@@ -3199,15 +3096,6 @@ function pollRequests(){
         queue.push(song.id); saveQueue(); renderQueue(); maybeAutoPlay();
         toast((r.name ? r.name + " added: " : "Guest added: ") + song.title);
         ensureLyrics(song); autoSeparate(song);
-      });
-      continue;
-    }
-    if(r.bilibili && isValidBvid(r.bilibili.bilibiliId)){
-      ensureBiliSong(r.bilibili).then(song => {
-        if(!song) return;
-        queue.push(song.id); saveQueue(); renderQueue(); maybeAutoPlay();
-        toast((r.name ? r.name + " added: " : "Guest added: ") + song.title);
-        ensureLyrics(song);
       });
       continue;
     }
@@ -3935,7 +3823,7 @@ async function deleteSong(song){
     stopStemNodes(); stemBuffers = null; stemConfirmed = false;
     currentId = null;
     media.pause(); media.removeAttribute("src"); media.load();
-    stopYt(); stopBili(); lyricsLines = []; lastLineIdx = -2;
+    stopYt(); lyricsLines = []; lastLineIdx = -2;
     updateLyrics(true); updateIdle();
     $("npTitle").textContent = ""; $("npArtist").textContent = "";
   }
@@ -3971,7 +3859,8 @@ function ensureQueueSeparation(){
 }
 function updateReturnButtons(){
   const bar = $("openPlayerBar"); if(!bar) return;
-  bar.classList.toggle("show", navState.view === "tab" &&
+  bar.classList.toggle("show", !window.__ctlJoined &&
+    navState.view === "tab" &&
     playerBarVisible(currentId,
     queue.length, $("player").classList.contains("open")));
 }
@@ -3980,7 +3869,7 @@ function removeCurrentSong(){
   const plan = removeCurrentPlan(queue);
   stopStemNodes(); stopCentreNodes(); centreBuffer = null;
   stemBuffers = null; stemConfirmed = false;
-  media.pause(); stopYt(); stopBili();
+  media.pause(); stopYt();
   pickedQueueIdx = -1;
   if(plan.action === "advance") playNext();
   else { queue = []; saveQueue(); playNext(); }
@@ -4112,9 +4001,10 @@ function renderHome(){
 ? '<span class="venn-circle venn-link">' + ICONS.link + '</span>' +
 '<span class="venn-circle venn-import">' + ICONS.import + "</span>"
 : ICONS[tileIcon(t.tab)];
-const plan = t.tab === "player"? playerTilePlan(byId(currentId)): null;
-const label = plan && currentId? plan.label: t.label;
-const sub = plan && currentId? plan.sub: homeTileCount(t.tab);
+const joined = !!window.__ctlJoined && t.tab === "player";
+const plan = t.tab === "player" && !joined? playerTilePlan(byId(currentId)): null;
+const label = joined? "Leave room": plan && currentId? plan.label: t.label;
+const sub = joined? "": plan && currentId? plan.sub: homeTileCount(t.tab);
 const bg = plan && plan.image
 ? "background-image:linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.72)),url('" + esc(plan.image) + "')": "";
 return '<button type="button" class="home-tile tile-' +
@@ -4128,7 +4018,8 @@ tileTheme(t.tab, i) + (t.wide? " wide": "") +
   }).join("");
   for(const b of grid.querySelectorAll("[data-home-tab]"))
     b.onclick = () => b.dataset.homeTab === "player"
-      ? openPlayer() : openTab(b.dataset.homeTab);
+      ? (window.__ctlJoined ? leaveRoom() : openPlayer())
+      : openTab(b.dataset.homeTab);
   updateReturnButtons();
 }
 function renderArtists(){
@@ -4377,7 +4268,7 @@ function applyDetectedLanguage(song){
   }
   song.mixedLanguages = d.mixed;
 }
-/* Native page fetch (followlyrics / Bilibili search): WebView
+/* Native page fetch (followlyrics romanisation): WebView
    fetch is CORS-blocked there; the Android bridge fetches with a
    browser UA + Referer. Hosts allowlisted natively. */
 const pageFetchWaiters = new Map();
@@ -4603,11 +4494,7 @@ function openEditMeta(song){
     ? song.language : "Other";
   $("editYtLink").value = song.pairedYtId
     ? "https://youtu.be/" + song.pairedYtId
-    : song.pairedBiliId
-      ? "https://www.bilibili.com/video/" + song.pairedBiliId
-      : isYt(song) ? "https://youtu.be/" + song.youtubeId
-      : isBili(song) ? "https://www.bilibili.com/video/" + song.bilibiliId : "";
-  $("editYtOffset").value = song.pairedOffsetSec || 0;
+    : isYt(song) ? "https://youtu.be/" + song.youtubeId : "";
   editTrim = { start:song.trimStart || 0, end:song.trimEnd || 0,
     duration:(song.id === currentId ? rawDurationSec() : 0) ||
              song.duration || 0, stage:"start" };
@@ -4635,8 +4522,8 @@ function renderTrimUi(){
   $("trimEndFlag").style.left = (endShown / dur * 100) + "%";
   $("trimStartFlag").classList.toggle("active", editTrim.stage === "start");
   $("trimEndFlag").classList.toggle("active", editTrim.stage === "end");
-  $("trimStartInput").value = editTrim.start || 0;
-  $("trimEndInput").value = editTrim.end || 0;
+  $("trimStartInput").textContent = editTrim.start || 0;
+  $("trimEndInput").textContent = editTrim.end || 0;
 }
 function setTrimFlag(which, sec){
   const dur = trimUiDuration();
@@ -4675,10 +4562,6 @@ $("trimEndFlag").onclick = () => { editTrim.stage = "end";
   renderTrimUi(); $("trimTimeline").focus(); };
 $("trimClear").onclick = () => { editTrim.start = 0; editTrim.end = 0;
   editTrim.stage = "start"; renderTrimUi(); };
-for(const [id, which] of [["trimStartInput","start"],["trimEndInput","end"]])
-  $(id).addEventListener("change", () => {
-    editTrim.stage = which; setTrimFlag(which, Number($(id).value) || 0);
-  });
 $("trimTimeline").addEventListener("pointerdown", e => {
   const box = $("trimTimeline").getBoundingClientRect();
   const flag = e.target.closest(".trim-flag");
@@ -4697,10 +4580,10 @@ async function saveEditMeta(searchLyrics){
   if(!isOnlineSong(s)){
     const link = $("editYtLink").value.trim();
     s.pairedYtId = link ? (parseYouTubeId(link) || "") : "";
-    s.pairedBiliId = link ? (parseBilibiliId(link) || "") : "";
-    s.pairedOffsetSec = Number($("editYtOffset").value) || 0;
-    if(link && !s.pairedYtId && !s.pairedBiliId)
-      toast("That video link was not recognised.");
+    s.pairedBiliId = "";
+    if(link && !s.pairedYtId)
+      toast(isBilibiliLink(link) ? "YouTube link only"
+        : "That video link was not recognised.");
   }
   if(!s.title) return;
   // Language override from the pen panel wins and persists.
@@ -4753,9 +4636,7 @@ $("editSeparate").onclick = () => {
 $("editOpenVideo").onclick = () => {
   const s = byId(editMetaSongId); if(!s) return;
   const url = isYt(s) ? ytWatchUrl(s.youtubeId)
-    : isBili(s) ? "https://www.bilibili.com/video/" + s.bilibiliId
-    : s.pairedYtId ? ytWatchUrl(s.pairedYtId)
-    : s.pairedBiliId ? "https://www.bilibili.com/video/" + s.pairedBiliId : "";
+    : s.pairedYtId ? ytWatchUrl(s.pairedYtId) : "";
   if(url) openInBrave(url); else toast("No video link for this song");
 };
 $("editCopyLink").onclick = async () => {
@@ -5191,6 +5072,7 @@ async function analyseLocalAudio(song){
 /* ---------- Player ---------- */
 const media = $("media");
 function openPlayer(){
+  if(window.__ctlJoined) return; // controller: no local player
   $("player").classList.add("open");
   if(openPlayerPlan(currentId, queue.length).autoplay) playNext();
   try { bridge()?.setFullscreen?.(true); } catch(e){}
@@ -5252,6 +5134,15 @@ document.addEventListener("keydown", e => {
 });
 
 async function playSong(song){
+  if(isLegacyBiliSong(song)){
+    toast("Bilibili songs no longer play");
+    if(queue.length){ playNext(); }
+    else { currentId = null; media.pause(); stopYt();
+      $("npTitle").textContent = ""; $("npArtist").textContent = "";
+      lyricsLines = []; lastLineIdx = -2; updateLyrics(true);
+      updateIdle(); renderAll(); }
+    return;
+  }
   if(song.id !== currentId){ stopStemNodes(); stopCentreNodes(); centreBuffer = null; centreFailedFor = null; stemBuffers = null; stemConfirmed = false; }
   enforceMediaRouting(); // direct original until stems confirmed
   currentId = song.id;
@@ -5266,8 +5157,7 @@ async function playSong(song){
   $("npArtist").textContent = (song.artist || "") + (streamLabel(song) ? " · " + streamLabel(song) : "");
   $("braveBtn").classList.toggle("hidden", !isStreamSong(song));
   $("copyLinkBtn").classList.toggle("hidden", !isStreamSong(song));
-  $("copyLinkBtn").textContent = isBili(song)
-    ? "Copy Bilibili link" : "Copy YouTube link";
+  $("copyLinkBtn").textContent = "Copy YouTube link";
   song.lastPlayed = Date.now(); song.playCount = (song.playCount||0) + 1;
   if(isYt(song)){
     playHistory = recordHistory(playHistory, song.youtubeId,
@@ -5279,14 +5169,10 @@ async function playSong(song){
   if(currentId !== song.id) return;
   if(isYt(song) && !playingLocal){
     media.pause(); media.removeAttribute("src"); media.load();
-    stopBili(); startYt(song);
-  } else if(isBili(song)){
-    media.pause(); media.removeAttribute("src"); media.load();
-    stopYt(); startBili(song, false);
+    startYt(song);
   } else {
-    if(activePairedYt(song)){ stopBili(); startPairedYt(song); }
-    else if(song.pairedBiliId){ stopYt(); startBili(song, true); }
-    else { stopYt(); stopBili(); }
+    if(activePairedYt(song)){ startPairedYt(song); }
+    else { stopYt(); }
     if(objectUrl) URL.revokeObjectURL(objectUrl);
     objectUrl = null;
     media.removeAttribute("crossorigin");
@@ -5336,7 +5222,7 @@ function playNext(){
   const song = byId(nextId);
   if(song){ playSong(song); return; }
   currentId = null; playingLocal = false; waitingFor = null; showWaiting(null); media.pause(); media.removeAttribute("src"); media.load();
-  stopYt(); stopBili(); $("braveBtn").classList.add("hidden");
+  stopYt(); $("braveBtn").classList.add("hidden");
   $("npTitle").textContent = ""; $("npArtist").textContent = "";
   lyricsLines = []; lastLineIdx = -2; updateLyrics(true); updateIdle(); refreshVocalsBtn();
   stemBuffers = null; stopStemNodes(); stopCentreNodes(); centreBuffer = null; enforceMediaRouting();
@@ -5348,8 +5234,6 @@ function togglePlay(){
   if(isStream(byId(currentId))){
     if(ytErrored){ startYt(byId(currentId)); }  // tap play = retry embed
     else ytCommand(ytPlaying ? "pause" : "play");
-  } else if(isBili(byId(currentId))){
-    if(biliClock.playing) pauseBili(); else resumeBili();
   } else if(media.paused) media.play().catch(()=>{}); else media.pause();
   showControls();
 }
@@ -5358,14 +5242,13 @@ $("nextBtn").onclick = playNext;
 $("restartBtn").onclick = () => {
   const song = byId(currentId); if(!song) return;
   seekToTime(0);
-  if(isStream(song) && isYt(song)){ if(!ytPlaying) ytCommand("play"); }
-  else if(isBili(song)){ if(!biliClock.playing) resumeBili(); }
+  if(isStream(song)){ if(!ytPlaying) ytCommand("play"); }
   else media.play().catch(()=>{});
   showControls();
 };
-media.addEventListener("play", () => { setIcon($("playPauseBtn"),"pause"); enforceMediaRouting(); applyVocal(); syncStemPlayback(); syncPairedYt(true); syncPairedBili(true); showControls(); renderQueueNow(); });
-media.addEventListener("pause", () => { setIcon($("playPauseBtn"),"play"); stopStemNodes(); stopCentreNodes(); enforceMediaRouting(); if(activePairedYt(byId(currentId))) ytCommand("pause"); if(biliPaired) pauseBili(); showControls(); });
-media.addEventListener("seeked", () => { enforceMediaRouting(); if(stemNodes) startStemNodes(); else if(centreNodes) startCentreNodes(); syncPairedYt(true); syncPairedBili(true); });
+media.addEventListener("play", () => { setIcon($("playPauseBtn"),"pause"); enforceMediaRouting(); applyVocal(); syncStemPlayback(); syncPairedYt(true); showControls(); renderQueueNow(); });
+media.addEventListener("pause", () => { setIcon($("playPauseBtn"),"play"); stopStemNodes(); stopCentreNodes(); enforceMediaRouting(); if(activePairedYt(byId(currentId))) ytCommand("pause"); showControls(); });
+media.addEventListener("seeked", () => { enforceMediaRouting(); if(stemNodes) startStemNodes(); else if(centreNodes) startCentreNodes(); syncPairedYt(true); });
 media.addEventListener("ratechange", () => { enforceMediaRouting(); if(stemNodes) startStemNodes(); else if(centreNodes) startCentreNodes(); });
 /* If anything unmutes/raises the element in stems mode, re-mute. */
 media.addEventListener("volumechange", () => {
@@ -5407,8 +5290,6 @@ function seekBy(delta){
     const t = trimClampTime(song, currentTimeSec() + delta, rawDurationSec());
     if(ytFallback){ ytTime = t; ytFallbackStart = Date.now(); }
     else ytCommand("seek", t);
-  } else if(isBili(song)){
-    seekBili(trimClampTime(song, currentTimeSec() + delta, rawDurationSec()));
   } else {
     media.currentTime = trimClampTime(song, media.currentTime + delta, rawDurationSec());
   }
@@ -5436,7 +5317,6 @@ function setVolumePercent(p){
   if(stemNodes) stemNodes.master.gain.value = volumePercent/100;
   if(centreNodes) centreNodes.master.gain.value = volumePercent/100;
   if(isStream(byId(currentId))) ytCommand("volume", volumePercent);
-  /* Bilibili embed has no volume API: device volume applies. */
 }
 $("volumeDownBtn").onclick = () => setVolumePercent(stepPercent(volumePercent, -5));
 $("volumeUpBtn").onclick = () => setVolumePercent(stepPercent(volumePercent, 5));
@@ -5582,7 +5462,6 @@ function seekToTime(sec){
   const song = byId(currentId); if(!song) return;
   const t = trimClampTime(song, sec, rawDurationSec());
   if(isStream(song)){ ytTime = t; ytCommand("seek", t); }
-  else if(isBili(song)) seekBili(t);
   else media.currentTime = t;
   updateLyrics(true);
 }
@@ -6855,8 +6734,7 @@ refreshVocalsBtn();
 
 /* ---------- YouTube: search, queue, official IFrame embed ---------- */
 function isYt(song){ return !!(song && song.source === "youtube" && song.youtubeId); }
-function isBili(song){ return !!(song && song.source === "bilibili" && song.bilibiliId); }
-function isOnlineSong(song){ return isYt(song) || isBili(song); }
+function isOnlineSong(song){ return isYt(song); }
 /* A YouTube song plays through the embed unless its saved audio file is playing. */
 let playingLocal = false, localUri = "";
 function isStreamSong(song){
@@ -6891,11 +6769,10 @@ $("media").addEventListener("error", () => {
   startDownload(song, 0);
 });
 function streamLabel(song){
-  return isYt(song) ? "YouTube" : isBili(song) ? "Bilibili" : "";
+  return isYt(song) ? "YouTube" : "";
 }
 function currentTimeSec(){
   const song = byId(currentId);
-  if(isBili(song)) return embedClockTime(biliClock, Date.now());
   if(!isStreamSong(song)) return media.currentTime || 0;
   // Plain-iframe fallback has no JS API time; estimate from start.
   if(ytFallback && ytPlaying) return ytTime + (Date.now() - ytFallbackStart) / 1000;
@@ -6903,7 +6780,6 @@ function currentTimeSec(){
 }
 function rawDurationSec(){
   const s = byId(currentId);
-  if(isBili(s) && !biliPaired) return biliDuration || s.duration || 0;
   return isStreamSong(s) ? (ytDuration || s.duration || 0)
     : (media.duration || (s && s.duration) || 0);
 }
@@ -6915,7 +6791,6 @@ function currentDurationSec(){
 }
 function isPlayingNow(){
   const s = byId(currentId);
-  if(isBili(s)) return biliClock.playing;
   return isStreamSong(s) ? ytPlaying : !media.paused;
 }
 function ytWatchUrl(videoId){ return "https://www.youtube.com/watch?v=" + videoId; }
@@ -6934,9 +6809,7 @@ $("companionBtn").onclick = async () => {
 $("copyLinkBtn").onclick = async () => {
   const song = byId(currentId);
   if(!isStreamSong(song)) return;
-  const link = isBili(song)
-    ? "https://www.bilibili.com/video/" + song.bilibiliId
-    : "https://youtu.be/" + song.youtubeId;
+  const link = "https://youtu.be/" + song.youtubeId;
   try { await navigator.clipboard.writeText(link); }
   catch(e){
     const ta = document.createElement("textarea");
@@ -6948,23 +6821,16 @@ $("copyLinkBtn").onclick = async () => {
 $("braveBtn").onclick = () => {
   const s = byId(currentId);
   if(isYt(s)) openInBrave(ytWatchUrl(s.youtubeId));
-  else if(isBili(s)) openInBrave("https://www.bilibili.com/video/" + s.bilibiliId);
 };
 $("braveSearchBtn").onclick = () => {
   const q = $("search").value.trim();
-  if(searchSource === "bilibili")
-    openInBrave(q ? "https://search.bilibili.com/all?keyword=" + encodeURIComponent(q)
-                  : "https://www.bilibili.com");
-  else
-    openInBrave(q ? "https://www.youtube.com/results?search_query=" + encodeURIComponent(q)
-                  : "https://www.youtube.com");
+  openInBrave(q ? "https://www.youtube.com/results?search_query=" + encodeURIComponent(q)
+                : "https://www.youtube.com");
 };
 $("ytOpenSearchBtn").onclick = () => {
   const q = $("search").value.trim();
   if(!q){ toast("Search songs first"); return; }
-  openInBrave(searchSource === "bilibili"
-    ? "https://search.bilibili.com/all?keyword=" + encodeURIComponent(q)
-    : "https://www.youtube.com/results?search_query=" + encodeURIComponent(q));
+  openInBrave("https://www.youtube.com/results?search_query=" + encodeURIComponent(q));
 };
 function setYtStatus(msg){ $("ytStatus").textContent = msg || ""; const l=$("linkStatus"); if(l) l.textContent = msg || ""; }
 
@@ -7059,55 +6925,9 @@ async function queueYt(meta){
   }
   ensureLyrics(song);
 }
-/* Create/reuse a library entry for a Bilibili video (metadata +
-   lyrics only; playback is the official embed, no downloading). */
-async function ensureBiliSong(meta){
-  const bvid = meta && (meta.bilibiliId || meta.videoId);
-  if(!isValidBvid(bvid)) return null;
-  let song = songs.find(x => isBili(x) && x.bilibiliId === bvid);
-  if(!song && meta.title){
-    const parsed0 = parseYouTubeTitle(meta.title, meta.channel || "");
-    const key = normSongKey(parsed0.title, parsed0.artist);
-    const local = key.length > 2 && songs.find(x => !isOnlineSong(x) &&
-      normSongKey(x.title, x.artist) === key);
-    if(local) return local;
-  }
-  if(song){
-    if(meta.duration && !song.duration){ song.duration = meta.duration; idbPut(song).catch(()=>{}); }
-    if(meta.thumbnail && !song.thumbnail){ song.thumbnail = meta.thumbnail; idbPut(song).catch(()=>{}); }
-    return song;
-  }
-  const parsed = parseYouTubeTitle(meta.title || "", meta.channel || "");
-  song = {
-    id: "bili-" + bvid,
-    source: "bilibili", bilibiliId: bvid,
-    title: parsed.title || "Bilibili song", artist: parsed.artist,
-    language: detectSongLanguage({ title: meta.title || parsed.title,
-      artist: parsed.artist }).language,
-    folder: "Bilibili", duration: meta.duration || 0,
-    thumbnail: meta.thumbnail || "",
-    blob: null, mime: "", fileName: "",
-    lyrics: "", lyricsOffset: 0, lyricsChecked: false, romanCache: null,
-    addedAt: Date.now(), lastPlayed: 0, playCount: 0
-  };
-  songs.push(song);
-  await idbPut(song);
-  renderAll();
-  return song;
-}
-async function queueBili(meta){
-  const song = await ensureBiliSong(meta);
-  if(!song){ setYtStatus("Not a Bilibili link"); return; }
-  queue.push(song.id); saveQueue(); renderQueue(); maybeAutoPlay();
-  toast("Queued: " + song.title);
-  setYtStatus("Queued \"" + song.title + "\" (" + queue.length + " in queue).");
-  ensureLyrics(song);
-}
 /* Search-result card + button: queue only, no Play now (1.59). */
 async function queueStreamResult(result){
   if(!result) return;
-  if(result.source === "bilibili" || isValidBvid(result.bilibiliId))
-    return queueBili(result);
   return queueYt(result);
 }
 
@@ -7191,64 +7011,24 @@ function renderYtResults(){
   bindSongCards(el,
     key => queueStreamResult(ytResults[Number(key)]), null);
 }
-/* Bilibili search: public web endpoint via the native bridge
-   (browser UA + Referer; WebView fetch is CORS-blocked).
-   Metadata only - playback is the official embed. */
-async function searchBilibili(query){
-  const urls = [
-    "https://api.bilibili.com/x/web-interface/search/type?search_type=video&page=1&keyword=",
-    "https://api.bilibili.com/x/web-interface/search/all/v2?keyword="];
-  for(const base of urls){
-    const found = await fetchPageNative(base + encodeURIComponent(query));
-    if(!found || found.status < 200 || found.status >= 300) continue;
-    let data = null;
-    try { data = JSON.parse(found.body || ""); } catch(e){ continue; }
-    if(data && data.code !== 0 && data.code !== undefined) continue;
-    const results = normalizeBilibiliResults(data);
-    if(results.length) return results;
-  }
-  throw new Error("bilibili search blocked");
-}
 async function runYtSearch(q){
   q = String(q == null ? $("search").value : q).trim();
   if(q.length < 2) return;
   const seq = ++searchSeq;
-  const label = searchSource === "bilibili" ? "Bilibili" : "YouTube";
-  setYtStatus("Searching " + label + "...");
+  setYtStatus("Searching YouTube...");
   try {
-    const results = searchSource === "bilibili"
-      ? await searchBilibili(q)
-      : (await searchYouTube(q)).results;
+    const results = (await searchYouTube(q)).results;
     if(seq !== searchSeq || $("search").value.trim() !== q) return;
     const ordered = searchResultOrder(visibleSongs(), results, normSongKey);
     ytResults = ordered.youtube;
     renderYtResults();
-    setYtStatus(ytResults.length + " " + label + " results");
+    setYtStatus(ytResults.length + " YouTube results");
   } catch(e){
     if(seq !== searchSeq) return;
     ytResults = []; renderYtResults();
-    setYtStatus(label + " search unavailable" +
-      (searchSource === "bilibili"
-        ? " - paste a Bilibili link in Link instead" : ""));
+    setYtStatus("YouTube search unavailable");
   }
 }
-/* Search source selector (1.59): YouTube default, remembers last. */
-function refreshSearchSource(){
-  const sel = $("searchSource");
-  if(sel) sel.value = searchSource;
-  $("searchSourceTitle").textContent =
-    searchSource === "bilibili" ? "Bilibili" : "YouTube";
-  try { bridge()?.setSearchSource?.(searchSource); } catch(e){}
-}
-$("searchSource").addEventListener("change", () => {
-  searchSource = searchSourceChoice($("searchSource").value);
-  try { localStorage.setItem("ktv-search-source", searchSource); } catch(e){}
-  refreshSearchSource();
-  ytResults = []; renderYtResults(); setYtStatus("");
-  const q = $("search").value.trim();
-  if(q.length >= 2) runYtSearch(q);
-});
-refreshSearchSource();
 /* Auto-separation toggle: default off. Turning it on resumes
    background auto-separation for the queue (DSP/AI methods);
    manual Separate in song settings works either way. */
@@ -7303,14 +7083,9 @@ $("search").addEventListener("keydown", e => {
 });
 $("ytAddLinkBtn").onclick = () => {
   const link = $("ytLink").value;
-  const bvid = parseBilibiliId(link);
-  if(bvid){
-    $("ytLink").value = "";
-    queueBili({ bilibiliId: bvid, title: "", channel: "", duration: 0 });
-    return;
-  }
   const videoId = parseYouTubeId(link);
-  if(!videoId){ setYtStatus("Not a YouTube or Bilibili link"); return; }
+  if(!videoId){ setYtStatus(isBilibiliLink(link)
+    ? "YouTube link only" : "Not a YouTube link"); return; }
   $("ytLink").value = "";
   queueYt({ videoId, title: "", channel: "", duration: 0 });
 };
@@ -7377,112 +7152,6 @@ function syncPairedYt(force){
 }
 setInterval(() => syncPairedYt(false), 1000);
 
-/* ---------- Bilibili: official embed + our own clock ----------
-   No position/volume API in the embed, so position is tracked
-   ourselves (start time, accumulated pauses, seeks - Cameron
-   1.59). Pause/resume/seek reload the embed at our clock time.
-   Drift vs the real player is corrected with tap-line/offset. */
-function biliEmbedSrc(song, startSec, autoplay){
-  const bvid = biliPaired ? song.pairedBiliId : song.bilibiliId;
-  return bilibiliEmbedUrl(bvid, startSec, biliPaired, autoplay);
-}
-function loadBiliFrame(song, startSec, autoplay){
-  const frame = $("biliFrame");
-  frame.classList.add("show");
-  media.classList.add("hide");
-  biliClockPending = autoplay;
-  frame.src = biliEmbedSrc(song, startSec, autoplay);
-  if(autoplay){
-    /* Clock starts when the embed loads (autoplay begins then);
-       fallback if load never fires. */
-    setTimeout(() => {
-      if(biliClockPending && biliClock.playing){
-        biliClock = embedClockPlay(
-          { baseSec: biliClock.baseSec, playing: true }, Date.now());
-        biliClockPending = false;
-      }
-    }, 4000);
-  }
-}
-$("biliFrame").addEventListener("load", () => {
-  if(biliClockPending && biliClock.playing){
-    biliClock = { baseSec: biliClock.baseSec,
-                  startedAtMs: Date.now(), playing: true };
-    biliClockPending = false;
-  }
-});
-function startBili(song, paired){
-  biliPaired = !!paired;
-  biliEndedFor = null;
-  biliDuration = paired ? 0 : (song.duration || 0);
-  const start = paired
-    ? pairedVideoTime(media.currentTime, song.pairedOffsetSec)
-    : trimRange(song, song.duration).start;
-  biliClock = { baseSec: start, startedAtMs: 0,
-                playing: paired ? !media.paused : true };
-  loadBiliFrame(song, start, biliClock.playing);
-  if(!paired) setIcon($("playPauseBtn"), "pause");
-}
-function stopBili(){
-  biliClock = { baseSec:0, startedAtMs:0, playing:false };
-  biliDuration = 0; biliPaired = false; biliClockPending = false;
-  const frame = $("biliFrame");
-  frame.classList.remove("show");
-  if(frame.getAttribute("src")) frame.removeAttribute("src");
-  if(!pairedYtId(byId(currentId)) && !isYt(byId(currentId)))
-    media.classList.remove("hide");
-}
-function pauseBili(){
-  const song = byId(currentId); if(!song) return;
-  biliClock = embedClockPause(biliClock, Date.now());
-  biliClockPending = false;
-  loadBiliFrame(song, biliClock.baseSec, false);
-  if(!biliPaired) setIcon($("playPauseBtn"), "play");
-  showControls();
-}
-function resumeBili(){
-  const song = byId(currentId); if(!song) return;
-  biliClock = { baseSec: biliClock.baseSec, startedAtMs: 0, playing: true };
-  loadBiliFrame(song, biliClock.baseSec, true);
-  if(!biliPaired) setIcon($("playPauseBtn"), "pause");
-  showControls();
-}
-function seekBili(sec){
-  const song = byId(currentId); if(!song) return;
-  biliClock = embedClockSeek(biliClock, sec, Date.now());
-  biliClockPending = biliClock.playing;
-  loadBiliFrame(song, biliClock.baseSec, biliClock.playing);
-  updateLyrics(true);
-}
-/* Paired muted Bilibili picture follows the local audio clock. */
-function syncPairedBili(force){
-  const song = byId(currentId);
-  if(!song || !song.pairedBiliId || isOnlineSong(song)) return;
-  if(!biliPaired){ startBili(song, true); return; }
-  const target = pairedVideoTime(media.currentTime, song.pairedOffsetSec);
-  if(media.paused){
-    if(biliClock.playing) pauseBili();
-    return;
-  }
-  if(!biliClock.playing){ resumeBili(); return; }
-  if(force || Math.abs(embedClockTime(biliClock, Date.now()) - target) > 2.5)
-    seekBili(target);
-}
-setInterval(() => syncPairedBili(false), 2000);
-/* End of a Bilibili stream song by our clock + known duration. */
-setInterval(() => {
-  const song = byId(currentId);
-  if(!isBili(song) || biliPaired || !biliClock.playing) return;
-  const dur = biliDuration || song.duration || 0;
-  const now = embedClockTime(biliClock, Date.now());
-  if(((trimEnded(song, now, dur)) ||
-      (dur > 30 && now >= dur - 1)) &&
-     biliEndedFor !== song.id){
-    biliEndedFor = song.id;
-    playNext();
-  }
-  updateLyrics(false);
-}, 1000);
 window.addEventListener("message", e => {
   const frame = $("ytFrame");
   if(e.source !== frame.contentWindow) return;
@@ -7563,7 +7232,7 @@ window.addEventListener("message", e => {
    several controllers can join the same room. Local library,
    queue and player are untouched while controlling. */
 let ctl = { joined:false, base:"", host:"", code:"", state:null,
-  stateAt:0, tab:"all", artist:"", searchSource:"youtube",
+  stateAt:0, tab:"all", artist:"",
   searchResults:[], pollTimer:null, failCount:0, sigs:{} };
 try {
   const last = JSON.parse(localStorage.getItem("ktv-ctl-last") || "null");
@@ -7590,6 +7259,7 @@ function ctlFetchJson(url, options, timeoutMs){
     .finally(() => clearTimeout(timer));
 }
 function updateCtlButtons(){
+  window.__ctlJoined = !!ctl.joined;
   const label = ctl.joined ? "Controller" : "Join room";
   $("joinRoomBtn").textContent = label;
   $("settingsJoinRoomBtn").textContent = label;
@@ -7618,6 +7288,13 @@ function disconnectCtl(message){
     if(message) $("ctlJoinStatus").textContent = message;
   } else if(message) toast(message);
 }
+function leaveRoom(){
+  disconnectCtl();
+  closeCtlView();
+  renderHome(); updateReturnButtons();
+  const first = $("homeGrid").querySelector("[data-home-tab]");
+  if(first) setTimeout(() => first.focus(), 30);
+}
 async function joinCtl(){
   const code = $("ctlCodeInput").value.trim();
   const addr = ctlHostAddress($("ctlHostInput").value, ctl.host);
@@ -7641,9 +7318,6 @@ async function joinCtl(){
     ctl.host = addr.host + (addr.port === 8765 ? "" : ":" + addr.port);
     ctl.code = code; ctl.state = r.data; ctl.stateAt = Date.now();
     ctl.tab = "all"; ctl.artist = ""; ctl.failCount = 0; ctl.sigs = {};
-    ctl.searchSource = r.data.searchSource === "bilibili"
-      ? "bilibili" : "youtube";
-    $("ctlSearchSource").value = ctl.searchSource;
     try { localStorage.setItem("ktv-ctl-last",
       JSON.stringify({ host:ctl.host, code })); } catch(e){}
     status.textContent = "";
@@ -7768,7 +7442,7 @@ function ctlSig(key, value){
 }
 function renderCtl(){
   renderCtlBar();
-  const panel = ctl.joined ? ctl.tab : "join";
+  const panel = ctl.joined ? (ctl.tab === "player" ? "queue" : ctl.tab) : "join";
   for(const el of document.querySelectorAll("[data-ctl-panel]"))
     el.classList.toggle("open", el.dataset.ctlPanel === panel);
   if(!ctl.joined || !ctl.state) return;
@@ -7804,7 +7478,8 @@ function renderCtl(){
       ? st.nowPlaying.id + (st.nowPlaying.aiStems ? "*" : "") : "") +
     "|" + st.queue.map(s =>
       s.id + (s.aiStems ? "*" : "")).join(",");
-  if(panel === "queue" && ctlSig("queue", queueSig + "|" + st.playing)){
+  if(panel === "queue" && ctlSig("queue", queueSig + "|" + st.playing +
+      "|" + st.vocalPercent + "|" + st.volumePercent)){
     const now = st.nowPlaying;
     $("ctlQueueNow").innerHTML = '<div class="ctl-now">' +
       '<div class="now-label">CURRENTLY PLAYING</div>' +
@@ -7814,31 +7489,12 @@ function renderCtl(){
            : '<b>Nothing playing</b>') + '</div>';
     renderCtlQueueList($("ctlQueueList"), st.queue);
   }
-  if(panel === "player"){
-    const now = st.nowPlaying;
-    const playerSig = queueSig + "|" + st.playing + "|" +
-      st.vocalPercent + "|" + st.volumePercent + "|" +
-      (st.lyrics ? st.lyrics.songId + ":" + st.lyrics.lineIndex : "");
-    if(ctlSig("player", playerSig)){
-      $("ctlNpTitle").textContent = now ? now.title : "Nothing playing";
-      $("ctlNpArtist").textContent = now ? (now.artist || "") : "";
-      $("ctlPlayPauseBtn").textContent = st.playing ? "Pause" : "Play";
-      $("ctlVocalVal").textContent = st.vocalPercent + "%";
-      $("ctlVolumeVal").textContent = st.volumePercent + "%";
-      $("ctlVocalIcon").innerHTML =
-        st.vocalPercent > 0 ? ICONS.vocalOn : ICONS.vocal;
-      const lines = (st.lyrics && st.lyrics.lines) || [];
-      const idx = st.lyrics ? st.lyrics.lineIndex : -1;
-      const from = Math.max(0, idx - 1);
-      $("ctlLyrics").innerHTML = lines.length
-        ? lines.slice(from, from + 5).map((l, j) =>
-            '<div class="ctl-line' +
-            (from + j === idx ? " cur" : "") + '">' +
-            esc(l.text) + '</div>').join("")
-        : "";
-      renderCtlQueueList($("ctlPlayerQueue"), st.queue);
-    }
-    updateCtlPosition();
+  if(panel === "queue"){
+    $("ctlPlayPauseBtn").textContent = st.playing ? "Pause" : "Play";
+    $("ctlVocalVal").textContent = st.vocalPercent + "%";
+    $("ctlVolumeVal").textContent = st.volumePercent + "%";
+    $("ctlVocalIcon").innerHTML =
+      st.vocalPercent > 0 ? ICONS.vocalOn : ICONS.vocal;
   }
   if(focusKey && document.activeElement === document.body){
     for(const el of document.querySelectorAll("[data-ctl-focus]"))
@@ -7847,20 +7503,6 @@ function renderCtl(){
       }
   }
 }
-function updateCtlPosition(){
-  if(!ctl.joined || !ctl.state) return;
-  const st = ctl.state;
-  let pos = st.positionSec || 0;
-  if(st.playing && ctl.stateAt)
-    pos += (Date.now() - ctl.stateAt) / 1000;
-  if(st.durationSec) pos = Math.min(pos, st.durationSec);
-  $("ctlPosition").textContent = st.nowPlaying
-    ? fmtTime(pos) + " / " + fmtTime(st.durationSec || 0) : "";
-}
-setInterval(() => {
-  if(ctl.joined && ctl.tab === "player" &&
-     $("ctlView").classList.contains("open")) updateCtlPosition();
-}, 500);
 function renderCtlSearchLibrary(libSig){
   const q = $("ctlSearch").value.trim();
   const sig = (libSig || "") + "|" + q;
@@ -7871,8 +7513,7 @@ function renderCtlSearchLibrary(libSig){
 let ctlSearchDebounce = null, ctlSearchSeq = 0;
 async function runCtlStreamSearch(q){
   q = String(q || "").trim();
-  const label = ctl.searchSource === "bilibili" ? "Bilibili" : "YouTube";
-  $("ctlStreamTitle").textContent = label;
+  const label = "YouTube";
   if(q.length < 2){
     ctl.searchResults = []; $("ctlSearchStream").innerHTML = "";
     $("ctlSearchStatus").textContent = ""; return;
@@ -7882,18 +7523,10 @@ async function runCtlStreamSearch(q){
   try {
     const r = await ctlFetchJson(ctl.base +
       "/api/ytsearch?code=" + encodeURIComponent(ctl.code) +
-      "&q=" + encodeURIComponent(q) +
-      "&source=" + ctl.searchSource, null, 20000);
+      "&q=" + encodeURIComponent(q), null, 20000);
     if(seq !== ctlSearchSeq) return;
     if(!r.ok) throw new Error("search " + r.status);
-    let results = ctl.searchSource === "bilibili"
-      ? ((r.data && r.data.results) || [])
-          .filter(x => x && isValidBvid(x.bilibiliId))
-          .map(x => ({ source:"bilibili", bilibiliId:x.bilibiliId,
-            title:String(x.title || ""), channel:String(x.channel || ""),
-            duration:Number(x.duration) || 0,
-            thumbnail:String(x.thumbnail || "") }))
-      : normalizeYtResults(r.data);
+    let results = normalizeYtResults(r.data);
     results = searchResultOrder(ctl.state.library, results,
       normSongKey).youtube;
     ctl.searchResults = results;
@@ -7915,9 +7548,7 @@ async function runCtlStreamSearch(q){
     bindSongCards($("ctlSearchStream"), key => {
       const x = ctl.searchResults[Number(key)];
       if(!x) return;
-      sendCtlCmd(x.source === "bilibili" || isValidBvid(x.bilibiliId)
-        ? { cmd:"queue-stream", bilibili:x }
-        : { cmd:"queue-stream", youtube:x });
+      sendCtlCmd({ cmd:"queue-stream", youtube:x });
       toast("Queued: " + x.title);
     }, null);
   } catch(e){
@@ -7928,8 +7559,9 @@ async function runCtlStreamSearch(q){
 }
 $("joinRoomBtn").onclick = openCtl;
 $("settingsJoinRoomBtn").onclick = openCtl;
-$("settingsDisconnectBtn").onclick = () => disconnectCtl();
-$("ctlDisconnectBtn").onclick = () => disconnectCtl();
+$("settingsDisconnectBtn").onclick = leaveRoom;
+$("ctlDisconnectBtn").onclick = leaveRoom;
+$("ctlLeaveRoomBtn").onclick = leaveRoom;
 $("ctlBackBtn").onclick = closeCtlView;
 $("ctlJoinBtn").onclick = joinCtl;
 for(const id of ["ctlHostInput","ctlCodeInput"])
@@ -7946,19 +7578,10 @@ $("ctlSearch").addEventListener("input", () => {
   const q = $("ctlSearch").value.trim();
   ctlSearchDebounce = setTimeout(() => runCtlStreamSearch(q), 450);
 });
-$("ctlSearchSource").addEventListener("change", () => {
-  ctl.searchSource = searchSourceChoice($("ctlSearchSource").value);
-  ctl.searchResults = []; $("ctlSearchStream").innerHTML = "";
-  const q = $("ctlSearch").value.trim();
-  if(q.length >= 2) runCtlStreamSearch(q);
-  else $("ctlStreamTitle").textContent =
-    ctl.searchSource === "bilibili" ? "Bilibili" : "YouTube";
-});
 $("ctlClearQueueBtn").onclick = () => sendCtlCmd({ cmd:"queue-clear" });
 $("ctlRestartBtn").onclick = () => sendCtlCmd({ cmd:"restart" });
 $("ctlPlayPauseBtn").onclick = () => sendCtlCmd({ cmd:"toggle" });
 $("ctlSkipBtn").onclick = () => sendCtlCmd({ cmd:"skip" });
-$("ctlOpenPlayerBtn").onclick = () => sendCtlCmd({ cmd:"open-player" });
 $("ctlVocalDownBtn").onclick = () => sendCtlCmd({ cmd:"vocal",
   percent:stepPercent(ctl.state.vocalPercent, -5) });
 $("ctlVocalUpBtn").onclick = () => sendCtlCmd({ cmd:"vocal",
@@ -7982,14 +7605,12 @@ function applyCtlCmd(raw){
       ensureLyrics(song); autoSeparate(song, queue.length - 1);
     }
   } else if(cmd.cmd === "queue-stream"){
-    const ensure = cmd.youtube ? ensureYtSong(cmd.youtube)
-                               : ensureBiliSong(cmd.bilibili);
-    ensure.then(song => {
+    ensureYtSong(cmd.youtube).then(song => {
       if(!song) return;
       queue.push(song.id); saveQueue(); renderQueue(); maybeAutoPlay();
       toast("Controller added: " + song.title);
       ensureLyrics(song);
-      if(cmd.youtube) autoSeparate(song);
+      autoSeparate(song);
       syncCompanion();
     });
   } else if(cmd.cmd === "queue-remove" || cmd.cmd === "queue-move" ||
@@ -8010,11 +7631,8 @@ function applyCtlCmd(raw){
     if(song){
       seekToTime(0);
       if(isYt(song)){ if(!ytPlaying) ytCommand("play"); }
-      else if(isBili(song)){ if(!biliClock.playing) resumeBili(); }
-      else media.play().catch(()=>{});
+          else media.play().catch(()=>{});
     }
-  } else if(cmd.cmd === "open-player"){
-    openPlayer();
   } else if(cmd.cmd === "vocal"){
     setVocalPercent(cmd.percent);
   } else if(cmd.cmd === "volume"){
@@ -8032,7 +7650,7 @@ function pollCtlCmds(){
 setInterval(pollCtlCmds, 700);
 
 /* ---------- App updates (public GitHub repo, no token) ---------- */
-const APP_VERSION = "1.70", APP_VERSION_CODE = 71;
+const APP_VERSION = "1.71", APP_VERSION_CODE = 72;
 const UPDATE_REPO = "UK-BreadEnjoyer/freya-ktv";
 function cmpVer(a,b){ const pa=String(a).replace(/^v/,"").split(".").map(Number), pb=String(b).replace(/^v/,"").split(".").map(Number);
   for(let i=0;i<Math.max(pa.length,pb.length);i++){ const d=(pa[i]||0)-(pb[i]||0); if(d) return d; } return 0; }
@@ -8122,6 +7740,7 @@ function focusables(){
   if(scope === $("tabView") && bar && bar.classList.contains("show") &&
      !els.includes(bar)) els.push(bar);
   return els
+    .filter(el => el.tabIndex >= 0)
     .filter(el => !el.classList.contains("card-edit-strip") &&
                   !el.classList.contains("q-action"))
     .filter(el => { const cs = getComputedStyle(el);

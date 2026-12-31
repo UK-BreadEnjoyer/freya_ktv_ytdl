@@ -149,13 +149,11 @@ public class MainActivity extends Activity {
     private final String roomCode =
             String.format(Locale.US, "%04d", new SecureRandom().nextInt(10000));
     private volatile String catalogueJson = "[]";
-    private volatile String searchSource = "youtube";
     private volatile String statusJson = "{\"nowPlaying\":null,\"queue\":[],\"updatedAt\":\"\"}";
     private volatile String ctlStateJson =
             "{\"v\":1,\"library\":[],\"queue\":[],\"nowPlaying\":null,"
             + "\"playing\":false,\"positionSec\":0,\"durationSec\":0,"
             + "\"vocalPercent\":100,\"volumePercent\":90,"
-            + "\"searchSource\":\"youtube\","
             + "\"lyrics\":{\"songId\":\"\",\"lineIndex\":-1,\"lines\":[]},"
             + "\"updatedAt\":\"\"}";
     private final List<String> pendingImports = new CopyOnWriteArrayList<>();
@@ -1243,16 +1241,8 @@ public class MainActivity extends Activity {
             MainActivity.this.openInBrave(url);
         }
 
-        /** Host search source (youtube|bilibili); guest search
-         *  follows the host choice. */
-        @JavascriptInterface
-        public void setSearchSource(String source) {
-            searchSource = "bilibili".equals(source)
-                    ? "bilibili" : "youtube";
-        }
-
-        /** Fetch a page for the host UI (followlyrics romanisation,
-         *  Bilibili search metadata). Allowlisted hosts only;
+        /** Fetch a page for the host UI (followlyrics romanisation).
+         *  Allowlisted hosts only;
          *  browser UA + Referer; result via __ktvFetchDone(id,json)
          *  with {status,body}. No downloading of media, ever. */
         @JavascriptInterface
@@ -1264,12 +1254,9 @@ public class MainActivity extends Activity {
                     Uri uri = Uri.parse(url == null ? "" : url);
                     String host = uri.getHost() == null
                             ? "" : uri.getHost().toLowerCase(Locale.US);
-                    boolean allowed = "zh.followlyrics.com".equals(host)
-                            || "api.bilibili.com".equals(host);
+                    boolean allowed = "zh.followlyrics.com".equals(host);
                     if (allowed && "https".equals(uri.getScheme())) {
-                        String referer = host.contains("bilibili")
-                                ? "https://www.bilibili.com/"
-                                : "https://zh.followlyrics.com/";
+                        String referer = "https://zh.followlyrics.com/";
                         String[] r = httpGetFull(url, referer);
                         status = Integer.parseInt(r[0]);
                         body = r[1];
@@ -1470,9 +1457,6 @@ public class MainActivity extends Activity {
                 send(client, 200, "application/json; charset=utf-8", statusJson);
             } else if ("GET".equals(method) && "/now".equals(path)) {
                 send(client, 200, "text/html; charset=utf-8", readAsset("now.html"));
-            } else if ("GET".equals(method) && "/api/source".equals(path)) {
-                send(client, 200, "application/json; charset=utf-8",
-                        "{\"source\":\"" + searchSource + "\"}");
             } else if ("GET".equals(method) && "/api/songs".equals(path)) {
                 send(client, 200, "application/json; charset=utf-8", catalogueJson);
             } else if ("POST".equals(method) && "/api/queue".equals(path)) {
@@ -1543,10 +1527,9 @@ public class MainActivity extends Activity {
             return;
         }
         JSONObject youtube = payload.optJSONObject("youtube");
-        JSONObject bilibili = payload.optJSONObject("bilibili");
         boolean hasSongId = payload.has("songId") && !payload.isNull("songId")
                 && !payload.optString("songId", "").trim().isEmpty();
-        if (youtube == null && bilibili == null && !hasSongId) {
+        if (youtube == null && !hasSongId) {
             send(client, 400, "application/json",
                     "{\"ok\":false,\"error\":\"missing songId\"}");
             return;
@@ -1568,20 +1551,6 @@ public class MainActivity extends Activity {
                 yt.put("channel", cap(youtube.optString("channel", "").trim(), 100));
                 yt.put("duration", Math.max(0, youtube.optInt("duration", 0)));
                 request.put("youtube", yt);
-            } else if (bilibili != null) {
-                String bvid = bilibili.optString("bilibiliId", "").trim();
-                if (!bvid.matches("BV[0-9A-Za-z]{10}")) {
-                    send(client, 400, "application/json",
-                            "{\"ok\":false,\"error\":\"invalid bvid\"}");
-                    return;
-                }
-                JSONObject bb = new JSONObject();
-                bb.put("bilibiliId", bvid);
-                bb.put("title", cap(bilibili.optString("title", "").trim(), 200));
-                bb.put("channel", cap(bilibili.optString("channel", "").trim(), 100));
-                bb.put("duration", Math.max(0, bilibili.optInt("duration", 0)));
-                bb.put("thumbnail", cap(bilibili.optString("thumbnail", "").trim(), 500));
-                request.put("bilibili", bb);
             } else {
                 request.put("songId", payload.get("songId")); // keep original type
             }
@@ -1802,7 +1771,7 @@ public class MainActivity extends Activity {
             out.put("cmd", name);
             switch (name) {
                 case "play": case "pause": case "toggle": case "skip":
-                case "restart": case "open-player": case "queue-clear":
+                case "restart": case "queue-clear":
                     return out;
                 case "queue-add": {
                     Object id = payload.opt("songId");
@@ -1816,7 +1785,6 @@ public class MainActivity extends Activity {
                 }
                 case "queue-stream": {
                     JSONObject youtube = payload.optJSONObject("youtube");
-                    JSONObject bilibili = payload.optJSONObject("bilibili");
                     if (youtube != null) {
                         String videoId =
                                 youtube.optString("videoId", "").trim();
@@ -1832,25 +1800,6 @@ public class MainActivity extends Activity {
                         yt.put("duration",
                                 Math.max(0, youtube.optInt("duration", 0)));
                         out.put("youtube", yt);
-                        return out;
-                    }
-                    if (bilibili != null) {
-                        String bvid =
-                                bilibili.optString("bilibiliId", "").trim();
-                        if (!bvid.matches("BV[0-9A-Za-z]{10}")) {
-                            return null;
-                        }
-                        JSONObject bb = new JSONObject();
-                        bb.put("bilibiliId", bvid);
-                        bb.put("title",
-                                cap(bilibili.optString("title", "").trim(), 200));
-                        bb.put("channel",
-                                cap(bilibili.optString("channel", "").trim(), 100));
-                        bb.put("duration",
-                                Math.max(0, bilibili.optInt("duration", 0)));
-                        bb.put("thumbnail", cap(
-                                bilibili.optString("thumbnail", "").trim(), 500));
-                        out.put("bilibili", bb);
                         return out;
                     }
                     return null;
@@ -1915,8 +1864,7 @@ public class MainActivity extends Activity {
                     "{\"ok\":false,\"error\":\"missing q\"}");
             return;
         }
-        JSONObject result = "bilibili".equals(params.getOrDefault("source", ""))
-                ? searchBilibili(q) : searchYouTube(q);
+        JSONObject result = searchYouTube(q);
         if (result == null) {
             send(client, 502, "application/json",
                     "{\"ok\":false,\"error\":\"search unavailable\"}");
@@ -2043,86 +1991,6 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             return null;
         }
-    }
-
-    /** Bilibili search metadata (official embed playback only;
-     *  no downloading). Public web endpoint, browser UA + Referer. */
-    private JSONObject searchBilibili(String q) {
-        try {
-            String encoded = URLEncoder.encode(q, "UTF-8");
-            String[] urls = {
-                "https://api.bilibili.com/x/web-interface/search/type"
-                        + "?search_type=video&page=1&keyword=" + encoded,
-                "https://api.bilibili.com/x/web-interface/search/all/v2"
-                        + "?keyword=" + encoded };
-            for (String url : urls) {
-                String[] r = httpGetFull(url, "https://www.bilibili.com/");
-                if (!"200".equals(r[0]) || r[1].isEmpty()) continue;
-                JSONObject data = new JSONObject(r[1]);
-                if (data.optInt("code", 0) != 0) continue;
-                JSONObject inner = data.optJSONObject("data");
-                if (inner == null) continue;
-                JSONArray items = inner.optJSONArray("result");
-                if (items == null) continue;
-                // search/all/v2 nests by type
-                if (items.length() > 0
-                        && items.optJSONObject(0) != null
-                        && items.optJSONObject(0).optJSONArray("data") != null) {
-                    JSONArray flat = new JSONArray();
-                    for (int i = 0; i < items.length(); i++) {
-                        JSONObject group = items.optJSONObject(i);
-                        if (group == null) continue;
-                        if (!"video".equals(group.optString("result_type", ""))
-                                && !"video".equals(group.optString("type", "")))
-                            continue;
-                        JSONArray arr = group.optJSONArray("data");
-                        if (arr != null)
-                            for (int j = 0; j < arr.length(); j++)
-                                flat.put(arr.opt(j));
-                    }
-                    items = flat;
-                }
-                JSONArray results = new JSONArray();
-                List<String> seen = new ArrayList<>();
-                for (int i = 0; i < items.length()
-                        && results.length() < 20; i++) {
-                    JSONObject it = items.optJSONObject(i);
-                    if (it == null) continue;
-                    String bvid = it.optString("bvid", "");
-                    if (!bvid.matches("BV[0-9A-Za-z]{10}")
-                            || seen.contains(bvid)) continue;
-                    String title = it.optString("title", "")
-                            .replaceAll("<[^>]*>", "").trim();
-                    if (title.isEmpty()) continue;
-                    seen.add(bvid);
-                    String pic = it.optString("pic", "");
-                    if (pic.startsWith("//")) pic = "https:" + pic;
-                    int duration = 0;
-                    String[] dp = it.optString("duration", "").split(":");
-                    for (String part : dp) {
-                        try { duration = duration * 60
-                                + Integer.parseInt(part.trim()); }
-                        catch (Exception ignored) { duration = 0; break; }
-                    }
-                    JSONObject out = new JSONObject();
-                    out.put("source", "bilibili");
-                    out.put("bilibiliId", bvid);
-                    out.put("videoId", bvid);
-                    out.put("title", cap(title, 200));
-                    out.put("channel", cap(it.optString("author", "").trim(), 100));
-                    out.put("duration", duration);
-                    out.put("thumbnail", pic);
-                    results.put(out);
-                }
-                if (results.length() == 0) continue;
-                JSONObject out = new JSONObject();
-                out.put("ok", true);
-                out.put("source", "bilibili");
-                out.put("results", results);
-                return out;
-            }
-        } catch (Exception ignored) { }
-        return null;
     }
 
     /** GET with browser UA + Referer. Returns {status, body}. */

@@ -67,7 +67,7 @@
   <!-- One search for everything: library matches first, then YouTube -->
   <label for="search">Search</label>
   <div class="row">
-    <input id="search" type="search" placeholder="Song or artist, or paste a YouTube/Bilibili link">
+    <input id="search" type="search" placeholder="Song or artist, or paste a YouTube link">
     <button id="searchBtn" type="button">Search</button>
   </div>
   <p id="status" role="status"></p>
@@ -90,7 +90,6 @@
   var libraryListEl = document.getElementById('libraryList');
   var songs = [];
   var joined = false;
-  var searchSource = 'youtube'; // follows host choice
 
   var params = new URLSearchParams(location.search);
   if (params.get('code')) codeEl.value = params.get('code').slice(0, 4);
@@ -203,15 +202,8 @@
     if (local) { addLibrarySong(local, button); return; }
     postQueue({ youtube: meta }, button, meta.title || 'YouTube song');
   }
-  function addBilibili(meta, button) {
-    var local = libraryMatchFor(meta.title, meta.channel);
-    if (local) { addLibrarySong(local, button); return; }
-    postQueue({ bilibili: meta }, button, meta.title || 'Bilibili song');
-  }
-  function parseBilibiliId(input) {
-    var m = String(input || '').match(
-      /(?:bilibili\.com\/video\/|player\.bilibili\.com\/player\.html\?[^#]*bvid=)(BV[0-9A-Za-z]{10})/);
-    return m ? m[1] : '';
+  function isBilibiliLink(input) {
+    return /bilibili\.com\/video\/BV[0-9A-Za-z]{10}/.test(String(input || ''));
   }
 
   function libraryRow(song) {
@@ -246,8 +238,8 @@
   function youtubeRow(r) {
     var row = document.createElement('div'); row.className = 'song';
     var img = document.createElement('img');
-    img.src = r.thumbnail || (r.bilibiliId ? '' :
-      ('https://i.ytimg.com/vi/' + r.videoId + '/hqdefault.jpg'));
+    img.src = r.thumbnail ||
+      ('https://i.ytimg.com/vi/' + r.videoId + '/hqdefault.jpg');
     img.alt = '';
     var meta = document.createElement('div'); meta.className = 'meta';
     var title = document.createElement('div'); title.className = 'title';
@@ -259,8 +251,7 @@
     var button = document.createElement('button'); button.type = 'button';
     button.textContent = 'Add';
     button.addEventListener('click', function () {
-      if (r.source === 'bilibili' || r.bilibiliId) addBilibili(r, button);
-      else addYouTube(r, button);
+      addYouTube(r, button);
     });
     row.appendChild(img); row.appendChild(meta); row.appendChild(button);
     return row;
@@ -287,11 +278,8 @@
     if (!q) { setStatus('Type a song or artist to search.', 'err'); return; }
     var code = validCode();
     if (!code) return;
-    var bvid = parseBilibiliId(q);
-    if (bvid) {
-      addBilibili({ bilibiliId: bvid, title: '', channel: '',
-                    duration: 0, thumbnail: '' }, searchBtn);
-      return;
+    if (isBilibiliLink(q)) {
+      setStatus('YouTube link only.', 'err'); return;
     }
     // Pasted YouTube link in the same search bar.
     var videoId = parseYouTubeId(q);
@@ -314,9 +302,8 @@
     var matches = libraryMatches(q);
     matches.forEach(function (s) { resultsEl.appendChild(libraryRow(s)); });
     searchBtn.disabled = true; searchBtn.textContent = 'Searching...';
-    setStatus(matches.length ? matches.length + ' in the library. Searching ' + (searchSource === 'bilibili' ? 'Bilibili' : 'YouTube') + '...' : 'Searching...', '');
+    setStatus(matches.length ? matches.length + ' in the library. Searching YouTube...' : 'Searching...', '');
     fetch('/api/ytsearch?code=' + encodeURIComponent(code) +
-          '&source=' + encodeURIComponent(searchSource) +
           '&q=' + encodeURIComponent(q))
       .then(function (res) {
         return res.json().catch(function () { return {}; }).then(function (data) {
@@ -331,7 +318,7 @@
             joinBox.classList.remove('hidden');
             setStatus('Wrong room code. Check the host screen and try again.', 'err');
           } else if (!matches.length) {
-            setStatus('No results. Try different words, or paste a YouTube/Bilibili link.', 'err');
+            setStatus('No results. Try different words, or paste a YouTube link.', 'err');
           } else {
             setStatus('Tap Add to queue a song.', 'ok');
           }
@@ -361,11 +348,6 @@
     });
   });
 
-  fetch('/api/source')
-    .then(function (res) { return res.json(); })
-    .then(function (data) {
-      if (data && data.source === 'bilibili') searchSource = 'bilibili';
-    }).catch(function () {});
   fetch('/api/songs')
     .then(function (res) { return res.json(); })
     .then(function (data) {
