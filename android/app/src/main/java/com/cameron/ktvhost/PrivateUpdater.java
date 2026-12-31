@@ -107,8 +107,11 @@ final class PrivateUpdater {
         String original = find(gradle, "versionName\\s+\"([^\"]+)\"");
         JSONObject release = latestRelease();
         if (newer(original, release.optString("version", "0"))) {
-            if (!manual && original.equals(prefs().getString("failed", ""))) {
-                send("error", "Version " + original + " could not be merged. Press Check for updates to retry.");
+            if (!manual) {
+                // Opening the app only checks. Merging and building starts when the button is pressed.
+                send("available", "Version " + original + " of the original is available. "
+                        + "Press the button to merge it and build your version.");
+                return;
             } else if (merge(original)) {
                 release = latestRelease();
             } else {

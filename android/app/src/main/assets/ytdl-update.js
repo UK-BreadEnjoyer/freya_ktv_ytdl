@@ -39,6 +39,7 @@
     status.textContent = u.message;
     setTimeout(mirror, 0);
     if(u.state === "nokey") button("Add update key", () => host().setUpdateKey());
+    if(u.state === "available") button("Merge and build", () => { dismissed = false; host().checkPrivateUpdate(true); });
     if(u.state === "conflict") button("Open GitHub to merge", () => host().openPrivateMerge());
     if(u.state === "error") button("Change update key", () => host().setUpdateKey());
     if(u.state === "ready"){
