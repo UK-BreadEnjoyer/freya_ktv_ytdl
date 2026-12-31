@@ -56,6 +56,7 @@ final class VideoDownloader {
     private volatile String activeLine = "";
     private volatile long lastActivity;
     private volatile boolean timedOut;
+    private volatile long idleLimitMs = 60000;
     private final java.util.ArrayDeque<String> logLines = new java.util.ArrayDeque<>();
 
     /** Diagnostic log the player's Settings panel shows, so problems can be sent for fixing. */
@@ -289,7 +290,7 @@ final class VideoDownloader {
             while (true) {
                 try { Thread.sleep(5000); } catch (InterruptedException e) { return; }
                 synchronized (VideoDownloader.this) { if (finished[0]) return; }
-                if (System.currentTimeMillis() - lastActivity > 60000) {
+                if (System.currentTimeMillis() - lastActivity > idleLimitMs) {
                     timedOut = true;
                     try { YoutubeDL.getInstance().destroyProcessById(id); } catch (Throwable ignored) { }
                     lastActivity = System.currentTimeMillis();
@@ -315,6 +316,7 @@ final class VideoDownloader {
             lastActivity = System.currentTimeMillis();
             File video;
             try {
+                idleLimitMs = 60000;
                 video = fetch(id, quality, temp, 1);
             } catch (Exception first) {
                 log(id, "first try failed: " + (timedOut ? "no answer for 60 s" : fullError(first)));
@@ -324,7 +326,8 @@ final class VideoDownloader {
                 activeLine = "Updating the downloader, then trying again";
                 lastActivity = System.currentTimeMillis();
                 updateEngine(true);
-                log(id, "retrying with a refreshed downloader");
+                log(id, "retrying with a refreshed downloader (the YouTube script solver can take several minutes on a TV, it is saved afterwards)");
+                idleLimitMs = 600000;
                 lastActivity = System.currentTimeMillis();
                 video = fetch(id, quality, temp, 2);
             }
@@ -396,7 +399,9 @@ final class VideoDownloader {
         request.addOption("--no-mtime");
         request.addOption("--socket-timeout", "15");
         request.addOption("--force-ipv4");
-        if (attempt == 2) request.addOption("--extractor-args", "youtube:player_client=mweb,android_vr");
+        // Attempt 1: a client that needs no JavaScript solving (the solver hangs for minutes on
+        // TV-class CPUs). Attempt 2: yt-dlp's normal clients, given plenty of time once.
+        if (attempt == 1) request.addOption("--extractor-args", "youtube:player_client=android_vr;player_skip=js");
         request.addOption("--retries", "3");
         request.addOption("-o", temp.getAbsolutePath() + "/video.%(ext)s");
 

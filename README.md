@@ -243,3 +243,82 @@ stems with no recorded method count as AI (pre-DSP); DSP/centre/
 in-progress songs get no badge. Updates live when separation or a
 Separate-all batch finishes (cache cleared on stem progress/prune,
 cards/queue/catalogue/controller state re-rendered).
+
+## 1.71 — No Bilibili, read-only trim seconds
+- Bilibili removed: no search source, embed/player, paired picture,
+  guest or controller Bilibili. YouTube only; a pasted Bilibili link
+  gets a plain "YouTube link only" status. A local song that had a
+  paired Bilibili picture plays its local audio with no picture; a
+  legacy Bilibili-only song toasts and skips instead of crashing.
+- Song settings: "Video offset seconds" field removed (stored offset
+  data left harmless). Trim Start/End seconds are read-only outputs
+  (tabindex -1, skipped by D-pad focus) — only the Start/End trim
+  flags edit trim; Clear trim stays.
+- Controller mode: Player tab/panel and Open player removed; that
+  spot is Leave room (disconnects to local). Home Player tile also
+  becomes Leave room while joined and the Open-player bar hides, so
+  a controller cannot start the local player. Transport/vocal/volume
+  controls live in the controller Queue panel. Host/local Player
+  unchanged.
+
+## 1.72 — Controller IS the normal menu; TV tiles; Versions
+- Controller: separate controller view/tabs/button removed. Join
+  room is a small modal; once joined the normal home tiles/tabs/
+  cards/song settings browse and edit the HOST library (local
+  library stashed, restored on Leave room; host songs never enter
+  the local DB/queue). Player tile becomes Leave room; no local
+  player. Queue reorder/remove, transport/vocal/volume (Queue
+  tab, both modes), edit name/artist/language/trim/video link,
+  fetch/choose/paste lyrics, delete, Separate, separation
+  method/auto/Separate-all in Settings, YouTube queue and file
+  upload (`POST /ctl/upload`, room-code gated, streamed to the
+  host imports cache) all apply on the host and sync back.
+  State now carries lyrics/paired/stream id/trim/settings
+  (room-code gated LAN only; still no files/URIs/artwork).
+- Add your own songs tile: single upload icon (Venn icons gone).
+- TV home tiles (from Cameron's TV photo): overscan-safe padding
+  (3.5vw/3.2vh), icon centred upper and smaller, label
+  bottom-right smaller — no label-over-icon overlap, no right-edge
+  clipping, Add label fits.
+- Settings → Versions: all GitHub releases listed, current
+  marked, tap installs that version via the existing in-app
+  download/install flow; older versions warn Android may block
+  downgrades (uninstall first if it does).
+- Smarter naming/lyrics: known artist aliases canonicalised
+  (GEM/G.E.M./邓紫棋 -> G.E.M.邓紫棋, Joker Xue -> 薛之谦, Jay
+  Chou -> 周杰伦, ...), known-artist side wins in either title
+  order, brackets/official-MV/feat stripped. Lyrics search tries
+  title x every artist variant, swapped artist/title, title
+  variants, then LRCLIB free-text queries; confident pick accepts
+  pinyin title vs Chinese track name (paomo vs 泡沫) on artist
+  alias + close duration. Chosen lyrics rename the song to the
+  real track/artist unless manually edited.
+
+## 1.73 — Control tile, Disconnect, code-only join
+- Controller: Player tile spot is a Control tile (same size/
+  position) opening a control window (no video): Restart,
+  Back 10s, Play/Pause, Forward 10s, Next, vocal/volume
+  steppers, Queue, Settings, Leave room. Host Player unchanged.
+- Disconnect button top-right while connected (also Leave room
+  in Control/Settings). No local playback while joined — all
+  playback on host/TV until disconnect.
+- Join: room code only. Remembered host tried first, then LAN
+  UDP discovery (broadcast FREYAKTV-DISCOVER <code> on 8766,
+  host replies only to its own code), manual IP fallback shown
+  only if discovery fails. Host shows IP below room code only
+  until a controller connects, then hides it.
+
+## 1.74 — Remote keyboard (Type on TV)
+- Controller Control window + Settings: "Type on TV" box,
+  paste/type and Send. When the host/TV focuses a text field
+  (search, edit name/artist, lyrics paste, link, settings keys)
+  the controller is prompted with that field's label and current
+  value (password fields blank — value never sent). Send fills
+  the host field and fires input/change. Room-code gated LAN
+  only, 4000-char cap, values never logged/toasted.
+
+## 1.75 — Assets sync fix
+- 1.72–1.74 APKs shipped the stale 1.71 assets/index.html copy
+  (web/ was updated, assets/ was not). Assets copy synced,
+  workflow now copies web/index.html into assets before every
+  build, test asserts they match. Update straight to 1.75.

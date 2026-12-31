@@ -53,10 +53,56 @@
   install.textContent = "Install";
   install.onclick = () => host()?.installPrivateUpdate?.();
   $("updateLaterBtn").onclick = () => { dismissed = true; banner.classList.remove("show"); };
-  if(host()?.checkPrivateUpdate){
-    // The original hides its own button once the page has started.
-    const css = document.createElement("style");
-    css.textContent = "#checkUpdateBtn{display:inline-block!important}";
-    document.head.appendChild(css);
-  } else btn.style.display = "none";
+  // The update controls live in Settings > Updates, not in the top bar.
+  const css = document.createElement("style");
+  css.textContent = "#checkUpdateBtn,#updateStatus,#updateAction{display:none!important}";
+  document.head.appendChild(css);
+  const keyBtn = document.createElement("button");
+  keyBtn.className = "ghost big-action"; keyBtn.type = "button"; keyBtn.id = "settingsUpdateKeyBtn";
+  keyBtn.textContent = "Update key";
+  keyBtn.onclick = () => host()?.setUpdateKey?.();
+  if(settingsBtn) settingsBtn.parentNode.insertBefore(keyBtn, settingsBtn.nextSibling);
+
+  // Versions: the private app's own releases, installed through the native updater.
+  const vbtn = $("versionsBtn"), vlist = $("versionList");
+  if(vbtn && vlist){
+    vbtn.onclick = () => {
+      if(!vlist.classList.contains("hidden")){ vlist.classList.add("hidden"); return; }
+      vlist.classList.remove("hidden");
+      vlist.innerHTML = '<div class="version-row">Loading versions...</div>';
+      host()?.listPrivateVersions?.();
+    };
+    window.__ktvVersions = function(r){
+      if(!r.ok){
+        vlist.innerHTML = "";
+        const d = document.createElement("div"); d.className = "version-row";
+        d.textContent = "Could not load versions: " + r.error; vlist.appendChild(d);
+        return;
+      }
+      vlist.innerHTML = "";
+      if(!r.versions.length){
+        const d = document.createElement("div"); d.className = "version-row";
+        d.textContent = "No versions found"; vlist.appendChild(d); return;
+      }
+      for(const v of r.versions){
+        const b = document.createElement("button");
+        b.className = "version-row"; b.type = "button";
+        const t = document.createElement("span"); t.textContent = v.tag;
+        const dt = document.createElement("span"); dt.className = "version-date"; dt.textContent = v.date;
+        b.appendChild(t); b.appendChild(dt);
+        if(v.current){
+          const c = document.createElement("span"); c.className = "version-current"; c.textContent = "Current";
+          b.appendChild(c);
+        }
+        b.onclick = () => {
+          if(v.current){ toast("Already on " + v.tag); return; }
+          if(!confirm("Install " + v.tag + "?\nAndroid may refuse an older version - if so, uninstall Freya KTV first (its data is lost).")) return;
+          dismissed = false;
+          status.textContent = "Downloading " + v.tag + "...";
+          host().installPrivateVersion(v.asset);
+        };
+        vlist.appendChild(b);
+      }
+    };
+  }
 })();

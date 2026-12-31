@@ -221,6 +221,56 @@ final class PrivateUpdater {
         }
     }
 
+    /** Lists the private releases for the Versions picker (newest first). */
+    void listVersions() {
+        new Thread(() -> {
+            String json;
+            try {
+                if (prefs().getString("key", "").isEmpty()) throw new IOException("Add your update key first");
+                JSONArray all = new JSONArray(read(open(REPO + "/releases?per_page=40", true, "GET")));
+                String installed = activity.getPackageManager()
+                        .getPackageInfo(activity.getPackageName(), 0).versionName;
+                int rid = activity.getResources()
+                        .getIdentifier("ytdl_build", "string", activity.getPackageName());
+                int build = rid == 0 ? 0 : Integer.parseInt(activity.getString(rid));
+                JSONArray out = new JSONArray();
+                for (int i = 0; i < all.length(); i++) {
+                    JSONObject r = all.getJSONObject(i);
+                    if (r.optBoolean("draft")) continue;
+                    String tag = r.getString("tag_name");
+                    Matcher m = Pattern.compile("v([0-9.]+)-ytdl\\.([0-9]+)").matcher(tag);
+                    if (!m.find()) continue;
+                    String asset = "";
+                    JSONArray assets = r.getJSONArray("assets");
+                    for (int j = 0; j < assets.length(); j++)
+                        if (assets.getJSONObject(j).getString("name").endsWith(".apk"))
+                            asset = assets.getJSONObject(j).getString("url");
+                    if (asset.isEmpty()) continue;
+                    JSONObject o = new JSONObject();
+                    o.put("tag", tag);
+                    o.put("date", r.optString("published_at", "").split("T")[0]);
+                    o.put("asset", asset);
+                    o.put("current", m.group(1).equals(installed) && Integer.parseInt(m.group(2)) == build);
+                    out.put(o);
+                }
+                json = new JSONObject().put("ok", true).put("versions", out).toString();
+            } catch (Exception e) {
+                try { json = new JSONObject().put("ok", false).put("error", String.valueOf(e.getMessage())).toString(); }
+                catch (Exception ignored) { return; }
+            }
+            final String j = json;
+            activity.runOnUiThread(() ->
+                    web.evaluateJavascript("window.__ktvVersions && window.__ktvVersions(" + j + ")", null));
+        }).start();
+    }
+
+    /** Installs a release picked in the Versions list (same download path as an update). */
+    void installVersion(String asset) {
+        if (asset == null || !asset.startsWith(REPO + "/releases/assets/")) return;
+        assetUrl = asset;
+        install();
+    }
+
     void install() {
         if (assetUrl.isEmpty() || !busy.compareAndSet(false, true)) return;
         new Thread(() -> {
