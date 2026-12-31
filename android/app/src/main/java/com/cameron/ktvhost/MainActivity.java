@@ -2041,6 +2041,10 @@ public class MainActivity extends Activity {
                         yt.put("duration",
                                 Math.max(0, youtube.optInt("duration", 0)));
                         out.put("youtube", yt);
+                        String audioVideo = payload.optString("audioVideoId", "");
+                        if (audioVideo.matches("[A-Za-z0-9_-]{11}")) {
+                            out.put("audioVideoId", audioVideo);
+                        }
                         return out;
                     }
                     return null;
@@ -2087,6 +2091,13 @@ public class MainActivity extends Activity {
                                 "pairedYtId", "");
                         out.put("pairedYtId", paired.matches(
                                 "[A-Za-z0-9_-]{11}") ? paired : "");
+                        String yv = payload.optString("youtubeId", "");
+                        String ya = payload.optString("audioYtId", "");
+                        if (yv.matches("[A-Za-z0-9_-]{11}")) {
+                            out.put("youtubeId", yv);
+                            out.put("audioYtId", ya.matches(
+                                    "[A-Za-z0-9_-]{11}") ? ya : "");
+                        }
                         out.put("trimStart", Math.max(0, Math.min(86400,
                                 payload.optDouble("trimStart", 0))));
                         out.put("trimEnd", Math.max(0, Math.min(86400,

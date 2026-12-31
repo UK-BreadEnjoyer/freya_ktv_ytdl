@@ -654,6 +654,8 @@ button.step-box{font:inherit}
       <h3>Library</h3>
       <div class="library-slot"></div>
       <h3>YouTube</h3>
+      <div style="margin:6px 0"><button class="ghost" id="ytSepBtn" type="button">Pick audio separately</button></div>
+      <div id="ytPickBanner" style="display:none"></div>
       <div id="ytStatus" role="status"></div>
       <div id="ytResults"></div>
     </section>
@@ -2974,6 +2976,7 @@ function ctlSongMeta(song){
     lyrics:String(song.lyrics || "").slice(0, 60000),
     pairedYtId:String(song.pairedYtId || ""),
     youtubeId:String(song.youtubeId || ""),
+    audioYtId:String(song.audioYtId || ""),
     source:String(song.source || ""),
     trimStart:Math.max(0, Number(song.trimStart) || 0),
     trimEnd:Math.max(0, Number(song.trimEnd) || 0),
@@ -3042,6 +3045,7 @@ function ctlCmd(raw){
         title:capS(yt.title, 200), channel:capS(yt.channel, 100),
         duration:Math.max(0, Math.round(Number(yt.duration) || 0)) };
     else return null;
+    if(isValidVideoId(raw.audioVideoId)) out.audioVideoId = raw.audioVideoId;
   } else if(cmd === "queue-remove"){
     if(!Number.isInteger(raw.index) || raw.index < 0 ||
        raw.index > 10000) return null;
@@ -3066,6 +3070,10 @@ function ctlCmd(raw){
         ? raw.language : "Other";
       out.pairedYtId = /^[A-Za-z0-9_-]{11}$/.test(raw.pairedYtId || "")
         ? raw.pairedYtId : "";
+      if(isValidVideoId(raw.youtubeId)){
+        out.youtubeId = raw.youtubeId;
+        out.audioYtId = isValidVideoId(raw.audioYtId) ? raw.audioYtId : "";
+      }
       out.trimStart = Math.max(0, Math.min(86400,
         Number(raw.trimStart) || 0));
       out.trimEnd = Math.max(0, Math.min(86400,
@@ -5148,10 +5156,10 @@ function openEditMeta(song){
   $("editTitle").value = song.title || "";
   $("editLanguage").value = LANGUAGES.includes(song.language)
     ? song.language : "Other";
-  $("editAudioRow").style.display = (isYt(song) && !window.__ctlJoined) ? "" : "none";
+  $("editAudioRow").style.display = isYt(song) ? "" : "none";
   $("editAudioLink").value = song.audioYtId ? "https://youtu.be/" + song.audioYtId : "";
   $("editAudioResults").innerHTML = "";
-  $("editYtLink").value = song.pairedYtId
+  $("editYtLink").value = isYt(song) ? "https://youtu.be/" + song.youtubeId : song.pairedYtId
     ? "https://youtu.be/" + song.pairedYtId
     : isYt(song) ? "https://youtu.be/" + song.youtubeId : "";
   editTrim = { start:song.trimStart || 0, end:song.trimEnd || 0,
@@ -5254,27 +5262,49 @@ $("editFindKaraoke").onclick = async () => {
     if(!results.length) box.textContent = "Nothing found";
   } catch(e){ box.textContent = "Search failed"; }
 };
-function applyAudioChoice(s){
-  if(!isYt(s) || $("editAudioRow").style.display === "none") return;
-  const link = $("editAudioLink").value.trim();
-  let id = link ? (parseYouTubeId(link) || "") : "";
-  if(id === s.youtubeId) id = "";
-  if(link && !id && link !== "https://youtu.be/" + s.youtubeId){ toast("That audio link was not recognised."); return; }
-  const before = audioIdOf(s);
-  s.audioYtId = id;
-  const after = audioIdOf(s);
-  if(before === after) return;
-  if(!songs.some(x => x.id !== s.id && isYt(x) && audioIdOf(x) === before))
-    bridge()?.deleteVideo?.(before);
-  delete videoStates[before]; delete videoStates[after];
-  if(s.id === currentId){
-    // Restart the song on the new audio.
-    playingLocal = false; localUri = "";
-    media.removeAttribute("src"); media.load();
-    startYt(s); refreshStemUi();
+/* Host side: set the picture video and the audio video of a YouTube song.
+   audioId "" (or same as the video) = audio comes from the music video. */
+function setSongYtIds(s, videoId, audioId){
+  if(!isYt(s)) return false;
+  const beforeAudio = audioIdOf(s), beforeVideo = s.youtubeId;
+  if(videoId && isValidVideoId(videoId)) s.youtubeId = videoId;
+  s.audioYtId = (audioId && isValidVideoId(audioId) && audioId !== s.youtubeId) ? audioId : "";
+  const afterAudio = audioIdOf(s);
+  idbPut(s).catch(()=>{});
+  const audioChanged = beforeAudio !== afterAudio;
+  if(audioChanged){
+    if(!songs.some(x => x.id !== s.id && isYt(x) && audioIdOf(x) === beforeAudio))
+      bridge()?.deleteVideo?.(beforeAudio);
+    delete videoStates[beforeAudio]; delete videoStates[afterAudio];
   }
-  if(queue.includes(s.id) || s.id === currentId) startDownload(s, 0);
-  toast(id ? "Audio will come from the other video." : "Audio back to the music video.");
+  if(s.id === currentId){
+    if(audioChanged){
+      // Restart the song on the new audio.
+      playingLocal = false; localUri = "";
+      media.removeAttribute("src"); media.load();
+      startYt(s); refreshStemUi();
+    } else if(beforeVideo !== s.youtubeId && playingLocal){
+      startPairedYt(s);
+    }
+  }
+  if(audioChanged && (queue.includes(s.id) || s.id === currentId)) startDownload(s, 0);
+  renderAll(); syncCatalogue();
+  return audioChanged || beforeVideo !== s.youtubeId;
+}
+/* Edit dialog: read the video/audio link fields of a YouTube song. */
+function readYtLinkFields(s){
+  const vLink = $("editYtLink").value.trim(), aLink = $("editAudioLink").value.trim();
+  let v = vLink ? (parseYouTubeId(vLink) || "") : s.youtubeId;
+  if(vLink && !v){ toast("That video link was not recognised."); v = s.youtubeId; }
+  let a = aLink ? (parseYouTubeId(aLink) || "") : "";
+  if(aLink && !a){ toast("That audio link was not recognised."); a = s.audioYtId || ""; }
+  return { v, a: a === v ? "" : a };
+}
+function applyAudioChoice(s){
+  if(!isYt(s)) return;
+  const { v, a } = readYtLinkFields(s);
+  if(window.__ctlJoined){ s.youtubeId = v; s.audioYtId = a; return; } // sent to the host below
+  if(setSongYtIds(s, v, a)) toast("Video / audio updated.");
 }
 async function saveEditMeta(searchLyrics){
   const s = byId(editMetaSongId); if(!s) return;
@@ -5306,6 +5336,7 @@ async function saveEditMeta(searchLyrics){
     sendCtlCmd({ cmd:"song-edit", songId:s.id, title:s.title,
       artist:s.artist, language:s.language,
       pairedYtId:s.pairedYtId || "",
+      youtubeId:isYt(s) ? s.youtubeId : "", audioYtId:isYt(s) ? (s.audioYtId || "") : "",
       trimStart:s.trimStart || 0, trimEnd:s.trimEnd || 0 });
   if(s.id === currentId && !window.__ctlJoined) refreshNowPlaying(s);
   if(searchLyrics || (changed && !s.lyrics)) await ensureLyrics(s, true, true, searchLyrics);
@@ -7648,15 +7679,18 @@ async function ensureYtSong(meta){
   renderAll();
   return song;
 }
-async function queueYt(meta){
+async function queueYt(meta, audioMeta){
   if(window.__ctlJoined){
     if(!meta || !isValidVideoId(meta.videoId)){
       setYtStatus("Not a YouTube link"); return; }
-    sendCtlCmd({ cmd:"queue-stream", youtube:meta });
+    sendCtlCmd({ cmd:"queue-stream", youtube:meta,
+      audioVideoId:audioMeta && audioMeta.videoId || "" });
     toast("Queued: " + (meta.title || "YouTube song"));
     setYtStatus("Queued on host."); return; }
   const song = await ensureYtSong(meta);
   if(!song){ setYtStatus("Not a YouTube link"); return; }
+  if(audioMeta && isValidVideoId(audioMeta.videoId))
+    setSongYtIds(song, song.youtubeId, audioMeta.videoId);
   {
     queue.push(song.id); saveQueue(); renderQueue(); maybeAutoPlay();
     toast("Queued: " + song.title);
@@ -7665,10 +7699,46 @@ async function queueYt(meta){
   ensureLyrics(song);
 }
 /* Search-result card + button: queue only, no Play now (1.59). */
+/* Pick video and audio separately: tap the music video, then the karaoke audio. */
+let ytSepAudio = false, ytPendingVideo = null;
+function updatePickUi(){
+  const btn = $("ytSepBtn"), ban = $("ytPickBanner");
+  if(!btn || !ban) return;
+  btn.classList.toggle("active", ytSepAudio);
+  btn.textContent = ytSepAudio ? "Separate audio: ON" : "Pick audio separately";
+  ban.innerHTML = "";
+  if(!ytSepAudio){ ban.style.display = "none"; return; }
+  ban.style.display = "";
+  const msg = document.createElement("div");
+  msg.style.cssText = "font-weight:800;margin:6px 0";
+  if(!ytPendingVideo){ msg.textContent = "Step 1: tap the music VIDEO you want."; ban.appendChild(msg); return; }
+  msg.textContent = "Video: " + (ytPendingVideo.title || ytPendingVideo.videoId) +
+    "  \u2192  Step 2: tap the AUDIO (karaoke) version.";
+  ban.appendChild(msg);
+  const mk = (label, fn) => { const b = document.createElement("button");
+    b.type = "button"; b.className = "ghost"; b.textContent = label; b.onclick = fn;
+    b.style.marginRight = "8px"; ban.appendChild(b); };
+  mk("Search karaoke version", () => {
+    $("search").value = (ytPendingVideo.title || "") + " karaoke";
+    runYtSearch($("search").value);
+  });
+  mk("Use the same video for audio", () => {
+    const v = ytPendingVideo; ytPendingVideo = null; updatePickUi(); queueYt(v);
+  });
+  mk("Cancel", () => { ytPendingVideo = null; updatePickUi(); });
+}
 async function queueStreamResult(result){
   if(!result) return;
+  if(ytSepAudio){
+    if(!ytPendingVideo){ ytPendingVideo = result; updatePickUi(); return; }
+    const v = ytPendingVideo; ytPendingVideo = null; updatePickUi();
+    return queueYt(v, result.videoId === v.videoId ? null : result);
+  }
   return queueYt(result);
 }
+$("ytSepBtn").onclick = () => {
+  ytSepAudio = !ytSepAudio; ytPendingVideo = null; updatePickUi();
+};
 
 /* Search: optional Data API key -> host LAN proxy (Invidious/Piped) ->
    direct public instances. Paste-a-link always works. */
@@ -8053,7 +8123,7 @@ function ctlMetaToSong(m){
   return { id:m.id, title:m.title, artist:m.artist,
     language:m.language || "Other", duration:m.duration || 0,
     aiStems:!!m.aiStems, lyrics:m.lyrics || "",
-    pairedYtId:m.pairedYtId || "", youtubeId:m.youtubeId || "",
+    pairedYtId:m.pairedYtId || "", youtubeId:m.youtubeId || "", audioYtId:m.audioYtId || "",
     source:m.source || (m.youtubeId ? "youtube" : ""),
     trimStart:m.trimStart || 0, trimEnd:m.trimEnd || 0,
     playCount:m.playCount || 0, lastPlayed:m.lastPlayed || 0,
@@ -8341,6 +8411,7 @@ function applyCtlCmd(raw){
   } else if(cmd.cmd === "queue-stream"){
     ensureYtSong(cmd.youtube).then(song => {
       if(!song) return;
+      if(cmd.audioVideoId) setSongYtIds(song, song.youtubeId, cmd.audioVideoId);
       queue.push(song.id); saveQueue(); renderQueue(); maybeAutoPlay();
       toast("Controller added: " + song.title);
       ensureLyrics(song);
@@ -8373,6 +8444,8 @@ function applyCtlCmd(raw){
       applyMetaEdit(song, cmd.artist, cmd.title);
       song.language = cmd.language; song.languageManual = true;
       if(!isStreamSong(song)) song.pairedYtId = cmd.pairedYtId;
+      if(isYt(song) && cmd.youtubeId)
+        setSongYtIds(song, cmd.youtubeId, cmd.audioYtId);
       const trim = normalizeTrim(cmd.trimStart, cmd.trimEnd,
                                  song.duration);
       song.trimStart = trim.start; song.trimEnd = trim.end;
