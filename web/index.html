@@ -8170,10 +8170,6 @@ $("joinRoomBtn").onclick = openCtl;
 $("settingsJoinRoomBtn").onclick = openCtl;
 $("settingsDisconnectBtn").onclick = leaveRoom;
 $("disconnectBtn").onclick = leaveRoom;
-$("ctlTypeSendBtn").onclick = () => {
-  sendTypeOnTv($("ctlTypeText").value,
-    ctl.state?.focusedField?.id || "");
-  $("ctlTypeText").value = ""; };
 $("settingsTypeSendBtn").onclick = () => {
   sendTypeOnTv($("settingsTypeText").value,
     ctl.state?.focusedField?.id || "");
