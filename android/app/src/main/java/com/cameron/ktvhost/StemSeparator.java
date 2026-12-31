@@ -17,111 +17,94 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.RandomAccessFile;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.security.MessageDigest;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.EnumSet;
 import java.util.Set;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-
-import ai.onnxruntime.OnnxTensor;
-import ai.onnxruntime.providers.NNAPIFlags;
-import ai.onnxruntime.OrtEnvironment;
-import ai.onnxruntime.OrtSession;
 
 /**
- * AI vocal separation for local songs only, using UVR MDX-Net
- * (Kim Vocal 2, fp16 ONNX, MIT-tagged release by Kimberley Jensen /
- * Ultimate Vocal Remover). The 33 MB model is downloaded once on
- * Cameron's tap, checksum-verified, then works offline. Separation
- * runs chunked on-device; vocal + instrumental stems are cached as
- * WAV files per song so it only runs once. Streamed songs (YouTube)
- * never reach this code - there is no audio access to them.
+ * Separation plumbing: stem cache, job lifecycle
+ * (progress/cancel/status), song upload, centre-cut audio
+ * extraction, and stem playback file lookup. Two engines plug
+ * in via {@link SeparationEngine}, selected per job by method
+ * name: "dsp" ({@link DspSeparationEngine}, fast adaptive
+ * spectral DSP, always available) and "ai"
+ * ({@link AiSeparationEngine}, UVR MDX-Net ONNX restored from
+ * pre-1.67, best quality, needs the one-time model download).
+ * Instant centre cut in the web player is the third option.
+ * Both engines write the same stem pair; re-separating with
+ * the other method replaces it (last method wins, recorded
+ * for stemInfo).
+ *
+ * Existing stems from older versions still play: stemStatus()
+ * reports "ready" when both cached files exist, and the page
+ * loads them exactly as before. Centre cut is unaffected.
  */
 final class StemSeparator {
     interface Progress {
         void onProgress(String kind, String songId, int percent, String state);
     }
 
-    static final String MODEL_URL =
-            "https://huggingface.co/uddompang/kamvox-voice-separator/resolve/main/kim-vocal-2.fp16.onnx";
-    static final long MODEL_BYTES = 33391006L;
-    static final String MODEL_SHA256 =
-            "e421ee5c61e77b030c27da6f2afffce4549a4cd5b5b80fd992ed4de60635acc4";
-    static final int MODEL_MB = 33;
-
-    private static final int SR = 44100;
-    private static final int N_FFT = 7680;
-    private static final int HOP = 1024;
-    private static final int DIM_F = 3072;
-    private static final int DIM_T = 256;
-    private static final int CHUNK = HOP * (DIM_T - 1);      // 261120
-    private static final int TRIM = N_FFT / 2;               // 3840
-    private static final int GEN = CHUNK - 2 * TRIM;         // 253440
-    private static final float COMPENSATE = 1.009f;
+    static final int SR = 44100;
 
     private final Context ctx;
     private final Progress progress;
-    private final ThreadLocal<float[][]> threadBufs =
-            ThreadLocal.withInitial(() -> new float[][]{
-                    new float[4 * DIM_F * DIM_T],
-                    new float[4 * DIM_F * DIM_T]});
-    private final ThreadLocal<float[][][]> threadFrames =
-            ThreadLocal.withInitial(() -> new float[2][DIM_T][N_FFT]);
-    volatile String modelState = "missing";   // missing|downloading|ready|error:..
-    volatile int modelPercent = 0;
+    /** Fast adaptive spectral DSP engine ("dsp" method). */
+    private final SeparationEngine dspEngine = new DspSeparationEngine();
+    /** UVR MDX-Net ONNX engine ("ai" method); created in the
+     *  constructor because it needs Context + progress for the
+     *  model download and crash-marker handling. */
+    private final AiSeparationEngine aiEngine;
+    private volatile SeparationEngine busyEngine = null;
+    volatile String busyMethod = "";
     volatile String busySongId = null;
     volatile int busyPercent = 0;
     volatile String busyStage = "";
     volatile String cancelledSongId = null;
     private volatile Thread busyThread = null;
-    private volatile ExecutorService busyPool = null;
     volatile String lastError = null;
-    volatile String lastSepInfo = null;
     private File uploadFile;
     private OutputStream uploadOut;
 
     StemSeparator(Context ctx, Progress progress) {
         this.ctx = ctx.getApplicationContext();
         this.progress = progress;
-        // If a separation attempt marker survived, the app died
-        // during separation (native crash/OOM): switch to safe
-        // mode (1 worker, XNNPACK) and surface the error.
-        android.content.SharedPreferences prefs =
-                ctx.getSharedPreferences("ktv", Context.MODE_PRIVATE);
-        if (prefs.getString("sepAttempt", null) != null) {
-            prefs.edit().remove("sepAttempt")
-                    .putBoolean("sepSafeMode", true)
-                    .putString("sepProvider", "xnnpack")
-                    .putString("lastSepError",
-                            "Separation crashed last time - safe mode on (1 worker).")
-                    .apply();
-            lastError = "crashed:safe mode on";
-        }
-        if (prefs.getBoolean("sepBenchAttempt", false)) {
-            prefs.edit().remove("sepBenchAttempt")
-                    .putString("sepProvider", "xnnpack")
-                    .putBoolean("sepSafeMode", true).apply();
-        }
-        if (modelFile().exists() && modelFile().length() == MODEL_BYTES) {
-            modelState = "ready";
-            modelPercent = 100;
-        }
+        this.aiEngine = new AiSeparationEngine(this.ctx, progress);
     }
 
-    private File modelFile() {
-        return new File(new File(ctx.getFilesDir(), "models"),
-                "kim-vocal-2.fp16.onnx");
+    /** Normalise a method name from the web bridge: "ai" (also
+     *  "onnx"/"uvr"/"mdx") selects the AI engine; anything else,
+     *  including null/empty, is the always-available "dsp". */
+    static String normalizeMethod(String method) {
+        if (method != null) {
+            String m = method.trim().toLowerCase(java.util.Locale.US);
+            if (m.equals("ai") || m.equals("onnx") || m.equals("uvr")
+                    || m.equals("mdx")) {
+                return "ai";
+            }
+        }
+        return "dsp";
+    }
+
+    private SeparationEngine engineFor(String method) {
+        return "ai".equals(method) ? aiEngine : dspEngine;
+    }
+
+    /** Availability of one method for the page:
+     *  dsp -> "ready"; ai -> "ready" | "missing" |
+     *  "downloading:<pct>" | "error:<message>". */
+    String methodStatus(String method) {
+        String m = normalizeMethod(method);
+        return "ai".equals(m) ? aiEngine.modelStatus() : "ready";
+    }
+
+    /** Both methods at once, e.g. "dsp:ready,ai:missing". */
+    String methodsSummary() {
+        return "dsp:ready,ai:" + aiEngine.modelStatus();
     }
 
     private File stemsDir() {
@@ -173,11 +156,11 @@ final class StemSeparator {
         return id == null ? "song" : id.replaceAll("[^A-Za-z0-9_-]", "_");
     }
 
+    /** AI model status for the page (pre-1.67 semantics):
+     *  "missing" | "downloading:<pct>" | "ready" |
+     *  "error:<message>". DSP needs no model; see methodStatus. */
     String modelStatus() {
-        if ("downloading".equals(modelState)) {
-            return "downloading:" + modelPercent;
-        }
-        return modelState;
+        return aiEngine.modelStatus();
     }
 
     /**
@@ -244,30 +227,17 @@ final class StemSeparator {
             sb.append(f.getName()).append(" ")
               .append(f.exists() ? (f.length() / 1024) + "KB" : "missing");
         }
+        String method = ctx.getSharedPreferences("ktv",
+                Context.MODE_PRIVATE)
+                .getString("stemMethod:" + sanitize(songId), "");
+        if (!method.isEmpty()) sb.append(", method=").append(method);
         return sb.toString();
     }
 
-    /** Last separation timing/provider for settings diagnostics. */
+    /** Separation status line for settings diagnostics
+     *  (last AI separation timing/provider + last error). */
     String stemTiming() {
-        android.content.SharedPreferences prefs =
-                ctx.getSharedPreferences("ktv", Context.MODE_PRIVATE);
-        String info = lastSepInfo != null ? lastSepInfo
-                : prefs.getString("lastSepInfo", "");
-        String err = prefs.getString("lastSepError", "");
-        // Legacy persisted errors (pre-1.54) can hold a raw
-        // "key:InterruptedException" forever - never show that.
-        if (err.contains("InterruptedException")
-                || err.contains("CancellationException")
-                || err.contains("RejectedExecutionException")
-                || err.endsWith(":cancelled")) {
-            err = "";
-            prefs.edit().remove("lastSepError").apply();
-        }
-        if (!err.isEmpty()) {
-            info = (info.isEmpty() ? "" : info + " ")
-                    + "Last error: " + err;
-        }
-        return info;
+        return aiEngine.stemTiming();
     }
 
     String stemStatus(String songId) {
@@ -286,54 +256,11 @@ final class StemSeparator {
         return "none";
     }
 
-    synchronized void downloadModel() {
-        if ("ready".equals(modelState) || "downloading".equals(modelState)) {
-            return;
-        }
-        modelState = "downloading";
-        modelPercent = 0;
-        new Thread(() -> {
-            File tmp = new File(modelFile().getParentFile(), "model.tmp");
-            try {
-                modelFile().getParentFile().mkdirs();
-                HttpURLConnection conn = (HttpURLConnection)
-                        new URL(MODEL_URL).openConnection();
-                conn.setConnectTimeout(20000);
-                conn.setReadTimeout(60000);
-                conn.setInstanceFollowRedirects(true);
-                try (InputStream in = conn.getInputStream();
-                     OutputStream out = new BufferedOutputStream(
-                             new FileOutputStream(tmp))) {
-                    byte[] buf = new byte[65536];
-                    long done = 0;
-                    int n;
-                    while ((n = in.read(buf)) > 0) {
-                        out.write(buf, 0, n);
-                        done += n;
-                        int pct = (int) Math.min(99, done * 100 / MODEL_BYTES);
-                        if (pct != modelPercent) {
-                            modelPercent = pct;
-                            progress.onProgress("model", "", pct, "downloading");
-                        }
-                    }
-                }
-                if (tmp.length() != MODEL_BYTES
-                        || !MODEL_SHA256.equals(sha256(tmp))) {
-                    tmp.delete();
-                    throw new IOException("model checksum mismatch");
-                }
-                if (!tmp.renameTo(modelFile())) {
-                    throw new IOException("could not save model");
-                }
-                modelState = "ready";
-                modelPercent = 100;
-                progress.onProgress("model", "", 100, "ready");
-            } catch (Exception e) {
-                tmp.delete();
-                modelState = "error:" + friendly(e);
-                progress.onProgress("model", "", 0, modelState);
-            }
-        }, "ktv-model-download").start();
+    /** Download the AI model once (33 MB, SHA-256 verified);
+     *  progress arrives as kind="model" callbacks. No-op when
+     *  already ready/downloading. */
+    void downloadModel() {
+        aiEngine.downloadModel();
     }
 
     // ---- song bytes arrive from JS in base64 chunks (imported songs) ----
@@ -359,19 +286,35 @@ final class StemSeparator {
         }
     }
 
-    /** Separate the just-uploaded song file. */
+    /** Separate the just-uploaded song file (default "dsp"). */
     void separateUploaded(String songId) {
+        separateUploaded(songId, "dsp");
+    }
+
+    /** Separate the just-uploaded song file with the given
+     *  method ("dsp" | "ai"). Returns false if another job is
+     *  busy or the AI model is not downloaded yet. */
+    boolean separateUploaded(String songId, String method) {
         try {
             uploadClose();
         } catch (IOException ignored) { }
         File src = uploadFile;
-        start(songId, () -> new FileInputStream(src), src);
+        return start(songId, () -> new FileInputStream(src), src, method);
     }
 
-    /** Separate a watched-folder song straight from its document URI. */
+    /** Separate a watched-folder song straight from its document
+     *  URI (default "dsp"). */
     void separateDoc(String songId, String docUri) {
+        separateDoc(songId, docUri, "dsp");
+    }
+
+    /** Separate a watched-folder song with the given method
+     *  ("dsp" | "ai"). Returns false if busy / AI model missing. */
+    boolean separateDoc(String songId, String docUri, String method) {
         Uri uri = Uri.parse(docUri);
-        start(songId, () -> ctx.getContentResolver().openInputStream(uri), null);
+        return start(songId,
+                () -> ctx.getContentResolver().openInputStream(uri),
+                null, method);
     }
 
     // ---- instant centre-cut audio extraction (1.58) ----
@@ -448,8 +391,7 @@ final class StemSeparator {
                         while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
                     }
                 }
-                float[][] mix = decodeTo44100Stereo(srcFile,
-                        songId + "-centre");
+                float[][] mix = decodeTo44100Stereo(srcFile, null);
                 centreDir().mkdirs();
                 // Keep only this song's centre audio (bounded cache).
                 File[] old = centreDir().listFiles();
@@ -492,8 +434,8 @@ final class StemSeparator {
     }
 
     /** Cancel a stuck separation (JS watchdog). Interrupts the
-     *  worker and its FFT pool; native calls that cannot be
-     *  interrupted abort at the next stage check. Partial stems
+     *  worker; the engine polls its Cancellation and aborts.
+     *  Partial stems
      *  are temp files, so cancelling never leaves a fake "ready". */
     /** Busy song key, or "" - JS uses this so a tap on another
      *  song queues instead of being silently dropped by start(). */
@@ -520,8 +462,8 @@ final class StemSeparator {
     void cancel(String songId) {
         if (songId != null && songId.equals(busySongId)) {
             cancelledSongId = songId;
-            ExecutorService pool = busyPool;
-            if (pool != null) pool.shutdownNow();
+            SeparationEngine e = busyEngine;
+            if (e != null) e.onCancel();
             Thread t = busyThread;
             if (t != null) t.interrupt();
         }
@@ -540,23 +482,27 @@ final class StemSeparator {
         progress.onProgress("stem", songId, pct, "processing");
     }
 
-    private synchronized void start(String songId, SourceOpener opener,
-                                    File tempSrc) {
+    private synchronized boolean start(String songId,
+                                       SourceOpener opener,
+                                       File tempSrc, String method) {
         if (busySongId != null) {
-            return;
+            return false;
         }
-        if (!"ready".equals(modelState)) {
-            lastError = sanitize(songId) + ":AI model not downloaded yet";
+        final String sepMethod = normalizeMethod(method);
+        final SeparationEngine engine = engineFor(sepMethod);
+        if (!engine.isAvailable()) {
+            lastError = sanitize(songId)
+                    + ":AI model not downloaded yet";
             progress.onProgress("stem", songId, 0, "error");
-            return;
+            return false;
         }
         busySongId = songId;
+        busyMethod = sepMethod;
+        busyEngine = engine;
         busyPercent = 0;
         busyStage = "starting";
         cancelledSongId = null;
         lastError = null;
-        ctx.getSharedPreferences("ktv", Context.MODE_PRIVATE)
-                .edit().remove("lastSepError").apply();
         Thread worker = new Thread(() -> {
             File srcFile = tempSrc;
             try {
@@ -574,34 +520,70 @@ final class StemSeparator {
                         }
                     }
                 }
-                ctx.getSharedPreferences("ktv", Context.MODE_PRIVATE)
-                        .edit().putString("sepAttempt", songId)
-                        .apply();
-                setProgress(songId, 1, "decoding");
-                float[][] mix = decodeTo44100Stereo(srcFile, songId);
+                deleteTempStems(songId);
+                stemsDir().mkdirs();
+                File vocalTmp = new File(stemsDir(),
+                        sanitize(songId) + "-vocal2.m4a.tmp");
+                File instTmp = new File(stemsDir(),
+                        sanitize(songId) + "-inst2.m4a.tmp");
+                setProgress(songId, 1, "starting");
+                // The engine writes the two .tmp stem files (AAC
+                // .m4a preferred; rename the temps to .wav.tmp
+                // first if it writes WAV - see SeparationEngine).
+                engine.separate(ctx, songId, srcFile, vocalTmp, instTmp,
+                        (percent, stage) -> setProgress(songId,
+                                Math.max(0, Math.min(99, percent)),
+                                stage == null ? "" : stage),
+                        () -> songId.equals(cancelledSongId)
+                                || Thread.currentThread().isInterrupted());
                 checkCancelled(songId);
-                separate(songId, mix);
-                ctx.getSharedPreferences("ktv", Context.MODE_PRIVATE)
-                        .edit().remove("sepAttempt")
-                        .remove("lastSepError").apply();
+                // Engine may have written WAV temps instead.
+                File vocalDone = vocalTmp.exists() ? vocalTmp
+                        : new File(stemsDir(),
+                                sanitize(songId) + "-vocal2.wav.tmp");
+                File instDone = instTmp.exists() ? instTmp
+                        : new File(stemsDir(),
+                                sanitize(songId) + "-inst2.wav.tmp");
+                if (!vocalDone.exists() || !instDone.exists()) {
+                    throw new IOException(
+                            "separation produced no stems");
+                }
+                setProgress(songId, 99, "saving");
+                String vExt = vocalDone.getName().endsWith(".wav.tmp")
+                        ? ".wav" : ".m4a";
+                String iExt = instDone.getName().endsWith(".wav.tmp")
+                        ? ".wav" : ".m4a";
+                File vocalFinal = new File(stemsDir(),
+                        sanitize(songId) + "-vocal2" + vExt);
+                File instFinal = new File(stemsDir(),
+                        sanitize(songId) + "-inst2" + iExt);
+                deleteStems(songId);
+                if (!vocalDone.renameTo(vocalFinal)
+                        || !instDone.renameTo(instFinal)) {
+                    throw new IOException("could not save stems");
+                }
                 lastError = null;
-                setProgress(songId, 99, "finishing");
+                ctx.getSharedPreferences("ktv", Context.MODE_PRIVATE)
+                        .edit().putString(
+                                "stemMethod:" + sanitize(songId),
+                                sepMethod).apply();
                 touch(songId);
                 busyStage = "";
                 progress.onProgress("stem", songId, 100, "ready");
             } catch (Throwable e) {
-                // OOM/native Errors must not crash the app (1.53:
-                // separation crashed on Cameron's tablet).
                 lastError = sanitize(songId) + ":" + friendly(e);
-                android.content.SharedPreferences.Editor ed =
-                        ctx.getSharedPreferences("ktv",
-                                Context.MODE_PRIVATE).edit();
-                if ("cancelled".equals(friendly(e))) {
-                    ed.remove("lastSepError");
-                } else {
-                    ed.putString("lastSepError", String.valueOf(lastError));
+                if ("ai".equals(sepMethod)) {
+                    android.content.SharedPreferences.Editor ed =
+                            ctx.getSharedPreferences("ktv",
+                                    Context.MODE_PRIVATE).edit();
+                    if ("cancelled".equals(friendly(e))) {
+                        ed.remove("lastSepError");
+                    } else {
+                        ed.putString("lastSepError",
+                                String.valueOf(lastError));
+                    }
+                    ed.apply();
                 }
-                ed.apply();
                 deleteTempStems(songId);
                 progress.onProgress("stem", songId, 0, "error");
             } finally {
@@ -612,470 +594,18 @@ final class StemSeparator {
                 busyPercent = 0;
                 busyStage = "";
                 busyThread = null;
-                busyPool = null;
+                busyEngine = null;
+                busyMethod = "";
             }
         }, "ktv-stem-separate");
         busyThread = worker;
         worker.start();
-    }
-
-    private void separate(String songId, float[][] mix) throws Exception {
-        int total = mix[0].length;
-        if (total < SR) {
-            throw new IOException("song too short");
-        }
-        int paddedLen = TRIM + total + GEN;
-        float[][] padded = new float[2][paddedLen];
-        for (int ch = 0; ch < 2; ch++) {
-            System.arraycopy(mix[ch], 0, padded[ch], TRIM, total);
-        }
-        float[] window = new float[N_FFT];
-        for (int i = 0; i < N_FFT; i++) {
-            window[i] = (float) (0.5 - 0.5 * Math.cos(2.0 * Math.PI * i / N_FFT));
-        }
-        deleteTempStems(songId);
-        File vocalFile = new File(stemsDir(),
-                sanitize(songId) + "-vocal2.m4a.tmp");
-        File instFile = new File(stemsDir(),
-                sanitize(songId) + "-inst2.m4a.tmp");
-        vocalFile.getParentFile().mkdirs();
-        // Speed (1.51): model inference dominates (~9.5s/chunk on
-        // Cameron's tablet, 6-7 min/song; STFT/iSTFT measured
-        // ~0.24s/chunk, FFT is not the bottleneck; int8 dynamic
-        // quantisation measured 4x SLOWER, fp32 = fp16 on CPU,
-        // larger DIM_T no gain). The lever is the execution
-        // provider: NNAPI can run the fp16 graph on GPU/NPU.
-        // Benchmark NNAPI vs XNNPACK once on this device with a
-        // real chunk, cache the winner, fall back to XNNPACK
-        // parallel sessions if NNAPI is not clearly faster.
-        long sepStartMs = System.currentTimeMillis();
-        String provider = chooseProvider(padded, paddedLen, window);
-        int cores = Runtime.getRuntime().availableProcessors();
-        // 1.53 crash fix: 4 parallel sessions x ~41MB buffers +
-        // activations + full-song mix/padded (~170MB) OOM-crashed
-        // the app. Cap at 2 workers (1 for NNAPI), in-flight =
-        // workers. Slower than 4 on paper, alive in practice.
-        boolean safeMode = ctx.getSharedPreferences("ktv",
-                Context.MODE_PRIVATE)
-                .getBoolean("sepSafeMode", false);
-        int workers = safeMode ? 1
-                : "nnapi".equals(provider) ? 1 : 2;
-        final String sepProvider = provider;
-        ExecutorService pool = Executors.newFixedThreadPool(workers);
-        busyPool = pool;
-        OrtEnvironment env = OrtEnvironment.getEnvironment();
-        ThreadLocal<OrtSession> sessions = new ThreadLocal<>();
-        List<OrtSession> opened = java.util.Collections.synchronizedList(
-                new ArrayList<>());
-        try {
-            StemWriter vocalOut;
-            StemWriter instOut;
-            try {
-                vocalOut = new AacWriter(vocalFile);
-                instOut = new AacWriter(instFile);
-            } catch (Exception aacFail) {
-                vocalFile = new File(stemsDir(),
-                        sanitize(songId) + "-vocal2.wav.tmp");
-                instFile = new File(stemsDir(),
-                        sanitize(songId) + "-inst2.wav.tmp");
-                vocalOut = new WavWriter(vocalFile);
-                instOut = new WavWriter(instFile);
-            }
-            int chunks = (int) Math.ceil((double) total / GEN);
-            /* 1.59 deadlock fix (stuck at ~6%): the old code acquired
-               an in-flight permit before submitting each chunk and
-               only released permits in the writer loop AFTER the
-               submit loop - so submission blocked forever once
-               `workers` chunks were in flight and the writer never
-               ran. Now submission and writing interleave with a
-               small window of outstanding futures. */
-            java.util.concurrent.atomic.AtomicInteger doneChunks =
-                    new java.util.concurrent.atomic.AtomicInteger();
-            java.util.ArrayDeque<Future<float[][]>> futs =
-                    new java.util.ArrayDeque<>();
-            int written = 0;
-            int submitted = 0;
-            for (int c = 0; c < chunks; c++) {
-                checkCancelled(songId);
-                final int chunk = c;
-                futs.add(pool.submit(() -> {
-                        checkCancelled(songId);
-                        OrtSession session = sessions.get();
-                        if (session == null) {
-                            session = createSession(env, 2, sepProvider);
-                            sessions.set(session);
-                            opened.add(session);
-                        }
-                        String inputName =
-                                session.getInputNames().iterator().next();
-                        // Reuse per-thread buffers: spec+vocalSpec+
-                        // frames is ~40MB of allocation per chunk,
-                        // GC churn across 40+ chunks.
-                        float[][] bufs = threadBufs.get();
-                        float[] spec = bufs[0];
-                        float[] vocalSpec = bufs[1];
-                        float[][][] frames = threadFrames.get();
-                        stftChunk(padded, paddedLen, chunk * GEN, window,
-                                spec, null, 1);
-                        try (OnnxTensor tensor = OnnxTensor.createTensor(
-                                env, java.nio.FloatBuffer.wrap(spec),
-                                new long[]{1, 4, DIM_F, DIM_T});
-                             OrtSession.Result result = session.run(
-                                     java.util.Collections.singletonMap(
-                                             inputName, tensor))) {
-                            java.nio.FloatBuffer buf = ((OnnxTensor)
-                                    result.get(0)).getFloatBuffer();
-                            buf.rewind();
-                            buf.get(vocalSpec, 0, Math.min(
-                                    vocalSpec.length, buf.remaining()));
-                        }
-                        float[][] vocalChunk = istft(vocalSpec, window,
-                                frames, null, 1);
-                        int take = Math.min(GEN, total - chunk * GEN);
-                        float[][] out = new float[2][take];
-                        for (int ch = 0; ch < 2; ch++) {
-                            for (int i = 0; i < take; i++) {
-                                // ALIGNMENT (1.50 root cause): istft()
-                                // already trims TRIM, so vocalChunk[i]
-                                // lines up with mix[chunk*GEN + i].
-                                // The old code took vocalChunk[TRIM+i],
-                                // subtracting the singer 3840 samples
-                                // (87ms) out of alignment - the
-                                // instrumental still contained the
-                                // singer and 100% doubled. Verified
-                                // with a synthetic impulse identity
-                                // test (peak at 96160 vs 100000).
-                                out[ch][i] = vocalChunk[ch][i] * COMPENSATE;
-                            }
-                        }
-                        int done = doneChunks.incrementAndGet();
-                        int pct = 5 + (int) (87.0 * done / chunks);
-                        if (pct != busyPercent) {
-                            setProgress(songId, pct, "separating");
-                        }
-                        return out;
-                }));
-                submitted++;
-                // Write oldest chunks while submitting, keeping at
-                // most workers*2 futures (and their buffers) alive.
-                while (futs.size() > workers * 2
-                        || (submitted == chunks && !futs.isEmpty())) {
-                    float[][] vocalChunk = futs.poll().get();
-                    int take = vocalChunk[0].length;
-                    float[][] instChunk = new float[2][take];
-                    for (int ch = 0; ch < 2; ch++) {
-                        for (int i = 0; i < take; i++) {
-                            instChunk[ch][i] =
-                                    mix[ch][written + i] - vocalChunk[ch][i];
-                        }
-                    }
-                    vocalOut.write(vocalChunk, 0, take);
-                    instOut.write(instChunk, 0, take);
-                    written += take;
-                }
-            }
-            checkCancelled(songId);
-            setProgress(songId, 94, "finishing vocal");
-            vocalOut.close();
-            checkCancelled(songId);
-            setProgress(songId, 97, "finishing instrumental");
-            instOut.close();
-            checkCancelled(songId);
-            setProgress(songId, 99, "saving");
-            String ext = vocalFile.getName().endsWith(".wav.tmp")
-                    ? ".wav" : ".m4a";
-            File vocalFinal = new File(stemsDir(),
-                    sanitize(songId) + "-vocal2" + ext);
-            File instFinal = new File(stemsDir(),
-                    sanitize(songId) + "-inst2" + ext);
-            deleteStems(songId);
-            if (!vocalFile.renameTo(vocalFinal)
-                    || !instFile.renameTo(instFinal)) {
-                throw new IOException("could not save stems");
-            }
-            long sepSecs = (System.currentTimeMillis() - sepStartMs) / 1000;
-            lastSepInfo = "Last separation: " + sepSecs + "s, "
-                    + chunks + " chunks, " + workers + " workers, "
-                    + sepProvider.toUpperCase()
-                    + benchInfoSuffix();
-            ctx.getSharedPreferences("ktv", Context.MODE_PRIVATE)
-                    .edit().putString("lastSepInfo", lastSepInfo).apply();
-        } finally {
-            pool.shutdownNow();
-            for (OrtSession session : opened) {
-                try { session.close(); } catch (Exception ignored) { }
-            }
-        }
-    }
-
-    private OrtSession createSession(OrtEnvironment env, int threads,
-                                     String provider) throws Exception {
-        OrtSession.SessionOptions opts =
-                new OrtSession.SessionOptions();
-        opts.setOptimizationLevel(
-                OrtSession.SessionOptions.OptLevel.ALL_OPT);
-        opts.setInterOpNumThreads(1);
-        try {
-            File optCache = new File(ctx.getCacheDir(),
-                    "mdx-optimized-" + provider + ".onnx");
-            opts.setOptimizedModelFilePath(optCache.getAbsolutePath());
-        } catch (Throwable ignored) { }
-        if ("nnapi".equals(provider)) {
-            opts.setIntraOpNumThreads(1);
-            // FP16 relaxation + no NNAPI CPU fallback (its CPU path
-            // is slower than ORT's; unsupported ops fall to ORT CPU).
-            opts.addNnapi(EnumSet.of(NNAPIFlags.USE_FP16,
-                    NNAPIFlags.CPU_DISABLED));
-            return env.createSession(modelFile().getAbsolutePath(), opts);
-        }
-        try {
-            opts.setIntraOpNumThreads(1);
-            Map<String, String> xnn = new HashMap<>();
-            xnn.put("intra_op_num_threads", String.valueOf(threads));
-            opts.addXnnpack(xnn);
-            return env.createSession(modelFile().getAbsolutePath(), opts);
-        } catch (Throwable xnnFail) {
-            OrtSession.SessionOptions plain =
-                    new OrtSession.SessionOptions();
-            plain.setIntraOpNumThreads(threads);
-            plain.setInterOpNumThreads(1);
-            plain.setOptimizationLevel(
-                    OrtSession.SessionOptions.OptLevel.ALL_OPT);
-            return env.createSession(modelFile().getAbsolutePath(), plain);
-        }
-    }
-
-    private String benchInfoSuffix() {
-        String b = ctx.getSharedPreferences("ktv", Context.MODE_PRIVATE)
-                .getString("sepBench", "");
-        return b.isEmpty() ? "" : " (benchmark " + b + ")";
-    }
-
-    /** One-time on-device provider benchmark with a real chunk.
-     *  NNAPI compile cost is excluded by timing its second run.
-     *  Winner cached in prefs; any failure means XNNPACK. */
-    private String chooseProvider(float[][] padded, int paddedLen,
-                                  float[] window) {
-        android.content.SharedPreferences prefs =
-                ctx.getSharedPreferences("ktv", Context.MODE_PRIVATE);
-        String cached = prefs.getString("sepProvider", null);
-        if (cached != null) return cached;
-        String choice = "xnnpack";
-        try {
-            prefs.edit().putBoolean("sepBenchAttempt", true).apply();
-            setProgress(busySongId, 2, "checking fastest engine");
-            float[] spec = new float[4 * DIM_F * DIM_T];
-            stftChunk(padded, paddedLen, 0, window, spec, null, 1);
-            OrtEnvironment env = OrtEnvironment.getEnvironment();
-            long nnMs = -1, xnnMs = -1;
-            try (OrtSession nn = createSession(env, 1, "nnapi")) {
-                runChunk(nn, env, spec); // compile/warmup, untimed
-                long t0 = System.nanoTime();
-                runChunk(nn, env, spec);
-                nnMs = (System.nanoTime() - t0) / 1000000;
-            } catch (Throwable nnFail) {
-                nnMs = -1;
-            }
-            try (OrtSession xnn = createSession(env, 2, "xnnpack")) {
-                long t0 = System.nanoTime();
-                runChunk(xnn, env, spec);
-                xnnMs = (System.nanoTime() - t0) / 1000000;
-            }
-            if (nnMs > 0 && (xnnMs <= 0 || nnMs < xnnMs * 0.85)) {
-                choice = "nnapi";
-            }
-            prefs.edit().remove("sepBenchAttempt")
-                    .putString("sepProvider", choice)
-                    .putString("sepBench",
-                            "NNAPI " + nnMs + "ms/chunk, XNNPACK "
-                                    + xnnMs + "ms/chunk")
-                    .apply();
-        } catch (Throwable benchFail) {
-            choice = "xnnpack";
-        }
-        return choice;
-    }
-
-    private void runChunk(OrtSession session, OrtEnvironment env,
-                          float[] spec) throws Exception {
-        String inputName = session.getInputNames().iterator().next();
-        try (OnnxTensor tensor = OnnxTensor.createTensor(
-                env, java.nio.FloatBuffer.wrap(spec),
-                new long[]{1, 4, DIM_F, DIM_T});
-             OrtSession.Result result = session.run(
-                     java.util.Collections.singletonMap(
-                             inputName, tensor))) {
-            ((OnnxTensor) result.get(0)).getFloatBuffer().rewind();
-        }
-    }
-
-    /** STFT of one chunk, frame FFTs spread across the pool. */
-    private void stftChunk(float[][] padded, int paddedLen, int start,
-                           float[] window, float[] spec,
-                           ExecutorService pool, int threads)
-            throws Exception {
-        if (pool == null) {
-            Fft7680 fft = new Fft7680();
-            float[] frameRe = new float[N_FFT];
-            float[] frameIm = new float[N_FFT];
-            for (int job = 0; job < 2 * DIM_T; job++) {
-                int ch = job / DIM_T;
-                int f = job % DIM_T;
-                int base = start + f * HOP;
-                for (int i = 0; i < N_FFT; i++) {
-                    int idx = base + i;
-                    frameRe[i] = (idx < paddedLen
-                            ? padded[ch][idx] : 0f) * window[i];
-                    frameIm[i] = 0f;
-                }
-                fft.transform(frameRe, frameIm, false);
-                int plane = ch * 2;
-                for (int b = 0; b < DIM_F; b++) {
-                    spec[(plane * DIM_F + b) * DIM_T + f] = frameRe[b];
-                    spec[((plane + 1) * DIM_F + b) * DIM_T + f] =
-                            frameIm[b];
-                }
-            }
-            return;
-        }
-        List<Future<?>> futs = new ArrayList<>();
-        for (int t = 0; t < threads; t++) {
-            final int tt = t;
-            futs.add(pool.submit(() -> {
-                Fft7680 fft = new Fft7680();
-                float[] frameRe = new float[N_FFT];
-                float[] frameIm = new float[N_FFT];
-                for (int job = tt; job < 2 * DIM_T; job += threads) {
-                    int ch = job / DIM_T;
-                    int f = job % DIM_T;
-                    int base = start + f * HOP;
-                    for (int i = 0; i < N_FFT; i++) {
-                        int idx = base + i;
-                        frameRe[i] = (idx < paddedLen
-                                ? padded[ch][idx] : 0f) * window[i];
-                        frameIm[i] = 0f;
-                    }
-                    fft.transform(frameRe, frameIm, false);
-                    int plane = ch * 2;
-                    for (int b = 0; b < DIM_F; b++) {
-                        spec[(plane * DIM_F + b) * DIM_T + f] = frameRe[b];
-                        spec[((plane + 1) * DIM_F + b) * DIM_T + f] =
-                                frameIm[b];
-                    }
-                }
-                return null;
-            }));
-        }
-        for (Future<?> f : futs) f.get();
-    }
-
-    private float[][] istft(float[] spec, float[] window,
-                            float[][][] frames, ExecutorService pool,
-                            int threads) throws Exception {
-        if (pool == null) {
-            Fft7680 fft = new Fft7680();
-            float[] frameIm = new float[N_FFT];
-            for (int job = 0; job < 2 * DIM_T; job++) {
-                int ch = job / DIM_T;
-                int f = job % DIM_T;
-                float[] frameRe = frames[ch][f];
-                Arrays.fill(frameRe, 0f);
-                Arrays.fill(frameIm, 0f);
-                int plane = ch * 2;
-                for (int b = 0; b < DIM_F; b++) {
-                    frameRe[b] = spec[(plane * DIM_F + b) * DIM_T + f];
-                    frameIm[b] =
-                            spec[((plane + 1) * DIM_F + b) * DIM_T + f];
-                }
-                for (int b = 1; b < N_FFT / 2; b++) {
-                    frameRe[N_FFT - b] = frameRe[b];
-                    frameIm[N_FFT - b] = -frameIm[b];
-                }
-                fft.transform(frameRe, frameIm, true);
-            }
-            float[][] out1 = new float[2][CHUNK + 2 * TRIM];
-            for (int ch = 0; ch < 2; ch++) {
-                float[] env = new float[CHUNK + 2 * TRIM];
-                for (int f = 0; f < DIM_T; f++) {
-                    int base = f * HOP;
-                    float[] frame = frames[ch][f];
-                    for (int i = 0; i < N_FFT; i++) {
-                        out1[ch][base + i] += frame[i] * window[i];
-                        env[base + i] += window[i] * window[i];
-                    }
-                }
-                for (int i = 0; i < out1[ch].length; i++) {
-                    if (env[i] > 1e-8f) out1[ch][i] /= env[i];
-                }
-            }
-            float[][] trimmed1 = new float[2][CHUNK];
-            for (int ch = 0; ch < 2; ch++) {
-                System.arraycopy(out1[ch], TRIM, trimmed1[ch], 0, CHUNK);
-            }
-            return trimmed1;
-        }
-        // Inverse FFTs in parallel into per-frame buffers, then the
-        // overlap-add (which has sequential dependencies) per channel.
-        List<Future<?>> futs = new ArrayList<>();
-        for (int t = 0; t < threads; t++) {
-            final int tt = t;
-            futs.add(pool.submit(() -> {
-                Fft7680 fft = new Fft7680();
-                float[] frameIm = new float[N_FFT];
-                for (int job = tt; job < 2 * DIM_T; job += threads) {
-                    int ch = job / DIM_T;
-                    int f = job % DIM_T;
-                    float[] frameRe = frames[ch][f];
-                    Arrays.fill(frameRe, 0f);
-                    Arrays.fill(frameIm, 0f);
-                    int plane = ch * 2;
-                    for (int b = 0; b < DIM_F; b++) {
-                        frameRe[b] = spec[(plane * DIM_F + b) * DIM_T + f];
-                        frameIm[b] =
-                                spec[((plane + 1) * DIM_F + b) * DIM_T + f];
-                    }
-                    for (int b = 1; b < N_FFT / 2; b++) {
-                        frameRe[N_FFT - b] = frameRe[b];
-                        frameIm[N_FFT - b] = -frameIm[b];
-                    }
-                    fft.transform(frameRe, frameIm, true);
-                }
-                return null;
-            }));
-        }
-        for (Future<?> f : futs) f.get();
-        float[][] out = new float[2][CHUNK + 2 * TRIM];
-        List<Future<?>> addFuts = new ArrayList<>();
-        for (int ch0 = 0; ch0 < 2; ch0++) {
-            final int ch = ch0;
-            addFuts.add(pool.submit(() -> {
-            float[] env = new float[CHUNK + 2 * TRIM];
-            for (int f = 0; f < DIM_T; f++) {
-                int base = f * HOP;
-                float[] frame = frames[ch][f];
-                for (int i = 0; i < N_FFT; i++) {
-                    out[ch][base + i] += frame[i] * window[i];
-                    env[base + i] += window[i] * window[i];
-                }
-            }
-            for (int i = 0; i < out[ch].length; i++) {
-                if (env[i] > 1e-8f) {
-                    out[ch][i] /= env[i];
-                }
-            }
-            return null;
-            }));
-        }
-        for (Future<?> f : addFuts) f.get();
-        float[][] trimmed = new float[2][CHUNK];
-        for (int ch = 0; ch < 2; ch++) {
-            System.arraycopy(out[ch], TRIM, trimmed[ch], 0, CHUNK);
-        }
-        return trimmed;
+        return true;
     }
 
     /** Decode any audio/video file to stereo float PCM at 44.1 kHz. */
-    private float[][] decodeTo44100Stereo(File src, String songId) throws Exception {
+    static float[][] decodeTo44100Stereo(File src,
+            SeparationEngine.Cancellation cancellation) throws Exception {
         MediaExtractor extractor = new MediaExtractor();
         extractor.setDataSource(src.getAbsolutePath());
         int track = -1;
@@ -1110,7 +640,8 @@ final class StemSeparator {
         int pcmEncoding = android.media.AudioFormat.ENCODING_PCM_16BIT;
         try {
             while (!outputDone) {
-                checkCancelled(songId);
+                if (cancellation != null && cancellation.isCancelled())
+                    throw new IOException("cancelled");
                 if (!inputDone) {
                     int inIdx = codec.dequeueInputBuffer(1000);
                     if (inIdx >= 0) {
@@ -1225,23 +756,7 @@ final class StemSeparator {
         return mix;
     }
 
-    private static String sha256(File f) throws Exception {
-        MessageDigest md = MessageDigest.getInstance("SHA-256");
-        try (InputStream in = new FileInputStream(f)) {
-            byte[] buf = new byte[65536];
-            int n;
-            while ((n = in.read(buf)) > 0) {
-                md.update(buf, 0, n);
-            }
-        }
-        StringBuilder sb = new StringBuilder();
-        for (byte b : md.digest()) {
-            sb.append(String.format("%02x", b));
-        }
-        return sb.toString();
-    }
-
-    private static String friendly(Throwable e) {
+    static String friendly(Throwable e) {
         // A cancel (user, delete, or the queue making room) interrupts the
         // worker. That is a cancel, not an error to show ("InterruptedException").
         for (Throwable c = e; c != null; c = c.getCause()) {
@@ -1265,14 +780,25 @@ final class StemSeparator {
         return m;
     }
 
-    private interface StemWriter extends AutoCloseable {
+    /** ".m4a.tmp" path -> matching ".wav.tmp" path, for the
+     *  WAV fallback when the AAC encoder is unavailable. */
+    static File wavTmp(File m4aTmp) {
+        String name = m4aTmp.getName();
+        if (name.endsWith(".m4a.tmp")) {
+            name = name.substring(0,
+                    name.length() - ".m4a.tmp".length()) + ".wav.tmp";
+        }
+        return new File(m4aTmp.getParentFile(), name);
+    }
+
+    interface StemWriter extends AutoCloseable {
         void write(float[][] stereo, int offset, int frames)
                 throws IOException;
         @Override void close() throws IOException;
     }
 
     /** Streaming 16-bit stereo WAV writer; header patched on close. */
-    private static final class WavWriter implements StemWriter {
+    static final class WavWriter implements StemWriter {
         private final RandomAccessFile raf;
         private long dataBytes = 0;
 
@@ -1336,7 +862,7 @@ final class StemSeparator {
      *  instead of 85 MB WAV; quality is well above what karaoke
      *  vocal-cut playback needs. Throws on construction if no
      *  encoder is available so the caller can fall back to WAV. */
-    private static final class AacWriter implements StemWriter {
+    static final class AacWriter implements StemWriter {
         private final MediaCodec codec;
         private final MediaMuxer muxer;
         private final MediaCodec.BufferInfo info =

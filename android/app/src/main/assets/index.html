@@ -452,6 +452,12 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
   text-shadow:0 2px 10px rgba(0,0,0,.7);overflow-wrap:anywhere}
 .song-card .artist{color:rgba(255,255,255,.92);font-weight:700;margin-top:2px;
   text-shadow:0 1px 8px rgba(0,0,0,.7);overflow-wrap:anywhere}
+.stem-badge{position:absolute;top:12px;left:12px;z-index:2;width:34px;height:34px;
+  border-radius:50%;background:#141a22;box-shadow:0 4px 14px rgba(0,0,0,.55);
+  display:flex;align-items:center;justify-content:center;pointer-events:none}
+.stem-badge svg{width:26px;height:26px;display:block}
+.queue-item .stem-badge{position:static;flex:none;width:28px;height:28px}
+.queue-item .stem-badge svg{width:21px;height:21px}
 .song-card .card-lang{position:absolute;top:12px;right:12px;z-index:1;font-size:.78rem;
   font-weight:900;letter-spacing:.06em;background:rgba(0,0,0,.5);border-radius:999px;
   padding:4px 10px}
@@ -488,14 +494,67 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
 .sort-chip{border:2px solid var(--line);border-radius:999px;padding:12px 22px;font-weight:900;font-size:1.1rem;color:#fff;background:rgba(255,255,255,.04)}
 .sort-chip.active{background:var(--orange);color:#140a00;border-color:var(--orange2)}
 #openPlayerBar:focus-visible{box-shadow:0 0 0 4px #fff,0 0 0 8px var(--orange)}
+
+/* 1.66 initials keyboard, Venn add icon, player artwork */
+#initialsBox{margin:14px 0}
+#initialsBox.kb-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.kb-chip,.kb-key{border:2px solid var(--line);border-radius:12px;padding:12px 18px;font-weight:900;font-size:1.05rem;color:#fff;background:rgba(255,255,255,.05);min-width:52px}
+.kb-chip.active,.kb-key:active{background:var(--orange);color:#140a00;border-color:var(--orange2)}
+.kb-key:focus-visible,.kb-chip:focus-visible{box-shadow:0 0 0 4px #fff,0 0 0 8px var(--orange);outline:none}
+#initialsQuery{font-size:1.5rem;font-weight:900;letter-spacing:.25em;min-height:1.6em;color:var(--orange2)}
+.home-tile.tile-icon.venn{width:clamp(120px,14vw,200px);height:clamp(100px,11vw,160px);background:none;border:0;box-shadow:none}
+.venn.venn-circle{position:absolute;width:62%;aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.5);display:flex;align-items:center;justify-content:center;box-shadow:0 14px 34px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.6)}
+.venn.venn-link{left:0;top:0}.venn.venn-import{right:0;bottom:0}
+.venn.venn-circle svg{width:54%;height:54%}
+.home-tile.player-art{background-size:cover;background-position:center}
+.home-tile.player-art::before{opacity:.25}
+
+/* Controller mode: full-screen mirror of the host room */
+#ctlView{position:fixed;inset:0;z-index:60;background:var(--bg);display:none;flex-direction:column}
+#ctlView.open{display:flex}
+#ctlBar{flex:none;display:flex;align-items:center;gap:14px;padding:10px clamp(12px,2vw,28px);border-bottom:2px solid var(--orange);background:rgba(10,8,6,.94)}
+#ctlBar h2{margin:0;font-size:clamp(1.3rem,2.4vw,2rem);font-weight:900}
+#ctlRoomLabel{color:var(--muted);font-weight:700}
+#ctlDisconnectBtn{margin-left:auto}
+#ctlTabs{flex:none;display:flex;flex-wrap:wrap;gap:10px;padding:12px clamp(12px,2vw,28px) 0}
+.ctl-tab{border:2px solid var(--line);border-radius:999px;padding:12px 24px;font-weight:900;font-size:1.1rem;color:#fff;background:rgba(255,255,255,.04)}
+.ctl-tab.active{background:var(--orange);color:#140a00;border-color:var(--orange2)}
+#ctlBody{flex:1;overflow:auto;padding:clamp(12px,2vw,28px)}
+.ctl-panel{display:none}
+.ctl-panel.open{display:block}
+.ctl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+#ctlArtistGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));grid-auto-rows:118px;gap:14px;margin-bottom:18px}
+.ctl-join{max-width:520px;display:flex;flex-direction:column;gap:16px}
+.ctl-join input{font-size:1.35rem;padding:16px 18px;border-radius:16px;width:100%}
+#ctlJoinStatus,#ctlSearchStatus{color:var(--muted);min-height:1.2em;margin:10px 0}
+.ctl-search-wrap{position:relative}
+.ctl-search-wrap input{width:100%;font-size:1.35rem;padding:16px 168px 16px 18px;border-radius:16px}
+#ctlSearchSource{position:absolute;right:8px;top:50%;transform:translateY(-50%);height:calc(100% - 16px);border-radius:12px;font-weight:900;font-size:1.05rem;background:rgba(255,122,0,.16);border:2px solid var(--orange);color:#fff;padding:0 12px}
+.ctl-now{border:2px solid var(--orange);border-radius:18px;padding:16px;margin-bottom:18px;background:rgba(255,122,0,.1)}
+.ctl-now .now-label{color:var(--orange2);font-weight:900;letter-spacing:.12em;font-size:.85rem}
+.ctl-now b{display:block;font-size:1.5rem;margin-top:4px}
+.ctl-now span{color:var(--muted)}
+.ctl-q-btn{min-width:52px;min-height:52px;font-size:1.25rem;font-weight:900}
+.ctl-player-title{font-size:clamp(1.6rem,4vw,2.6rem);font-weight:900;line-height:1.15}
+.ctl-player-artist{color:var(--muted);font-size:1.2rem;font-weight:700;margin-top:4px}
+.ctl-position{color:var(--orange2);font-weight:900;font-size:1.2rem;margin:14px 0}
+.ctl-lyrics{margin:18px 0;display:flex;flex-direction:column;gap:8px}
+.ctl-line{color:var(--muted);font-size:clamp(1.1rem,2.6vw,1.7rem);font-weight:700;line-height:1.3}
+.ctl-line.cur{color:#fff;font-size:clamp(1.5rem,3.6vw,2.4rem);font-weight:900;text-shadow:0 2px 10px rgba(0,0,0,.7)}
+.ctl-transport{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0}
+.ctl-steppers{display:flex;flex-wrap:wrap;gap:28px;margin:18px 0}
+.ctl-stepper{display:flex;align-items:center;gap:8px}
+.ctl-stepper .step-label{font-weight:800}
+.sep-method-btn.active{background:var(--orange);color:#140a00;border-color:var(--orange2)}
 </style>
 </head>
 <body>
 <header>
-  <h1>FREYA <span>KTV</span> <small style="color:var(--muted);font-size:.95rem">v1.65</small></h1>
+  <h1>FREYA <span>KTV</span> <small style="color:var(--muted);font-size:.95rem">v1.70</small></h1>
   <button class="btn" id="checkUpdateBtn" type="button">Check for updates</button>
   <span id="updateStatus" role="status" style="color:var(--muted)"></span>
   <span id="updateAction"></span>
+  <button class="btn" id="joinRoomBtn" type="button">Join room</button>
   <button class="btn" id="returnPlayerBtn" type="button" aria-label="Return to player"></button>
 </header>
 
@@ -525,7 +584,13 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
     <section class="tab-panel" data-tab-panel="search">
       <div class="search-wrap"><input id="search" type="search" placeholder="Search songs" aria-label="Search songs" autocomplete="off">
       <select id="searchSource" aria-label="Search source"><option value="youtube">YouTube</option><option value="bilibili">Bilibili</option></select></div>
-      <div class="lang-chips-slot" style="margin-top:14px"></div>
+      <div id="initialsBox" aria-label="Keyboard">
+<div class="kb-row" id="kbLangRow"></div>
+<div class="kb-row" id="kbModeRow"></div>
+<div id="initialsQuery" aria-live="polite"></div>
+<div id="kbKeys"></div>
+</div>
+<div class="lang-chips-slot" style="margin-top:14px"></div>
       <h3>Library</h3>
       <div class="library-slot"></div>
       <h3 id="searchSourceTitle">YouTube</h3>
@@ -569,6 +634,14 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
     </section>
     <section class="tab-panel" data-tab-panel="settings">
       <div class="settings-group">
+        <h3>Room</h3>
+        <div class="toolbar">
+          <span id="roomInfo" role="status" style="font-weight:800"></span>
+          <button class="btn big-action" id="settingsJoinRoomBtn" type="button">Join room</button>
+          <button class="ghost big-action hidden" id="settingsDisconnectBtn" type="button">Disconnect</button>
+        </div>
+      </div>
+      <div class="settings-group">
         <h3>Updates</h3>
         <div class="toolbar">
           <button class="btn big-action" id="settingsCheckUpdateBtn" type="button">Check for updates</button>
@@ -577,8 +650,16 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
       </div>
       <div class="settings-group">
         <h3>Vocals</h3>
+        <div class="toolbar" role="group" aria-label="Separation method">
+          <button class="ghost big-action sep-method-btn" type="button" data-sep-method="centre">Centre cut</button>
+          <button class="ghost big-action sep-method-btn" type="button" data-sep-method="dsp">DSP</button>
+          <button class="ghost big-action sep-method-btn" type="button" data-sep-method="ai">AI separation</button>
+        </div>
         <div class="toolbar">
-          <label><input type="checkbox" id="aiSepToggle"> AI separation</label>
+          <label><input type="checkbox" id="aiSepToggle"> Auto-separation</label>
+          <button class="btn big-action" id="separateAllBtn" type="button">Separate all songs</button>
+          <button class="ghost big-action hidden" id="sepBatchCancelBtn" type="button">Cancel</button>
+          <span id="sepBatchStatus" role="status" style="font-weight:800"></span>
         </div>
       </div>
       <div class="settings-group">
@@ -698,6 +779,7 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
       <button class="icon-btn" id="qrToggleBtn" type="button" aria-label="Toggle QR code" title="QR"></button>
       <span>Show QR code</span>
     </div>
+    <div class="row"><span>Room</span> <b id="playerRoomCode"></b></div>
     <h3>Lyrics sync</h3>
     <div class="row">
       <button class="ghost" id="tapSyncBtn" type="button">Line starts here</button>
@@ -751,6 +833,89 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
   </aside>
 </div>
 
+
+<div id="ctlView" aria-label="Controller">
+  <div id="ctlBar">
+    <button class="ghost" id="ctlBackBtn" type="button">&#8592; Back</button>
+    <h2>Controller</h2>
+    <span id="ctlRoomLabel"></span>
+    <button class="ghost hidden" id="ctlDisconnectBtn" type="button">Disconnect</button>
+  </div>
+  <div id="ctlTabs">
+    <button class="ctl-tab" type="button" data-ctl-tab="all">All songs</button>
+    <button class="ctl-tab" type="button" data-ctl-tab="search">Search songs</button>
+    <button class="ctl-tab" type="button" data-ctl-tab="artists">Artists</button>
+    <button class="ctl-tab" type="button" data-ctl-tab="queue">Queue</button>
+    <button class="ctl-tab" type="button" data-ctl-tab="player">Player</button>
+  </div>
+  <div id="ctlBody">
+    <section class="ctl-panel" data-ctl-panel="join">
+      <div class="ctl-join">
+        <label>Host IP
+          <input id="ctlHostInput" type="text" inputmode="decimal" autocomplete="off" placeholder="192.168.1.20">
+        </label>
+        <label>Room code
+          <input id="ctlCodeInput" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="1234">
+        </label>
+        <button class="btn big-action" id="ctlJoinBtn" type="button">Join room</button>
+        <div id="ctlJoinStatus" role="status"></div>
+      </div>
+    </section>
+    <section class="ctl-panel" data-ctl-panel="all">
+      <div class="ctl-grid" id="ctlAllList"></div>
+    </section>
+    <section class="ctl-panel" data-ctl-panel="artists">
+      <div id="ctlArtistGrid"></div>
+      <div class="ctl-grid" id="ctlArtistSongs"></div>
+    </section>
+    <section class="ctl-panel" data-ctl-panel="search">
+      <div class="ctl-search-wrap"><input id="ctlSearch" type="search" placeholder="Search songs" aria-label="Search songs" autocomplete="off">
+      <select id="ctlSearchSource" aria-label="Search source"><option value="youtube">YouTube</option><option value="bilibili">Bilibili</option></select></div>
+      <h3>Library</h3>
+      <div class="ctl-grid" id="ctlSearchLibrary"></div>
+      <h3 id="ctlStreamTitle">YouTube</h3>
+      <div id="ctlSearchStatus" role="status"></div>
+      <div class="ctl-grid" id="ctlSearchStream"></div>
+    </section>
+    <section class="ctl-panel" data-ctl-panel="queue">
+      <div id="ctlQueueNow"></div>
+      <h3>Up next</h3>
+      <div id="ctlQueueList"></div>
+      <div class="modal-actions" style="justify-content:flex-start">
+        <button class="ghost big-action" id="ctlClearQueueBtn" type="button">Clear</button>
+      </div>
+    </section>
+    <section class="ctl-panel" data-ctl-panel="player">
+      <div class="ctl-player-title" id="ctlNpTitle"></div>
+      <div class="ctl-player-artist" id="ctlNpArtist"></div>
+      <div class="ctl-lyrics" id="ctlLyrics"></div>
+      <div class="ctl-position" id="ctlPosition"></div>
+      <div class="ctl-transport">
+        <button class="ghost big-action" id="ctlRestartBtn" type="button">Restart</button>
+        <button class="btn big-action" id="ctlPlayPauseBtn" type="button">Play</button>
+        <button class="ghost big-action" id="ctlSkipBtn" type="button">Next</button>
+        <button class="ghost big-action" id="ctlOpenPlayerBtn" type="button">Open player</button>
+      </div>
+      <div class="ctl-steppers">
+        <div class="ctl-stepper" aria-label="Vocal volume">
+          <button class="step-btn" id="ctlVocalDownBtn" type="button" aria-label="Vocal volume down"></button>
+          <div class="step-box"><span id="ctlVocalIcon"></span><span class="step-val" id="ctlVocalVal">100%</span></div>
+          <button class="step-btn" id="ctlVocalUpBtn" type="button" aria-label="Vocal volume up"></button>
+          <span class="step-label">Vocal volume</span>
+        </div>
+        <div class="ctl-stepper" aria-label="Volume">
+          <button class="step-btn" id="ctlVolumeDownBtn" type="button" aria-label="Volume down"></button>
+          <div class="step-box"><span id="ctlVolumeIcon"></span><span class="step-val" id="ctlVolumeVal">90%</span></div>
+          <button class="step-btn" id="ctlVolumeUpBtn" type="button" aria-label="Volume up"></button>
+          <span class="step-label">Volume</span>
+        </div>
+      </div>
+      <h3>Up next</h3>
+      <div id="ctlPlayerQueue"></div>
+    </section>
+  </div>
+</div>
+
 <div class="modal" id="chooserModal" role="dialog" aria-modal="true" aria-labelledby="chooserTitle">
   <div class="modal-card">
     <h2 id="chooserTitle">Choose lyrics</h2>
@@ -796,6 +961,7 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
     <textarea id="lyricsText" placeholder="[00:12.00] First line..."></textarea>
     <div class="modal-actions">
       <button class="ghost" id="fetchLyricsBtn" type="button">Fetch from LRCLIB</button>
+ <button class="ghost" id="chooseLyricsBtn" type="button">Choose lyrics</button>
       <button class="ghost" id="lyricsCancel" type="button">Cancel</button>
       <button class="btn" id="lyricsSave" type="button">Save lyrics</button>
     </div>
@@ -830,6 +996,7 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
     </div>
     <div class="song-settings-actions">
       <button class="ghost" id="editFetchLyrics" type="button">Fetch lyrics</button>
+ <button class="ghost" id="editChooseLyrics" type="button">Choose lyrics</button>
       <button class="ghost" id="editPasteLyrics" type="button">Paste lyrics</button>
       <button class="ghost" id="editSeparate" type="button">Separate vocals</button>
       <button class="ghost" id="editOpenVideo" type="button">Open video</button>
@@ -1089,11 +1256,6 @@ function normalizeYtResults(data){
   return out;
 }
 function stemButtonLabel(modelState, stemState){
-  if(modelState === "missing") return "Download AI vocal model (33 MB)";
-  if(modelState && modelState.startsWith("downloading"))
-    return "Downloading AI model " + (modelState.split(":")[1] || "0") + "%";
-  if(modelState && modelState.startsWith("error"))
-    return "AI model download failed - tap to retry";
   if(stemState === "ready") return "Vocals ready";
   if(stemState && stemState.startsWith("processing")){
     const parts = stemState.split(":");
@@ -1106,15 +1268,12 @@ function stemButtonLabel(modelState, stemState){
   return "Separate vocals";
 }
 /* What a Separate tap does. NEVER disabled/dead: every state has a
-   responsive action + plain status. Another song separating means
-   this tap QUEUES (native start() silently dropping the job while
-   busy was the 1.51 dead button). */
+   responsive action + plain status. With no engine plugged in
+   (1.67 stub) the tap says so plainly; existing stems still play. */
 function stemJobAction(modelState, stemState, queued, otherBusy){
-  if(modelState === "missing" || (modelState && modelState.startsWith("error")))
-    return { action:"download-model", disabled:false };
-  if(modelState && modelState.startsWith("downloading"))
-    return { action:"wait-model", disabled:false };
   if(stemState === "ready") return { action:"ready", disabled:false };
+  if(modelState !== "ready")
+    return { action:"unavailable", disabled:false };
   if(stemState && stemState.startsWith("processing"))
     return { action:"cancel", disabled:false };
   if(queued) return { action:"queued", disabled:false };
@@ -1354,19 +1513,32 @@ function lyricUnits(text, language, roman){
   return units;
 }
 const CANTONESE_CHARS = /[嘅咗喺唔係冇佢哋嘢睇嚟啲咁乜邊啱諗攞畀俾噉嗰啲]/;
+/* Cantonese lexical markers without Cantonese-only characters
+   (掛住/挂住, 點解/点解, 鍾意/钟意...): a Cantonese line inside a
+   Mandarin song still gets Jyutping. */
+const CANTONESE_LINE_WORDS = /掛住|挂住|點解|点解|邊度|边度|鍾意|钟意|而家|依家|乜嘢|乜野|咁樣|咁样|唔係|唔系|唔好|冇|嘅|咗|喺|佢哋|我哋|你哋|瞓|攰|咩事|食咗|飲咗|饮咗/;
+/* Mandarin lexical markers: negation/particles/pronouns Cantonese
+   does not sing (不懂得, 為什麼, 沒有, 我們, 這麼...). A line like
+   根本你不懂得愛我 inside a Cantonese-tagged song is a Mandarin
+   line and gets pinyin, never Jyutping. */
+const MANDARIN_LINE_WORDS = /不懂得|根本你|為什麼|为什么|為甚麼|什么|什麼|怎麼|怎么|這麼|这么|那麼|那么|沒有|没有|我們|我们|你們|你们|他們|他们|她們|她们|喜歡|喜欢|知道|現在|现在|時候|时候|覺得|觉得|真的|還是|还是|已經|已经|不要|不想|不能|不會|不会|不是|還有|还有|就是|因為|因为|所以|但是|如果|只是|只有|一個|一个|這個|这个|那個|那个|這樣|这样|那樣|那样|應該|应该|想要|需要|希望|終於|终于|原來|原来|其實|其实|好像|別說|别说|沒說|没说|讓它|让它|刪了|删了|並不是|并不是|並不想|并不想|的時候|的时候|說著|说着|那些|忘了|憑什麼|凭什么|全都|總是|总是|就算了|的話|的话|那天|一起|很好|沒有人|没有人|什麼時候|什么时候/;
+/* Simplified-only characters: mainland Mandarin text. Cantonese
+   lyrics are traditional (or keep Cantonese characters when
+   converted), so simplified without Cantonese markers = Mandarin. */
+const SIMPLIFIED_LINE_CHARS = /[国爱听说读写买卖车马龙云风飞这们么为时过还进远运达选边连迟适逊递逻邓郑迁罚静错牵挂伤实贪删让话并总说虚词凭计结错开伤]/;
 /* Per-line romanisation language: a Cantonese song can contain a
-   Mandarin line and vice versa. Kana/hangul/Cantonese-only characters
-   decide the line; otherwise the song language stands. */
+   Mandarin line and vice versa. Kana/hangul/Cantonese markers
+   decide first, then Mandarin markers / simplified script;
+   otherwise the song language stands. */
 function lineRomanLanguage(text, songLanguage){
   const s = String(text || "");
   if(/[\u3040-\u30ff\u31f0-\u31ff]/.test(s)) return "Japanese";
   if(/[\uac00-\ud7a3\u1100-\u11ff]/.test(s)) return "Korean";
-  if(CANTONESE_CHARS.test(s)) return "Cantonese";
-  // Simplified-only characters / Mandarin words inside a Cantonese
-  // song = a Mandarin section (mixed-language songs, 1.59).
-  if(songLanguage === "Cantonese" &&
-     /[什么没有我们这国爱听说读写买卖车马龙云风飞]/.test(s.replace(/\s/g,"")) &&
-     /什么|没有|我们|这么|为什么|知道|喜欢/.test(s)) return "Mandarin";
+  if(CANTONESE_CHARS.test(s) || CANTONESE_LINE_WORDS.test(s))
+    return "Cantonese";
+  if(MANDARIN_LINE_WORDS.test(s)) return "Mandarin";
+  if(songLanguage === "Cantonese" && SIMPLIFIED_LINE_CHARS.test(s))
+    return "Mandarin";
   if(["Mandarin","Cantonese","Japanese","Korean"].includes(songLanguage))
     return songLanguage;
   if(/[\u3400-\u9fff\uf900-\ufaff]/.test(s)) return "Mandarin";
@@ -1602,15 +1774,12 @@ function centreCutGains(percent){
    instrumental passages (no recent vocal) side stays full. */
 function improvedCentreParams(percent){
   const p = Math.max(0, Math.min(100, percent)) / 100;
-  return { centre:p, side:1, low:1, crossoverHz:180 };
+  return { centre:p, side:1, low:1, crossoverHz:180, vocalBandLowHz:250, vocalBandHighHz:3800, sideBandFloor:0.22 };
 }
 function echoGateGain(vocalRms, msSinceVocal, percent){
   const p = Math.max(0, Math.min(100, percent)) / 100;
   if(p >= 1) return 1;
-  if(vocalRms > 0.02) return 1;            // singing: no ducking
-  if(msSinceVocal > 1800) return 1;        // instrumental: full
-  const depth = 0.45 * (1 - p);            // 0% -> side 0.55 in tail
-  return 1 - depth;
+  const depth = 0.85 * (1 - p); if(vocalRms > 0.02) return 1 - depth; if(msSinceVocal > 2500) return 1; return 1 - depth * Math.max(0, 1 - msSinceVocal / 2500);
 }
 /* Paired songs (1.57): local audio file + YouTube link for the
    picture. Video streams muted, local audio is the clock and the
@@ -1719,13 +1888,6 @@ function sweepProgress(markers, t, lineEnd){
     return t >= start ? 1 : 0;
   });
 }
-/* Separation provider choice from on-device benchmark timings:
-   NNAPI (GPU/NPU) only when clearly faster than XNNPACK CPU. */
-function sepProviderChoice(nnapiMs, xnnMs){
-  if(!(nnapiMs > 0) || !isFinite(nnapiMs)) return "xnnpack";
-  if(!(xnnMs > 0) || !isFinite(xnnMs)) return "nnapi";
-  return nnapiMs < xnnMs * 0.85 ? "nnapi" : "xnnpack";
-}
 /* Separation watchdog: stuck when percent has not moved for 90s. */
 function stemWatchdogStuck(lastChangeAt, now, percent){
   return percent < 100 && now - lastChangeAt > 90000;
@@ -1791,7 +1953,8 @@ function plainSepError(msg){
    fallback for every route. Paired songs are local audio, so
    they engage exactly like local songs. */
 function centreCutPlan(song, percent, stemsConfirmed){
-  if(!song || song.source === "youtube" || percent >= 100 ||
+  if(!song || song.source === "youtube" ||
+     song.source === "bilibili" || percent >= 100 ||
      stemsConfirmed)
     return { engage:false, route:"none" };
   const name = String(song.fileName || "").toLowerCase();
@@ -2045,7 +2208,7 @@ function mediaKeyAction(key){
    Signals: provider language, Cantonese-only characters/words,
    kana, hangul, filename/folder hints, simplified vs traditional
    balance, artist/title text. Manual override always wins in UI. */
-const CANTONESE_WORDS = /我哋|你哋|佢哋|唔係|唔好|冇|嘅|咗|喺|邊度|點解|乜嘢|鍾意|鐘意|而家|依家|咁樣|噉|嗰啲|啲|睇下|嚟|攞|畀|諗|啱/;
+const CANTONESE_WORDS = /我哋|你哋|佢哋|唔係|唔好|冇|嘅|咗|喺|邊度|边度|點解|点解|乜嘢|鍾意|钟意|鐘意|而家|依家|咁樣|咁样|噉|嗰啲|啲|睇下|嚟|攞|畀|諗|啱|掛住|挂住|瞓|攰|咩事/;
 const SIMPLIFIED_ONLY = /[国爱听说话读买卖车马龙云风飞这们么为时过还进远运达选边连迟适逊递逻邓郑]/g;
 const TRADITIONAL_ONLY = /[國愛聽說話讀買賣車馬龍雲風飛這們麼為時過還進遠運達選邊連遲適遜遞邏鄧鄭]/g;
 function providerLanguage(code){
@@ -2074,6 +2237,14 @@ function detectSongLanguage(info){
   if(hangul >= 3) scores.Korean += 8 + Math.min(6, hangul / 10);
   if(cantChars) scores.Cantonese += 3 + Math.min(8, cantChars);
   if(cantWords) scores.Cantonese += 2 + Math.min(6, cantWords * 1.5);
+  // Mandarin lexical markers across the lyrics (不懂得/為什麼/
+  // 沒有/我們...): a Mandarin song mis-tagged Cantonese from
+  // metadata flips back when its lines keep saying so. One stray
+  // marker in a Cantonese song is not enough.
+  const mandWords = count(new RegExp(MANDARIN_LINE_WORDS.source, "g"),
+                          lyrics);
+  if(mandWords >= 3)
+    scores.Mandarin += 3 + Math.min(7, mandWords);
   if(/粤语|粵語|广东话|廣東話|cantonese|jyutping|\bHK\b|hong ?kong/i.test(meta))
     scores.Cantonese += 5;
   if(/国语|國語|普通话|普通話|mandarin|pinyin/i.test(meta)) scores.Mandarin += 5;
@@ -2131,6 +2302,7 @@ function romanForLine(line, songLanguage, roman, fetchedSyllables){
     .filter(u => /[\p{L}\p{N}]/u.test(u.unit));
   if(fetchedSyllables && fetchedSyllables.length &&
      (lang === "Mandarin") &&
+     !fetchedSyllables.some(x => /\d/.test(String(x))) &&
      Math.abs(fetchedSyllables.length - units.length) <=
        Math.max(1, units.length * 0.25)){
     return { source:"fetched", lang,
@@ -2200,7 +2372,18 @@ function removeCurrentPlan(queueIds){
 function trimLyricTime(song, t, duration){
   return (Number(t) || 0) - trimRange(song, duration).start;
 }
-function songCardPlan(song){
+/* Stem badge (1.70, Cameron-approved sketch): shown only when AI
+   stems are downloaded/ready. Legacy stems with no recorded method
+   predate DSP, so they are AI; DSP/centre/in-progress get no badge. */
+function aiStemsReady(status, method){
+  return status === "ready" &&
+    String(method || "").toLowerCase() !== "dsp";
+}
+function stemMethodFromInfo(info){
+  const m = /method=(\w+)/.exec(String(info || ""));
+  return m ? m[1] : "";
+}
+function songCardPlan(song, stem){
   const ytId = song && song.source === "youtube" ? song.youtubeId
     : pairedYtId(song);
   const biliId = song && song.source === "bilibili" ? song.bilibiliId
@@ -2209,6 +2392,7 @@ function songCardPlan(song){
     (ytId ? ytThumb(ytId) : "") ||
     (song && song.thumbnail) || "";
   return { image, gradient: tileTheme(song && song.language, 0),
+           stemBadge: !!(stem && aiStemsReady(stem.status, stem.method)),
            buttons:[], playNow:false, strips:["add","edit"],
            title:(song && song.title) || "", artist:(song && song.artist) || "" };
 }
@@ -2368,6 +2552,66 @@ function embedClockSeek(clock, sec, nowMs){
    Settings (1.59 - stuck at 6%, centre cut is the method).
    Manual Separate in song settings always remains. */
 function aiSeparationAutoEnabled(stored){ return stored === "1"; }
+/* Separation method (Settings buttons, persisted): centre cut is
+   instant with no stems; DSP and AI produce stems through the
+   native bridge (method string passed to stemSeparate* calls). */
+const SEP_METHODS = ["centre","dsp","ai"];
+function sepMethodChoice(stored){
+  return SEP_METHODS.includes(stored) ? stored : "centre";
+}
+function sepMethodLabel(method){
+  return method === "dsp" ? "DSP"
+    : method === "ai" ? "AI separation" : "Centre cut";
+}
+/* What a Separate tap does for the chosen method. Centre cut
+   never queues stems; DSP does not need the AI model; AI keeps
+   the model-ready gate. */
+function separationRequestPlan(method, modelState, stemState,
+                               queued, otherBusy){
+  const m = sepMethodChoice(method);
+  if(m === "centre") return { action:"centre", method:m };
+  const effectiveModel = m === "dsp" ? "ready" : modelState;
+  return Object.assign(
+    stemJobAction(effectiveModel, stemState, queued, otherBusy),
+    { method:m });
+}
+/* Auto-separation respects the method: centre cut has nothing to
+   pre-separate, DSP/AI enqueue local songs without ready stems. */
+function autoSeparationPlan(method, autoOn, isStream, stemState,
+                            modelState){
+  const m = sepMethodChoice(method);
+  const enqueue = !!autoOn && m !== "centre" && !isStream &&
+    stemState !== "ready" &&
+    (m === "dsp" || modelState === "ready");
+  return { enqueue, method:m };
+}
+/* Separate-all batch plan: queue local songs with a source and
+   no ready stems; skip streams, source-less and already
+   separated songs. */
+function separateAllPlan(items){
+  const queue = [], skip = [];
+  for(const item of items || []){
+    if(!item || item.stream || !item.hasSource || item.ready)
+      skip.push(item && item.id);
+    else queue.push(item.id);
+  }
+  return { queue, skip, total:(items || []).length };
+}
+function sepBatchStatusText(batch){
+  if(!batch) return "";
+  const skipped = batch.skipped
+    ? " \u00b7 " + batch.skipped + " already separated" : "";
+  const failed = batch.failed
+    ? " \u00b7 " + batch.failed + " failed" : "";
+  if(batch.cancelled)
+    return "Separation cancelled \u00b7 " + batch.done +
+      " of " + batch.total + " done" + failed;
+  if(batch.running)
+    return "Separating " + batch.done + " of " + batch.total +
+      skipped + failed;
+  return "Separated " + batch.done + " of " + batch.total +
+    skipped + failed;
+}
 function parseBilibiliDuration(d){
   if(typeof d === "number") return d;
   const parts = String(d || "").split(":").map(Number);
@@ -2401,6 +2645,318 @@ function searchSourceChoice(stored){
   return stored === "bilibili" ? "bilibili" : "youtube";
 }
 
+/* ---- 1.66 initials search ---- */
+const KB_LANGUAGES = [
+{ id:"english", label:"English"}, { id:"pinyin", label:"Pinyin"},
+{ id:"jyutping", label:"Jyutping"}, { id:"romaji", label:"Romaji"},
+{ id:"korean", label:"Korean"}];
+const KB_MODES = [
+{ id:"initials", label:"Initials"}, { id:"qwerty", label:"QWERTY"},
+{ id:"native", label:"Characters"}];
+function kbChoice(storedLang, storedMode){
+return { lang: KB_LANGUAGES.some(x=>x.id===storedLang)?storedLang:"pinyin",
+mode: KB_MODES.some(x=>x.id===storedMode)?storedMode:"initials"};
+}
+function stripToneMarks(t){
+return String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+.replace(/[0-9]/g,"").toLowerCase();
+}
+const HANGUL_INITIAL = ["G","K","N","D","T","R","M","B","P","S","S","","J","J","C","K","T","P","H"];
+const HANGUL_VOWEL = ["A","A","Y","Y","E","E","Y","Y","O","W","W","W","Y","U","W","W","W","Y","E","E","I"];
+function initialsForTitle(title, lang, roman){
+const s = String(title||""); let out = "";
+const map =!roman? null: lang==="pinyin"? roman.pinyin
+: lang==="jyutping"? roman.jyutping
+: lang==="romaji"? roman.romaji: null;
+let wordStart = true;
+for(const ch of s){
+if(/[\s\-_·・/()（）《》「」『』,，.。!！?？:：;；'’"]/.test(ch)){ wordStart = true; continue;}
+if(/[A-Za-z0-9]/.test(ch)){
+if(lang==="english" || lang==="qwerty"){ if(wordStart) out += ch.toUpperCase();}
+else if(wordStart) out += ch.toUpperCase();
+wordStart = false; continue;
+}
+const code = ch.codePointAt(0);
+if(lang==="korean" && code >= 0xAC00 && code <= 0xD7A3){
+const idx = code - 0xAC00;
+const ini = Math.floor(idx / 588), vow = Math.floor((idx % 588) / 28);
+out += HANGUL_INITIAL[ini] || HANGUL_VOWEL[vow] || "";
+wordStart = false; continue;
+}
+if(map && map[ch]){
+const r = stripToneMarks(map[ch]);
+if(r) out += r[0].toUpperCase();
+} else if(lang==="english" && wordStart && /[\p{L}]/u.test(ch)){
+out += ch.toUpperCase();
+}
+wordStart = false;
+}
+return out;
+}
+function songInitials(song, lang, roman){
+return initialsForTitle(song && song.title, lang, roman) + "|" +
+initialsForTitle(song && song.artist, lang, roman);
+}
+function matchesInitials(song, query, lang, roman){
+const q = String(query||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+if(!q) return true;
+const parts = songInitials(song, lang, roman).split("|");
+return parts.some(x => x.startsWith(q)) || parts.join("").startsWith(q);
+}
+/* Full-word QWERTY match: title/artist text, or romanised title
+words (full pinyin/jyutping/romaji without tones). */
+function romanWords(text, lang, roman){
+const map =!roman? null: lang==="pinyin"? roman.pinyin
+: lang==="jyutping"? roman.jyutping
+: lang==="romaji"? roman.romaji: null;
+if(!map) return "";
+return [...String(text||"")].map(ch => map[ch]? stripToneMarks(map[ch]): ch).join("");
+}
+function matchesFullWord(song, query, lang, roman){
+const q = stripToneMarks(String(query||"").trim()).replace(/\s+/g," ");
+if(!q) return true;
+const hay = [song && song.title, song && song.artist,
+romanWords(song && song.title, lang, roman),
+romanWords(song && song.artist, lang, roman)]
+.map(x => stripToneMarks(x)).join(" ");
+return q.split(" ").every(w => hay.includes(w));
+}
+/* ---- 1.66 vocal cut v2 ----
+Cameron: voice still clear, everything quieter. Causes: stereo
+vocal reverb lives in the SIDE signal, which stayed at full
+level while singing (gate only ducked the tail), and centred
+instruments were cut with the singer, dropping backing volume.
+Fix: side is split - vocal band (250-3800Hz) ducks while the
+centre vocal is present AND through its tail; side outside the
+vocal band and bass stay full. Makeup gain measured from
+instrumental frames restores instrument loudness. */
+function improvedCentreParams2(percent){
+const p = Math.max(0, Math.min(100, percent)) / 100;
+return { centre:p, side:1, low:1, crossoverHz:180,
+vocalBandLowHz:250, vocalBandHighHz:3800,
+sideBandFloor:0.22};
+}
+function echoGateGain2(vocalRms, msSinceVocal, percent){
+const p = Math.max(0, Math.min(100, percent)) / 100;
+if(p >= 1) return 1;
+const depth = 0.85 * (1 - p); // 0% -> vocal-band side 0.22
+if(vocalRms > 0.02) return 1 - depth; // singing: duck echo now
+if(msSinceVocal > 2500) return 1; // instrumental: full
+const tail = Math.max(0, 1 - msSinceVocal / 2500);
+return 1 - depth * tail; // recover over the tail
+}
+/* Measure instrument loudness drop: one-pole lowpass simulates
+retained bass; cut = low + side-high. Frames where centre does
+not dominate are treated as instrumental frames. */
+function analyseCentreMakeup(left, right, sampleRate, stride){
+const n = Math.min(left? left.length: 0, right? right.length: 0);
+if(!n ||!sampleRate) return { makeup:1, origRms:0, cutRms:0, frames:0};
+const st = Math.max(1, stride || 4);
+const alpha = 1 - Math.exp(-2*Math.PI*180/(sampleRate/st));
+const frame = Math.max(256, Math.round(sampleRate/st*0.05));
+let lpL=0, lpR=0, lpSide=0, lpL2=0, lpR2=0, lpSide2=0, origE=0, cutE=0, used=0; const frameStats=[];
+let fOrig=0, fCut=0, fCentre=0, fSide=0, fCount=0;
+const flush = () => {
+if(fCount && fOrig > 0) frameStats.push({o:fOrig,c:fCut,dom:fCentre/(fSide+1e-12)});
+fOrig=fCut=fCentre=fSide=fCount=0;
+};
+for(let i=0;i<n;i+=st){
+const L=left[i], R=right[i], side=(L-R)/2, centre=(L+R)/2;
+lpL += alpha*(L-lpL); lpR += alpha*(R-lpR); lpSide += alpha*(side-lpSide);
+lpL2 += alpha*(lpL-lpL2); lpR2 += alpha*(lpR-lpR2); lpSide2 += alpha*(lpSide-lpSide2);
+const sideHigh = side - lpSide2;
+const cutL = lpL2 + sideHigh, cutR = lpR2 - sideHigh;
+fOrig += L*L + R*R; fCut += cutL*cutL + cutR*cutR;
+fCentre += centre*centre; fSide += side*side; fCount++;
+if(fCount >= frame) flush();
+}
+flush();
+frameStats.sort((a,b)=>a.dom-b.dom);
+const take = Math.max(1, Math.floor(frameStats.length*0.4));
+for(let i=0;i<Math.min(take,frameStats.length);i++){origE+=frameStats[i].o;cutE+=frameStats[i].c;used++;}
+if(!used || cutE <= 0) return { makeup:1, origRms:0, cutRms:0, frames:used};
+const makeup = Math.max(1, Math.min(2.5, Math.sqrt(origE/cutE)));
+return { makeup, origRms:Math.sqrt(origE/used/frame/2),
+cutRms:Math.sqrt(cutE/used/frame/2), frames:used};
+}
+function centreMakeupGain(makeup, percent){
+const p = Math.max(0, Math.min(100, percent)) / 100;
+const m = Math.max(1, Math.min(2.5, makeup || 1));
+return 1 + (m - 1) * (1 - p);
+}
+/* Offline approximation of the realtime graph for synthetic tests:
+low retained, centre-high scaled, side vocal-band gated
+(band approximated as side-high here), makeup applied. */
+function simulateCentreCut(left, right, percent, makeup, gateGain, sampleRate){
+const p = Math.max(0, Math.min(100, percent)) / 100;
+if(p >= 1) return { left:[...left], right:[...right]};
+const sr = sampleRate || 44100;
+const alpha = 1 - Math.exp(-2*Math.PI*180/sr);
+const g = centreMakeupGain(makeup, percent);
+const gate = gateGain == null? echoGateGain2(0.1, 0, percent): gateGain;
+let lpL=0, lpR=0, lpC=0, lpS=0, lpL2=0, lpR2=0, lpC2=0, lpS2=0;
+const outL=[], outR=[];
+for(let i=0;i<left.length;i++){
+const L=left[i], R=right[i], c=(L+R)/2, sd=(L-R)/2;
+lpL+=alpha*(L-lpL); lpR+=alpha*(R-lpR); lpC+=alpha*(c-lpC); lpS+=alpha*(sd-lpS);
+lpL2+=alpha*(lpL-lpL2); lpR2+=alpha*(lpR-lpR2); lpC2+=alpha*(lpC-lpC2); lpS2+=alpha*(lpS-lpS2);
+const cHigh=c-lpC2, sHigh=sd-lpS2;
+outL.push((lpL2 + p*cHigh + gate*sHigh)*g);
+outR.push((lpR2 + p*cHigh - gate*sHigh)*g);
+}
+return { left:outL, right:outR};
+}
+function playerTilePlan(song){
+if(!song) return { image:"", label:"Player", sub:""};
+const card = songCardPlan(song);
+return { image:card.image, label:song.title || "Player",
+sub:song.artist || ""};
+}
+
+/* Controller mode (same APK, LAN + room code): the host web pushes
+   a metadata-only state snapshot through the bridge; controllers
+   POST commands the host web polls and applies. No files, no doc
+   URIs, no artwork/lyrics blobs - library ids + titles only, plus
+   the current song's timed lyric lines. */
+const CTL_CMDS = ["queue-add","queue-stream","queue-remove",
+  "queue-move","queue-clear","play","pause","toggle","skip",
+  "restart","open-player","vocal","volume"];
+function ctlPercent(v, fallback){
+  const n = v == null ? fallback : Number(v);
+  return stepPercent(isFinite(n) ? n : fallback, 0);
+}
+function ctlSongMeta(song){
+  if(!song || song.id == null || song.id === "") return null;
+  return { id:String(song.id), title:String(song.title || ""),
+    artist:String(song.artist || ""),
+    language:String(song.language || ""),
+    duration:Math.max(0, Math.round(Number(song.duration) || 0)),
+    aiStems:!!song.aiStems };
+}
+function ctlState(input){
+  const x = input || {};
+  const cur = ctlSongMeta(x.current);
+  const lines = (Array.isArray(x.lyricsLines) ? x.lyricsLines : [])
+    .filter(l => l && String(l.text || "").trim())
+    .slice(0, 400)
+    .map(l => ({ time:Math.max(0, Number(l.time) || 0),
+                 text:String(l.text).slice(0, 300) }));
+  const positionSec = cur ? Math.max(0, Number(x.positionSec) || 0) : 0;
+  const durationSec = cur
+    ? Math.max(0, Number(x.durationSec) || cur.duration || 0) : 0;
+  return { v:1,
+    library:(x.library || []).map(ctlSongMeta).filter(Boolean),
+    queue:(x.queue || []).map(ctlSongMeta).filter(Boolean),
+    nowPlaying: cur ? Object.assign({}, cur, {
+      playing:!!x.playing, positionSec, durationSec }) : null,
+    playing:!!(cur && x.playing),
+    positionSec, durationSec,
+    vocalPercent:ctlPercent(x.vocalPercent, 100),
+    volumePercent:ctlPercent(x.volumePercent, 90),
+    searchSource:x.searchSource === "bilibili" ? "bilibili" : "youtube",
+    lyrics:{ songId:cur ? cur.id : "",
+      lineIndex:cur && Number.isInteger(x.lyricLineIndex)
+        ? x.lyricLineIndex : -1,
+      lines:cur ? lines : [] },
+    updatedAt:x.updatedAt || new Date().toISOString() };
+}
+/* Validate + normalise one controller command; null = reject.
+   The native server mirrors this whitelist before queueing, and
+   the host web re-validates here before applying. */
+function ctlCmd(raw){
+  if(!raw || typeof raw !== "object") return null;
+  const cmd = String(raw.cmd || "");
+  if(!CTL_CMDS.includes(cmd)) return null;
+  const capS = (v, n) => String(v || "").slice(0, n);
+  const out = { cmd };
+  if(cmd === "queue-add"){
+    const id = String(raw.songId || "").trim();
+    if(!id || id.length > 200) return null;
+    out.songId = id;
+  } else if(cmd === "queue-stream"){
+    const yt = raw.youtube, bb = raw.bilibili;
+    if(yt && isValidVideoId(yt.videoId))
+      out.youtube = { videoId:yt.videoId,
+        title:capS(yt.title, 200), channel:capS(yt.channel, 100),
+        duration:Math.max(0, Math.round(Number(yt.duration) || 0)) };
+    else if(bb && isValidBvid(bb.bilibiliId))
+      out.bilibili = { bilibiliId:bb.bilibiliId,
+        title:capS(bb.title, 200), channel:capS(bb.channel, 100),
+        duration:Math.max(0, Math.round(Number(bb.duration) || 0)),
+        thumbnail:capS(bb.thumbnail, 500) };
+    else return null;
+  } else if(cmd === "queue-remove"){
+    if(!Number.isInteger(raw.index) || raw.index < 0 ||
+       raw.index > 10000) return null;
+    out.index = raw.index;
+    if(raw.songId) out.songId = capS(raw.songId, 200);
+  } else if(cmd === "queue-move"){
+    if(!Number.isInteger(raw.from) || !Number.isInteger(raw.to) ||
+       raw.from < 0 || raw.to < 0 ||
+       raw.from > 10000 || raw.to > 10000) return null;
+    out.from = raw.from; out.to = raw.to;
+  } else if(cmd === "vocal" || cmd === "volume"){
+    if(raw.percent == null || !isFinite(Number(raw.percent)))
+      return null;
+    out.percent = stepPercent(Number(raw.percent), 0);
+  }
+  return out;
+}
+/* Queue-id effect of a command (host apply + tests). A remove
+   carrying a songId only removes when that index still holds that
+   song, so a stale controller cannot remove the wrong entry. */
+function ctlQueueApply(queueIds, rawCmd){
+  const cmd = ctlCmd(rawCmd);
+  const out = [...(queueIds || [])];
+  if(!cmd) return out;
+  if(cmd.cmd === "queue-add") return [...out, cmd.songId];
+  if(cmd.cmd === "queue-clear") return [];
+  if(cmd.cmd === "queue-remove"){
+    if(cmd.index < out.length &&
+       (!cmd.songId || String(out[cmd.index]) === cmd.songId))
+      out.splice(cmd.index, 1);
+    return out;
+  }
+  if(cmd.cmd === "queue-move") return queueMove(out, cmd.from, cmd.to);
+  return out;
+}
+/* Host address from the join form: bare IP/hostname, optional
+   :port, or a pasted http:// URL. Empty input falls back to the
+   last host joined. Null = not a usable LAN address. */
+function ctlHostAddress(input, lastHost){
+  let s = String(input || "").trim() ||
+          String(lastHost || "").trim();
+  if(!s) return null;
+  s = s.replace(/^https?:\/\//i, "").split(/[/?#]/)[0];
+  let host = s, port = 8765;
+  const m = s.match(/^(.+):(\d{1,5})$/);
+  if(m){ host = m[1]; port = Number(m[2]); }
+  host = host.trim().toLowerCase();
+  if(!/^[a-z0-9.-]+$/.test(host) || host.startsWith(".") ||
+     host.startsWith("-") || host.includes("..")) return null;
+  if(port < 1 || port > 65535) return null;
+  if(/^[0-9.]+$/.test(host)){
+    const parts = host.split(".");
+    if(parts.length !== 4 ||
+       parts.some(x => x === "" || Number(x) > 255)) return null;
+  }
+  return { host, port, base:"http://" + host + ":" + port };
+}
+function ctlJoinError(status){
+  if(status === 403) return "Wrong room code";
+  if(status === 404) return "Host not found - check the IP address";
+  if(status) return "Host error (" + status + ")";
+  return "Cannot reach host - check the IP address and Wi-Fi";
+}
+function ctlSearchLibrary(library, query){
+  const q = String(query || "").trim().toLowerCase();
+  const list = (library || []).filter(Boolean);
+  if(!q) return [...list];
+  return list.filter(s =>
+    (s.title + " " + s.artist + " " + s.language)
+      .toLowerCase().includes(q));
+}
+
 /*PURE_END*/
 
 /* ---------- State ---------- */
@@ -2413,6 +2969,8 @@ let currentFolder = "All";
 let artistFilter = "", showArtists = false;
 let navState = { view:"home", tab:"" };
 let artistLang = "All";
+let kbLang = "pinyin", kbMode = "initials", kbQuery = "";
+try { const k = kbChoice(localStorage.getItem("ktv-kb-lang"), localStorage.getItem("ktv-kb-mode")); kbLang=k.lang; kbMode=k.mode;} catch(e){}
 let sortState = { mode:"title", dir:1 };
 try { const sv = JSON.parse(localStorage.getItem("ktv-sort") || "null");
   if(sv && SORT_CHIPS.some(x => x.mode === sv.mode))
@@ -2437,6 +2995,9 @@ try { searchSource = searchSourceChoice(
 let aiSepAuto = false;
 try { aiSepAuto = aiSeparationAutoEnabled(
   localStorage.getItem("ktv-ai-separation")); } catch(e){}
+let sepMethod = "centre";
+try { sepMethod = sepMethodChoice(
+  localStorage.getItem("ktv-sep-method")); } catch(e){}
 /* Bilibili embed state: own clock (no position API). */
 let biliClock = { baseSec:0, startedAtMs:0, playing:false };
 let biliDuration = 0, biliEndedFor = null, biliPaired = false,
@@ -2581,16 +3142,33 @@ function syncCatalogue(){
   try { bridge()?.setSearchSource?.(searchSource); } catch(e){}
   try {
     bridge()?.setCatalogue?.(JSON.stringify(songs.filter(s => !isOnlineSong(s)).map(s => ({
-      id: s.id, title: s.title, artist: s.artist, language: s.language }))));
+      id: s.id, title: s.title, artist: s.artist, language: s.language,
+      aiStems: aiStemsReadyFor(s) }))));
   } catch(e){}
 }
 function syncCompanion(){
   try {
     const cur = byId(currentId);
+    const playing = !!(cur && isPlayingNow());
+    const positionSec = cur
+      ? Math.max(0, trimLyricTime(cur, currentTimeSec(), rawDurationSec())) : 0;
+    const durationSec = cur ? currentDurationSec() : 0;
     bridge()?.setStatus?.(JSON.stringify(companionStatus(
-      cur, queue.map(id => byId(id)), !!(cur && isPlayingNow()),
-      cur ? Math.max(0, trimLyricTime(cur, currentTimeSec(), rawDurationSec())) : 0,
-      cur ? currentDurationSec() : 0)));
+      cur, queue.map(id => byId(id)), playing,
+      positionSec, durationSec)));
+    /* Controller state: metadata only (ctlState strips files,
+       doc URIs, artwork and lyrics blobs). Pushed on the same
+       2s tick + immediately after a controller command applies. */
+    const withBadge = x => x
+      ? Object.assign({}, x, { aiStems:aiStemsReadyFor(x) }) : x;
+    bridge()?.setCtlState?.(JSON.stringify(ctlState({
+      library:songs.map(withBadge),
+      queue:queue.map(id => withBadge(byId(id))),
+      current:withBadge(cur),
+      playing, positionSec, durationSec,
+      vocalPercent, volumePercent, searchSource,
+      lyricsLines:(cur && lyricsSongId === cur.id) ? lyricsLines : [],
+      lyricLineIndex:cur ? lastLineIdx : -1 })));
   } catch(e){}
 }
 setInterval(syncCompanion, 2000);
@@ -2601,6 +3179,11 @@ function refreshQr(){
   $("qrUrl").textContent = url; $("idleQrUrl").textContent = url;
   $("qrCode").textContent = code; $("idleQrCode").textContent = code;
   $("qrBox").style.display = (qrVisible && currentId) ? "" : "none";
+  let host = "";
+  try { host = new URL(url).hostname; } catch(e){}
+  const room = code ? "Room " + code + (host ? " \u00b7 " + host : "") : "";
+  if($("roomInfo")) $("roomInfo").textContent = room;
+  if($("playerRoomCode")) $("playerRoomCode").textContent = room;
 }
 function pollRequests(){
   pollLyricPicks();
@@ -3166,10 +3749,15 @@ function visibleSongs(){
   const q = navState.tab === "search"
     ? $("search").value.trim().toLowerCase() : "";
   const list = filterSongsByLanguage(songs, artistLang).filter(s => {
-    if(artistFilter && (s.artist||"") !== artistFilter) return false;
-    if(q && !(s.title+" "+s.artist+" "+s.language).toLowerCase().includes(q)) return false;
-    return true;
-  });
+if(artistFilter && (s.artist||"")!== artistFilter) return false;
+if(q &&!(s.title+" "+s.artist+" "+s.language).toLowerCase().includes(q) &&
+!matchesFullWord(s, q, kbLang, roman)) return false;
+if(navState.tab === "search" && kbQuery){
+if(kbMode === "initials" &&!matchesInitials(s, kbQuery, kbLang, roman)) return false;
+if(kbMode === "qwerty" &&!matchesFullWord(s, kbQuery, kbLang, roman)) return false;
+}
+return true;
+});
   return sortSongs(list, sortState);
 }
 function renderSortChips(){
@@ -3259,14 +3847,43 @@ function bindSongCards(container, onQueue, onEdit){
     });
   }
 }
+const STEM_BADGE_HTML = '<span class="stem-badge" aria-hidden="true">' +
+  '<svg viewBox="0 0 48 48" fill="none" stroke="#f5820b" ' +
+  'stroke-width="2.8" stroke-linecap="round">' +
+  '<rect x="15" y="6" width="18" height="11" rx="3.5"/>' +
+  '<path d="M24 17 C24 23 9 22 9 30 M24 17 L24 30 ' +
+  'M24 17 C24 23 39 22 39 30"/>' +
+  '<rect x="3" y="30" width="12" height="11" rx="3.5"/>' +
+  '<rect x="18" y="30" width="12" height="11" rx="3.5"/>' +
+  '<rect x="33" y="30" width="12" height="11" rx="3.5"/></svg></span>';
+const aiStemBadgeCache = new Map();
+function aiStemsReadyFor(song){
+  if(!song || isStreamSong(song)) return false;
+  const key = stemKeyFor(song);
+  if(aiStemBadgeCache.has(key)) return aiStemBadgeCache.get(key);
+  let ready = false;
+  try {
+    const status = String(bridge()?.stemStatus?.(key) || "");
+    if(status === "ready")
+      ready = aiStemsReady(status,
+        stemMethodFromInfo(bridge()?.stemInfo?.(key)));
+  } catch(e){}
+  aiStemBadgeCache.set(key, ready);
+  return ready;
+}
+function stemBadgeHtml(song){
+  return aiStemsReadyFor(song) ? STEM_BADGE_HTML : "";
+}
 function songCardHtml(s){
-  const card = songCardPlan(s);
+  const card = songCardPlan(s, aiStemsReadyFor(s)
+    ? { status:"ready", method:"ai" } : null);
   const bg = card.image
     ? "background-image:url('" + esc(card.image) + "')" : "";
   return '<article class="song-card tile-' + card.gradient +
   '" tabindex="0" role="button" data-card-key="' + s.id +
   '" aria-label="Add to queue: ' + esc(s.title) + '" style="' + bg +
   '"><div class="card-shade"></div>' +
+  (card.stemBadge ? STEM_BADGE_HTML : "") +
   '<span class="card-lang">' + esc(artistLanguageCode(s.language)) + '</span>' +
   '<button type="button" class="card-edit-strip" tabindex="-1">Edit</button>' +
   '<div class="card-text"><h3>' + esc(s.title) + '</h3>' +
@@ -3375,6 +3992,7 @@ function renderQueueNow(){
     queue.map(id => byId(id)));
   el.innerHTML = '<div class="now-label">CURRENTLY PLAYING</div>' +
     (now ? '<div class="queue-item" tabindex="0" data-current="1">' +
+      stemBadgeHtml(now) +
       '<div class="qtext"><b>' + esc(now.title) + '</b><span>' +
       esc(now.artist || "") + '</span></div>' +
       '<button type="button" class="icon-btn q-action" data-qcurrent="edit" tabindex="-1" aria-label="Song settings">' + ICONS.edit + '</button>' +
@@ -3394,6 +4012,7 @@ function queueRowHtml(id, i){
     (i === pickedQueueIdx ? " picked-up" : "") +
     '" tabindex="0" data-qi="' + i + '">' +
     '<span class="q-drag" data-qdrag="' + i + '" aria-hidden="true">\u2261</span>' +
+    stemBadgeHtml(s) +
     '<div class="qtext"><b>' + (i+1) + ". " + esc(s.title) +
     '</b><span>' + esc(s.artist || "") +
     (streamLabel(s) ? " \u00b7 " + streamLabel(s) + (isYt(s) ? dlLabel(s) : "") : "") + '</span></div>' +
@@ -3490,16 +4109,22 @@ function renderHome(){
   const grid = $("homeGrid"); if(!grid) return;
   grid.innerHTML = HOME_TILES.map((t,i) => {
     const icon = t.tab === "add"
-      ? '<span class="icon-pair">' + ICONS.link + ICONS.import + "</span>"
-      : ICONS[tileIcon(t.tab)];
-    return '<button type="button" class="home-tile tile-' +
-    tileTheme(t.tab, i) + (t.wide ? " wide" : "") +
-    '" data-home-tab="' + t.tab + '">' +
-    '<span class="tile-icon">' + icon + "</span>" +
-    '<span class="tile-label">' + esc(t.label) + "</span>" +
-    (homeTileCount(t.tab)
-      ? "<small>" + esc(homeTileCount(t.tab)) + "</small>" : "") +
-    "</button>";
+? '<span class="venn-circle venn-link">' + ICONS.link + '</span>' +
+'<span class="venn-circle venn-import">' + ICONS.import + "</span>"
+: ICONS[tileIcon(t.tab)];
+const plan = t.tab === "player"? playerTilePlan(byId(currentId)): null;
+const label = plan && currentId? plan.label: t.label;
+const sub = plan && currentId? plan.sub: homeTileCount(t.tab);
+const bg = plan && plan.image
+? "background-image:linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.72)),url('" + esc(plan.image) + "')": "";
+return '<button type="button" class="home-tile tile-' +
+tileTheme(t.tab, i) + (t.wide? " wide": "") +
+(bg? " player-art": "") +
+'" data-home-tab="' + t.tab + '" style="' + bg + '">' +
+'<span class="tile-icon' + (t.tab === "add"? " venn": "") + '">' + icon + "</span>" +
+'<span class="tile-label">' + esc(label) + "</span>" +
+(sub? "<small>" + esc(sub) + "</small>": "") +
+"</button>";
   }).join("");
   for(const b of grid.querySelectorAll("[data-home-tab]"))
     b.onclick = () => b.dataset.homeTab === "player"
@@ -3568,11 +4193,64 @@ $("tabPlayerBtn").onclick = openPlayer;
 $("settingsCheckUpdateBtn").onclick = () => checkForUpdates(false);
 function renderAll(){
   renderHome(); renderFolders(); renderSortChips(); renderArtists();
-  renderSongs(); renderQueue();
+ renderKeyboard(); renderSongs(); renderQueue();
 }
 /* Search tab: one bar, live. Library instantly, YouTube debounced,
    library first and deduped against YouTube results. */
 let searchDebounce = null, searchSeq = 0;
+function renderKeyboard(){
+const lr = $("kbLangRow"), mr = $("kbModeRow"), kk = $("kbKeys");
+if(!lr) return;
+lr.innerHTML = KB_LANGUAGES.map(x =>
+'<button type="button" class="kb-chip' + (kbLang===x.id?" active":"") +
+'" data-kb-lang="' + x.id + '">' + x.label + "</button>").join("");
+mr.innerHTML = KB_MODES.map(x =>
+'<button type="button" class="kb-chip' + (kbMode===x.id?" active":"") +
+'" data-kb-mode="' + x.id + '">' + x.label + "</button>").join("");
+$("initialsQuery").textContent = kbMode === "native"? "": kbQuery;
+if(kbMode === "native"){
+kk.innerHTML = "";
+$("search").placeholder = "Search songs";
+return;
+}
+const rows = kbMode === "qwerty"
+? ["QWERTYUIOP","ASDFGHJKL","ZXCVBNM"]
+: ["ABCDEFGHIJ","KLMNOPQRST","UVWXYZ"];
+kk.innerHTML = rows.map(r => '<div class="kb-row">' +
+[...r].map(c => '<button type="button" class="kb-key" data-kb-key="' + c + '">' + c + "</button>").join("") +
+"</div>").join("") +
+'<div class="kb-row">' +
+(kbMode === "qwerty"? '<button type="button" class="kb-key" data-kb-key=" ">Space</button>': "") +
+'<button type="button" class="kb-key" data-kb-key="\u232b">\u232b</button>' +
+'<button type="button" class="kb-key" data-kb-key="clear">Clear</button></div>';
+for(const b of lr.querySelectorAll("[data-kb-lang]"))
+b.onclick = () => { kbLang = b.dataset.kbLang;
+try{localStorage.setItem("ktv-kb-lang",kbLang);}catch(e){}
+renderKeyboard(); renderSongs();};
+for(const b of mr.querySelectorAll("[data-kb-mode]"))
+b.onclick = () => { kbMode = b.dataset.kbMode; kbQuery = "";
+try{localStorage.setItem("ktv-kb-mode",kbMode);}catch(e){}
+renderKeyboard(); renderSongs();
+if(kbMode === "native") $("search").focus();};
+for(const b of kk.querySelectorAll("[data-kb-key]"))
+b.onclick = () => {
+const k = b.dataset.kbKey;
+if(k === "clear") kbQuery = "";
+else if(k === "\u232b") kbQuery = kbQuery.slice(0,-1);
+else kbQuery += k;
+renderKeyboard(); renderSongs();
+/* QWERTY full words also search the stream source;
+initials stay library-only (stream search by initials
+returns noise - stated limit). */
+if(kbMode === "qwerty"){
+clearTimeout(searchDebounce);
+const q = kbQuery.trim();
+if(q.length < 2){ ytResults = []; renderYtResults(); setYtStatus("");}
+else searchDebounce = setTimeout(() => runYtSearch(q), 450);
+}
+document.querySelector('[data-kb-key="' + k + '"]')?.focus();
+};
+}
 $("search").addEventListener("input", () => {
   renderSongs();
   const q = $("search").value.trim();
@@ -3588,7 +4266,7 @@ $("playQueueBtn").onclick = () => { openPlayer(); if(!currentId) playNext(); };
 
 /* ---------- Lyrics: LRCLIB (deferred to first queue/play) ---------- */
 const lyricsInFlight = new Set();
-async function ensureLyrics(song, force, exact, manual){
+async function ensureLyrics(song, force, exact, manual, forceChoose){
   if(!song) return;
   if(lyricsInFlight.has(song.id)){
     if(manual) toast("Lyrics search already running for " + song.title);
@@ -3621,10 +4299,13 @@ async function ensureLyrics(song, force, exact, manual){
     const confident = pickConfidentLyrics(withLyrics, song.title, song.artist,
                                           song.duration ||
                                           (song.id === currentId ? currentDurationSec() : 0));
-    let chosen = confident;
-    if(!chosen && withLyrics.length)
-      chosen = await (manual ? showChooser : chooseLyrics)(song, withLyrics.slice(0, 8));
-    else if(!chosen && manual)
+    let chosen = forceChoose? null: confident;
+if(forceChoose && withLyrics.length)
+chosen = await showChooser(song, withLyrics.slice(0, 8),
+"Choose lyrics for \"" + song.title + "\":");
+else if(!chosen && withLyrics.length)
+      chosen = await showChooser(song, withLyrics.slice(0, 8));
+    else if(!chosen && (manual || forceChoose))
       // Manual search must always show the search UI, even with no
       // results - previously this silently did nothing visible.
       chosen = await showChooser(song, [],
@@ -3641,7 +4322,8 @@ async function ensureLyrics(song, force, exact, manual){
     // stays retryable (throttled by lyricsTryAt).
     song.lyricsChecked = !!(chosen || withLyrics.length);
     if(chosen){
-      if(!song.metaManual){
+if(forceChoose) song.lyricsManual = true;
+if(!song.metaManual){
         if(chosen.trackName) song.title = chosen.trackName;
         if(chosen.artistName) song.artist = chosen.artistName;
       }
@@ -3719,46 +4401,73 @@ function fetchPageNative(url){
    Cantonese/Japanese/Korean lines keep generated Jyutping/
    romaji/RR unless a fetched source exists for them. */
 async function fetchRomanisation(song){
-  if(!song || !song.lyrics || song.fetchedRoman) return;
+  if(!song || !song.lyrics) return;
   if(!["Mandarin","Cantonese"].includes(song.language) &&
      !/[一-鿿]/.test(song.lyrics)) return;
   const title = (song.title || "").trim();
   if(!title) return;
+  /* Cache invalidation: fetched romanisation is keyed to the
+     exact title/artist/language/lyrics it was fetched for.
+     Legacy or mismatched caches (wrong song/version, e.g.
+     Cantonese romanisation on Mandarin lines) refetch online
+     first; the old cache only stays if the refetch fails, and
+     generated romanisation is the fallback either way. */
+  const fetchKey = [title, song.artist || "", song.language || "",
+    song.lyrics.length].join("|");
+  if(song.fetchedRoman && song.romanFetchKey === fetchKey) return;
+  if(song.romanFetchTriedKey === fetchKey &&
+     Date.now() - (song.romanFetchTriedAt || 0) < 6 * 3600 * 1000)
+    return;
+  song.romanFetchTriedKey = fetchKey;
+  song.romanFetchTriedAt = Date.now();
   try {
     const searchUrl = "https://zh.followlyrics.com/search?name=" +
       encodeURIComponent(title) + "&type=song";
     const found = await fetchPageNative(searchUrl);
     if(!found || found.status < 200 || found.status >= 300) return;
     const rows = String(found.body || "").split(/<tr[\s>]/i).slice(1);
-    let pageUrl = "";
+    const candidates = [];
     for(const row of rows){
       const link = /href="([^"]*\/lyrics\/[^"]*)"/i.exec(row);
       if(!link) continue;
       const text = row.replace(/<[^>]*>/g, " ");
-      if(song.artist && !text.includes(song.artist) &&
-         rows.length > 1) continue;
-      pageUrl = link[1].startsWith("/") ? "https://zh.followlyrics.com" + link[1]
-                                        : link[1];
-      break;
+      candidates.push({
+        url: link[1].startsWith("/")
+          ? "https://zh.followlyrics.com" + link[1] : link[1],
+        artistMatch: !!(song.artist && text.includes(song.artist))
+      });
     }
-    if(!pageUrl) return;
+    if(!candidates.length) return;
+    const pageUrl = (candidates.find(c => c.artistMatch) ||
+                     candidates[0]).url;
     const page = await fetchPageNative(pageUrl);
     if(!page || page.status < 200 || page.status >= 300) return;
     const html = String(page.body || "").slice(0, 2000000);
     // Tone-marked pinyin table: timed Latin lines with tone marks.
+    // Numbered Jyutping lines never pass this filter, so fetched
+    // romanisation is pinyin and only applies to Mandarin lines
+    // (romanForLine); Cantonese lines keep generated Jyutping.
     const lines = html.replace(/<br\s*\/?>/gi, "\n")
       .replace(/<\/(?:tr|p|div|li)>/gi, "\n").replace(/<[^>]*>/g, "")
       .replace(/&nbsp;/gi, " ").split("\n").map(x => x.trim());
     const toneLines = lines.filter(l =>
       /^\[\d+:\d+/.test(l) && /[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]/i.test(l) &&
-      !/[一-鿿]/.test(l));
+      !/[一-鿿]/.test(l) && !/\d\s*$/.test(l.replace(/^\[[^\]]*\]/, "")));
     if(toneLines.length < 3) return;
+    // Alignment gate: fetched lines must land on this song's
+    // lyric timestamps, else it is another version/song.
+    const lyricLines = lyricsToLines(song.lyrics, song.duration || 0);
+    const aligned = alignFetchedRoman(lyricLines,
+      parseFetchedRoman(toneLines.join("\n")))
+      .filter(Boolean).length;
+    if(lyricLines.length >= 3 && aligned < 3) return;
     song.fetchedRoman = toneLines.join("\n");
     song.romanSource = "zh.followlyrics.com";
+    song.romanFetchKey = fetchKey;
     song.romanCache = null;
-    await idbPut(song).catch(()=>{});
     if(song.id === currentId) buildLyricsLines(song);
   } catch(e){ /* generated fallback stays */ }
+  finally { idbPut(song).catch(()=>{}); }
 }
 /* Songs added from a phone: only that phone is asked, so nothing covers the
    lyrics on the host. If the song starts first, the top match is shown
@@ -3861,8 +4570,8 @@ $("lyricsCancel").onclick = () => $("lyricsModal").classList.remove("open");
 $("lyricsSave").onclick = async () => {
   const s = byId(editingSongId); if(!s) return;
   applyMetaEdit(s, $("lyricsArtist").value, $("lyricsSongTitle").value);
-  s.lyrics = $("lyricsText").value; s.provisionalLyrics = false; s.lyricsChecked = true; s.romanCache = null;
-  s.fetchedRoman = ""; s.romanSource = "";
+  s.lyrics = $("lyricsText").value; s.lyricsChecked = true; s.lyricsManual = true; s.romanCache = null;
+  s.fetchedRoman = ""; s.romanSource = ""; s.romanFetchKey = "";
   applyDetectedLanguage(s); fetchRomanisation(s).catch(()=>{});
   s.wordTimes = null; s.lineEnds = null; s.analysed = false; s.syncVersion = 2;
   await idbPut(s); $("lyricsModal").classList.remove("open"); renderAll(); syncCatalogue();
@@ -4019,6 +4728,18 @@ $("editFetchLyrics").onclick = async () => {
   await saveEditMeta(false);
   s.lyricsChecked = false; await ensureLyrics(s, true, true, true);
 };
+$("editChooseLyrics").onclick = async () => {
+const s = byId(editMetaSongId); if(!s) return;
+await saveEditMeta(false);
+s.lyricsChecked = false; await ensureLyrics(s, true, true, true, true);
+};
+$("chooseLyricsBtn").onclick = async () => {
+const s = byId(editingSongId); if(!s) return;
+applyMetaEdit(s, $("lyricsArtist").value, $("lyricsSongTitle").value);
+await idbPut(s); renderAll(); syncCatalogue();
+$("lyricsModal").classList.remove("open");
+s.lyricsChecked = false; await ensureLyrics(s, true, true, true, true);
+};
 $("editPasteLyrics").onclick = () => {
   const s = byId(editMetaSongId); if(!s) return;
   $("editMetaModal").classList.remove("open");
@@ -4061,6 +4782,7 @@ async function loadRoman(){
     if(res.ok) roman = await res.json();
   } catch(e){ roman = null; }
   const s = byId(currentId); if(s) buildLyricsLines(s);
+ renderSongs();
 }
 function buildLyricsLines(song){
   lyricsSongId = song.id;
@@ -4071,8 +4793,15 @@ function buildLyricsLines(song){
     ...l, lang: lineRomanLanguage(l.text, song.language) }));
   const fetched = alignFetchedRoman(lines,
     parseFetchedRoman(song.fetchedRoman || ""));
-  // v5: per-line romanisation language (v4 was whole-song only).
-  const cacheKey = "v6|" + (song.fetchedRoman ? "f" : "g") + "|" + song.language + "|" + (song.lyrics || "").length + "|" + lines.length;
+  // v7: per-line Mandarin/Cantonese detection broadened
+  // (根本你不懂得愛我 lines were cached as Jyutping); the key
+  // carries the per-line language signature + fetched length so
+  // any detection/fetch change invalidates the cached roman.
+  const cacheKey = "v7|" +
+    (song.fetchedRoman ? "f" + song.fetchedRoman.length : "g") +
+    "|" + song.language + "|" + (song.lyrics || "").length +
+    "|" + lines.length + "|" +
+    withLang.map(l => (l.lang || "?")[0]).join("");
   const needsRomanData = withLang.some(l =>
     ["Mandarin","Cantonese","Japanese"].includes(l.lang));
   if(song.romanCache && song.romanCache.key === cacheKey &&
@@ -4911,6 +5640,7 @@ window.__ktvBack = () => {
   for(const m of document.querySelectorAll(".modal.open")){
     m.classList.remove("open"); return true;
   }
+  if($("ctlView").classList.contains("open")){ closeCtlView(); return true; }
   if($("player").classList.contains("open")){ closePlayer(); return true; }
   if(navState.view === "tab"){ closeTab(); return true; }
   return false;
@@ -5161,15 +5891,39 @@ function startCentreNodes(){
     hp.connect(ch === 0 ? sideBusL : sideBusR);
   }
   centreBus.connect(analyser);
-  centreBus.connect(centreGain);
-  centreGain.connect(merger, 0, 0); centreGain.connect(merger, 0, 1);
-  sideBusL.connect(sideGain); sideBusR.connect(sideGain);
-  const sideToL = mkGain(1), sideToR = mkGain(-1);
-  sideGain.connect(sideToL); sideToL.connect(merger, 0, 0);
-  sideGain.connect(sideToR); sideToR.connect(merger, 0, 1);
-  merger.connect(master); master.connect(audioCtx.destination);
-  centreNodes = {src, master, centreGain, sideGain, analyser, all,
-                 gateTimer:null, lastVocalAt:Date.now()};
+centreBus.connect(centreGain);
+centreGain.connect(merger, 0, 0); centreGain.connect(merger, 0, 1);
+/* 1.66: side split. Vocal band (250-3800Hz, where stereo vocal
+reverb/echo lives) goes through the gated gain; side outside
+that band stays full so stereo instruments keep their width. */
+const sideIn = mkGain(1);
+sideBusL.connect(sideIn); sideBusR.connect(sideIn);
+const bandHp = mkFilter("highpass"); bandHp.frequency.value = prm.vocalBandLowHz;
+const bandLp = mkFilter("lowpass"); bandLp.frequency.value = prm.vocalBandHighHz;
+sideIn.connect(bandHp); bandHp.connect(bandLp); bandLp.connect(sideGain);
+const restLp = mkFilter("lowpass"); restLp.frequency.value = prm.vocalBandLowHz;
+const restHp = mkFilter("highpass"); restHp.frequency.value = prm.vocalBandHighHz;
+const restGain = mkGain(1);
+sideIn.connect(restLp); restLp.connect(restGain);
+sideIn.connect(restHp); restHp.connect(restGain);
+const sideToL = mkGain(1), sideToR = mkGain(-1);
+sideGain.connect(sideToL); sideToL.connect(merger, 0, 0);
+sideGain.connect(sideToR); sideToR.connect(merger, 0, 1);
+const restToL = mkGain(1), restToR = mkGain(-1);
+restGain.connect(restToL); restToL.connect(merger, 0, 0);
+restGain.connect(restToR); restToR.connect(merger, 0, 1);
+/* Makeup gain (measured instrument drop) + limiter so the
+boost cannot clip. Master stays the volume control. */
+const makeupGain = mkGain(centreMakeupGain(
+centreBuffer.makeup || 1, vocalPercent));
+const limiter = audioCtx.createDynamicsCompressor();
+limiter.threshold.value = -3; limiter.knee.value = 0;
+limiter.ratio.value = 12; limiter.attack.value = 0.003;
+limiter.release.value = 0.25; all.push(limiter);
+merger.connect(makeupGain); makeupGain.connect(limiter);
+limiter.connect(master); master.connect(audioCtx.destination);
+centreNodes = {src, master, centreGain, sideGain, makeupGain,
+analyser, all, gateTimer:null, lastVocalAt:Date.now()};
   const offset = Math.max(0, Math.min(media.currentTime || 0,
     centreBuffer.buffer.duration - 0.05));
   try { src.start(0, offset); }
@@ -5321,7 +6075,16 @@ async function loadCentreBuffer(song){
     }
     if(!buffer) buffer = await nativeCentreBuffer(song);
     if(currentId !== song.id) return;
-    centreBuffer = {songId: song.id, buffer};
+    let makeup = 1;
+try {
+if(buffer.numberOfChannels >= 2){
+const stats = analyseCentreMakeup(
+buffer.getChannelData(0), buffer.getChannelData(1),
+buffer.sampleRate, 4);
+makeup = stats.makeup;
+}
+} catch(e){ makeup = 1;}
+centreBuffer = {songId: song.id, buffer, makeup};
     if(vocalPercent < 100 && !stemsAudibleConfirmed())
       startCentreNodes();
     buildCentreSplit(song, buffer);
@@ -5525,9 +6288,12 @@ async function loadStemBuffers(song){
   finally { stemLoadingFor = null; }
 }
 function separateButtonText(song){
+  if(sepMethod === "centre" && song && !isStreamSong(song))
+    return "Centre cut";
   if(!song || isStreamSong(song) || !bridge()?.stemStatus)
     return "Separate vocals";
-  const modelState = bridge().stemModelStatus?.() || "missing";
+  const modelState = bridge().stemMethodStatus?.(sepMethod) ||
+    bridge().stemModelStatus?.() || "unavailable";
   const st = stemQueueState(song);
   if(st === "queued"){
     const pos = stemQueue.findIndex(x => x.song.id === song.id);
@@ -5545,20 +6311,23 @@ function refreshStemUi(){
   note.style.display = local ? "" : "none";
   if(cancelBtn) cancelBtn.classList.add("hidden");
   if(!local) return;
-  const modelState = bridge().stemModelStatus?.() || "missing";
+  const modelState = bridge().stemMethodStatus?.(sepMethod) ||
+    bridge().stemModelStatus?.() || "unavailable";
   const stemState = bridge().stemStatus(stemKeyFor(song));
   const queued = stemQueuedKeys.has(stemKeyFor(song));
   btn.textContent = separateButtonText(song);
   btn.disabled = false; // always responsive, every state
   const busy = String(stemState).startsWith("processing") || queued;
   if(cancelBtn) cancelBtn.classList.toggle("hidden", !busy);
-  note.textContent = stemState === "ready" ? "Vocals ready"
+  note.textContent = sepMethod === "centre" ? "Centre cut"
+    : stemState === "ready" ? "Vocals ready"
     : String(stemState).startsWith("error")
       ? (plainSepError(stemState) === "cancelled"
           ? "Separation cancelled" : plainSepError(stemState))
     : busy ? btn.textContent
-    : modelState !== "ready" ? stemButtonLabel(modelState, stemState)
-    : "";
+    : sepMethod === "ai" && modelState !== "ready"
+      ? "Separation not available yet"
+    : sepMethodLabel(sepMethod);
   const timing = $("sepTimingNote");
   if(timing){
     try { timing.textContent =
@@ -5578,13 +6347,14 @@ function updateSeparateButtons(){
 }
 setInterval(() => { refreshStemUi(); }, 2000);
 window.__ktvStemProgress = (info) => {
+  if(info && info.kind === "stem") aiStemBadgeCache.clear();
   refreshStemUi();
   if(info && info.kind === "stem" && info.state === "ready"){
     const done = songs.find(x => stemKeyFor(x) === info.songId || x.id === info.songId);
     pruneStemCache();
     if(done && (done.syncVersion || 0) < 6)
       ensureLyrics(done).then(() => analyseLocalAudio(done));
-    renderSongs(); refreshStemUi();
+    renderSongs(); renderQueue(); syncCatalogue(); refreshStemUi();
     if(done && done.id === currentId){
       stemBuffers = null;
       loadStemBuffers(done);
@@ -5596,6 +6366,7 @@ function pruneStemCache(){
     const keep = [byId(currentId), ...queue.map(id=>byId(id))]
       .filter(Boolean).map(x=>stemKeyFor(x));
     bridge()?.stemPrune?.(keep.join(","), STEM_CACHE_CAP_BYTES);
+    aiStemBadgeCache.clear();
   } catch(e){}
 }
 /* Auto-separate local songs when queued, one at a time in the
@@ -5626,56 +6397,78 @@ function stemQueueState(song){
 function nativeBusyKey(){
   try { return bridge()?.stemBusy?.() || ""; } catch(e){ return ""; }
 }
-function enqueueSeparation(song, priority){
+function enqueueSeparation(song, priority, method, source){
   const key = stemKeyFor(song);
   stemCancelledKeys.delete(key);
   const prio = priority == null ? 0 : priority;
+  const m = sepMethodChoice(method || sepMethod);
+  if(m === "centre") return "centre";
   if(stemQueuedKeys.has(key)){
     const item = stemQueue.find(x => stemKeyFor(x.song) === key);
-    if(item && prio < item.priority){
-      item.priority = prio;
+    if(item){
+      if(prio < item.priority) item.priority = prio;
+      item.method = m;
+      if(source === "batch") item.source = "batch";
       stemQueue = orderStemQueue(stemQueue);
     }
     return "queued";
   }
   stemQueuedKeys.add(key);
-  stemQueue.push({ song, priority: prio, addedAt: Date.now() });
+  stemQueue.push({ song, priority: prio, addedAt: Date.now(),
+                   method: m, source: source || "manual" });
   stemQueue = orderStemQueue(stemQueue);
   updateSeparateButtons(); refreshStemUi();
   processStemQueue();
   return "queued";
 }
+/* Auto-separation (Settings toggle): DSP/AI only, local songs
+   without ready stems, background queue. Centre cut is instant
+   at play time, so there is nothing to pre-separate. */
 function autoSeparate(song, priority){
-  if(!aiSepAuto) return; // 1.59: off by default, centre cut is main
-  if(!song || isOnlineSong(song) || !bridge()?.stemStatus) return; // online songs use the instant filter
-  if(bridge().stemModelStatus?.() !== "ready") return; // never auto-download
-  const key = stemKeyFor(song);
-  if(key !== song.id && bridge().stemStatus(song.id) === "ready"){
-    song.stemKey = song.id; idbPut(song).catch(()=>{}); return;
-  }
-  const st = bridge().stemStatus(key);
-  if(st === "ready" || String(st).startsWith("processing")) return;
-  enqueueSeparation(song, priority == null ? 0 : priority);
+  if(!song || !aiSepAuto || sepMethod === "centre") return;
+  if(isYt(song) && videoStatus(song.youtubeId).state !== "ready") return; // audio not saved yet
+  let stemState = "", modelState = "";
+  try {
+    stemState = String(bridge()?.stemStatus?.(stemKeyFor(song)) || "");
+    modelState = bridge()?.stemMethodStatus?.(sepMethod) ||
+      bridge()?.stemModelStatus?.() || "";
+  } catch(e){}
+  const plan = autoSeparationPlan(sepMethod, aiSepAuto,
+    isStreamSong(song), stemState, modelState);
+  if(plan.enqueue)
+    enqueueSeparation(song, priority, plan.method, "auto");
 }
-/* Manual Separate tap: ALWAYS does something visible. Model ->
-   download; this song processing -> status (+ Cancel button);
+/* Manual Separate tap: ALWAYS does something visible. No engine
+   -> plain "not available yet"; processing -> status (+ Cancel);
    another song busy -> queued; ready -> status. Never the old
    silent native drop. */
 function requestSeparation(song){
   if(!song || isStreamSong(song)) return;
+  if(sepMethod === "centre"){
+    /* Instant, no stems: engage the centre cut now for the
+       playing song; other songs engage instantly at play. */
+    if(song.id === currentId){
+      centreFailedFor = null;
+      if(vocalPercent < 100){ initAudioGraph(); syncCentrePlayback(); }
+      toast(vocalPercent < 100
+        ? "Centre cut: " + song.title
+        : "Centre cut ready - lower Vocal volume");
+    } else toast("Centre cut ready: " + song.title);
+    refreshStemUi(); updateSeparateButtons();
+    return;
+  }
   if(!bridge()?.stemStatus){ toast("Separate vocals needs the Android app."); return; }
   const key = stemKeyFor(song);
-  const modelState = bridge().stemModelStatus?.() || "missing";
+  const modelState = bridge().stemMethodStatus?.(sepMethod) ||
+    bridge().stemModelStatus?.() || "unavailable";
   const stemState = String(bridge().stemStatus(key) || "none");
   const queued = stemQueuedKeys.has(key);
   const busy = nativeBusyKey();
   const otherBusy = (!!busy && busy !== key) || stemProcessing;
-  const { action } = stemJobAction(modelState, stemState, queued, otherBusy);
-  if(action === "download-model"){
-    bridge().stemDownloadModel?.();
-    toast("Downloading AI vocal model");
-  } else if(action === "wait-model"){
-    toast(stemButtonLabel(modelState, stemState));
+  const { action } = separationRequestPlan(sepMethod, modelState,
+    stemState, queued, otherBusy);
+  if(action === "unavailable"){
+    toast("Separation not available yet");
   } else if(action === "ready"){
     toast("Vocals ready: " + song.title);
     if(song.id === currentId) loadStemBuffers(song);
@@ -5684,10 +6477,11 @@ function requestSeparation(song){
   } else if(action === "queued"){
     toast("Separating queued: " + song.title);
   } else {
-    enqueueSeparation(song, -2); // manual tap jumps import queue
+    enqueueSeparation(song, -2, sepMethod, "manual");
     toast(otherBusy || stemActiveKey
       ? "Separating queued: " + song.title
-      : "Separating: " + song.title);
+      : "Separating (" + sepMethodLabel(sepMethod) + "): " +
+        song.title);
   }
   refreshStemUi(); updateSeparateButtons();
 }
@@ -5711,7 +6505,7 @@ function cancelSeparation(song, silent){
 /* Wait for one separation with a watchdog: if the percent has not
    moved for 90s (Cameron: stuck at 98% for 5+ minutes), cancel the
    native job and retry once instead of hanging forever. */
-async function waitStemDone(song, key){
+async function waitStemDone(song, key, method){
   let lastPercent = -1, lastChangeAt = Date.now(), retried = false;
   /* After a watchdog cancel+restart the native status briefly
      still reads error:cancelled while the restart uploads/starts.
@@ -5736,7 +6530,7 @@ async function waitStemDone(song, key){
       }
       if(!retried && /timed out|stalled/i.test(now)){
         retried = true;
-        await separateSong(song);
+        await separateSong(song, method);
         restartGraceUntil = Date.now() + 60000;
         lastPercent = -1; lastChangeAt = Date.now();
         continue;
@@ -5767,7 +6561,7 @@ async function waitStemDone(song, key){
         if(!st.startsWith("processing")) break;
         await new Promise(r=>setTimeout(r,1000));
       }
-      await separateSong(song);
+      await separateSong(song, method);
       restartGraceUntil = Date.now() + 60000;
       lastPercent = -1; lastChangeAt = Date.now();
     }
@@ -5782,9 +6576,12 @@ async function processStemQueue(){
   try {
     while(stemQueue.length){
       stemQueue = orderStemQueue(stemQueue);
-      const { song } = stemQueue.shift();
+      const item = stemQueue.shift();
+      const song = item.song;
+      const method = sepMethodChoice(item.method || sepMethod);
       const key = stemKeyFor(song);
       stemActiveKey = key;
+      let batchResult = "";
       try {
         if(!byId(song.id) || stemCancelledKeys.has(key)){
           try { bridge()?.stemCancel?.(key); } catch(e){}
@@ -5807,39 +6604,46 @@ async function processStemQueue(){
         }
         if(stemCancelledKeys.has(key) || !byId(song.id)) continue;
         const before = String(bridge().stemStatus(key) || "");
-        if(before !== "ready"){
+        if(before === "ready") batchResult = "ready";
+        else {
           if(!before.startsWith("processing"))
-            await separateSong(song);
+            await separateSong(song, method);
           if(stemCancelledKeys.has(key) || !byId(song.id)){
             try { bridge()?.stemCancel?.(key); } catch(e){}
-            continue;
-          }
-          const result = await waitStemDone(song, key);
-          if(result !== "ready" && result !== "cancelled")
-            setStatus("Could not separate " + song.title + ": " +
-                      plainSepError(result));
-          if(result === "ready" && song.id === currentId){
-            stemBuffers = null; loadStemBuffers(song);
+            batchResult = "cancelled";
+          } else {
+            const result = await waitStemDone(song, key, method);
+            batchResult = result;
+            if(result !== "ready" && result !== "cancelled")
+              setStatus("Could not separate " + song.title + ": " +
+                        plainSepError(result));
+            if(result === "ready" && song.id === currentId){
+              stemBuffers = null; loadStemBuffers(song);
+            }
           }
         }
-        pruneStemCache(); refreshStemUi(); renderSongs();
+        aiStemBadgeCache.clear();
+        pruneStemCache(); refreshStemUi(); renderSongs(); renderQueue();
       } catch(e){} finally {
         stemQueuedKeys.delete(key);
         stemCancelledKeys.delete(key);
         if(stemActiveKey === key) stemActiveKey = null;
         updateSeparateButtons();
+        noteSepBatchDone(song, batchResult);
       }
     }
   } finally { stemProcessing = false; stemActiveKey = null; }
 }
-async function separateSong(song){
+async function separateSong(song, method){
+  const m = sepMethodChoice(method || sepMethod);
+  if(m === "centre") return; // instant, no stems
   const key = stemKeyFor(song);
   if(isYt(song)){
     const v = videoStatus(song.youtubeId);
-    if(v.state === "ready" && v.uri) bridge().stemSeparateDoc?.(key, v.uri);
+    if(v.state === "ready" && v.uri) bridge().stemSeparateDoc?.(key, v.uri, m);
   }
   else if(song.docUri && !song.blob){
-    bridge().stemSeparateDoc?.(key, song.docUri);
+    bridge().stemSeparateDoc?.(key, song.docUri, m);
   } else if(song.blob){
     bridge().stemUploadBegin?.(key);
     const buf = new Uint8Array(await song.blob.arrayBuffer());
@@ -5853,10 +6657,100 @@ async function separateSong(song){
       bridge().stemUploadChunk?.(btoa(bin));
       if(i % (CH*8) === 0) await new Promise(r=>setTimeout(r,0)); // don't block UI
     }
-    bridge().stemSeparateUploaded?.(key);
+    bridge().stemSeparateUploaded?.(key, m);
   } else if(song.docUri){
-    bridge().stemSeparateDoc?.(key, song.docUri);
+    bridge().stemSeparateDoc?.(key, song.docUri, m);
   }
+}
+
+/* Separate all songs (Settings): whole local library into the
+   background stem queue at batch priority (queued/next songs
+   still jump ahead, playback never blocks). Already-separated
+   and stream songs are skipped; progress + cancel in Settings. */
+let sepBatch = null;
+function updateSepBatchUi(){
+  const status = $("sepBatchStatus");
+  if(status) status.textContent = sepBatchStatusText(sepBatch);
+  const cancel = $("sepBatchCancelBtn");
+  if(cancel) cancel.classList.toggle("hidden",
+    !(sepBatch && sepBatch.running));
+  const btn = $("separateAllBtn");
+  if(btn) btn.textContent = sepBatch && sepBatch.running
+    ? "Separating " + sepBatch.done + " of " + sepBatch.total
+    : "Separate all songs";
+}
+function separateAllSongs(){
+  if(sepBatch && sepBatch.running){
+    toast(sepBatchStatusText(sepBatch)); return;
+  }
+  if(sepMethod === "centre"){
+    sepBatch = null; updateSepBatchUi();
+    $("sepBatchStatus").textContent =
+      "Centre cut is instant - nothing to separate";
+    return;
+  }
+  if(!bridge()?.stemStatus){
+    $("sepBatchStatus").textContent =
+      "Separate vocals needs the Android app.";
+    return;
+  }
+  if(sepMethod === "ai" &&
+     (bridge().stemMethodStatus?.("ai") ||
+      bridge().stemModelStatus?.() || "") !== "ready"){
+    $("sepBatchStatus").textContent = "Separation not available yet";
+    return;
+  }
+  const candidates = songs.filter(x => !isStreamSong(x));
+  const plan = separateAllPlan(candidates.map(song => ({
+    id: song.id, stream: false,
+    hasSource: !!(song.blob || song.docUri),
+    ready: String(bridge().stemStatus(stemKeyFor(song)) || "") ===
+      "ready"
+  })));
+  sepBatch = { ids:new Set(plan.queue), total:plan.total,
+    done:plan.skip.length,
+    skipped:candidates.filter(song =>
+      String(bridge().stemStatus(stemKeyFor(song)) || "") ===
+        "ready").length,
+    failed:0,
+    cancelled:false, running:plan.queue.length > 0,
+    method:sepMethod };
+  for(const id of plan.queue){
+    const song = byId(id);
+    if(song) enqueueSeparation(song, 50, sepMethod, "batch");
+  }
+  updateSepBatchUi();
+  if(!plan.queue.length)
+    toast(sepBatchStatusText(sepBatch));
+}
+function noteSepBatchDone(song, result){
+  if(!sepBatch || !sepBatch.running || sepBatch.cancelled) return;
+  if(!song || !sepBatch.ids.has(song.id)) return;
+  sepBatch.ids.delete(song.id);
+  sepBatch.done++;
+  if(result && result !== "ready" && result !== "cancelled")
+    sepBatch.failed++;
+  if(!sepBatch.ids.size) sepBatch.running = false;
+  aiStemBadgeCache.clear(); renderSongs(); renderQueue();
+  updateSepBatchUi();
+  if(!sepBatch.running) toast(sepBatchStatusText(sepBatch));
+}
+function cancelSepBatch(){
+  if(!sepBatch || !sepBatch.running) return;
+  sepBatch.cancelled = true; sepBatch.running = false;
+  const batchIds = new Set(sepBatch.ids);
+  stemQueue = stemQueue.filter(item => {
+    if(batchIds.has(item.song.id) && item.source === "batch"){
+      stemQueuedKeys.delete(stemKeyFor(item.song));
+      return false;
+    }
+    return true;
+  });
+  const active = songs.find(x => stemKeyFor(x) === stemActiveKey);
+  if(active && batchIds.has(active.id)) cancelSeparation(active, true);
+  sepBatch.ids.clear();
+  updateSepBatchUi(); updateSeparateButtons(); refreshStemUi();
+  toast(sepBatchStatusText(sepBatch));
 }
 $("stemBtn").onclick = () => {
   const song = byId(currentId);
@@ -5886,8 +6780,12 @@ function applyVocal(){
      !stemsAudibleConfirmed()){
     if(centreNodes && centreAudibleConfirmed()){
       centreNodes.centreGain.gain.setTargetAtTime(
-        improvedCentreParams(vocalPercent).centre,
-        audioCtx.currentTime, 0.03);
+improvedCentreParams(vocalPercent).centre,
+audioCtx.currentTime, 0.03);
+if(centreNodes.makeupGain)
+centreNodes.makeupGain.gain.setTargetAtTime(
+centreMakeupGain(centreBuffer && centreBuffer.makeup || 1,
+vocalPercent), audioCtx.currentTime, 0.03);
       centreNodes.master.gain.value = volumePercent/100;
     } else if(!media.paused) syncCentrePlayback();
   } else if(centreNodes) stopCentreNodes();
@@ -6351,9 +7249,9 @@ $("searchSource").addEventListener("change", () => {
   if(q.length >= 2) runYtSearch(q);
 });
 refreshSearchSource();
-/* AI separation toggle (1.59): default off. Turning it on resumes
-   background auto-separation for the queue; manual Separate in
-   song settings works either way. */
+/* Auto-separation toggle: default off. Turning it on resumes
+   background auto-separation for the queue (DSP/AI methods);
+   manual Separate in song settings works either way. */
 function refreshAiSepToggle(){
   const t = $("aiSepToggle");
   if(t) t.checked = aiSepAuto;
@@ -6364,6 +7262,42 @@ $("aiSepToggle").addEventListener("change", () => {
   if(aiSepAuto) ensureQueueSeparation();
 });
 refreshAiSepToggle();
+/* Separation method buttons: persisted choice. Switching to
+   centre cut drops queued auto jobs (nothing to pre-separate);
+   switching DSP/AI retargets queued auto jobs. Manual/batch
+   jobs already queued keep their method. */
+function refreshSepMethodUi(){
+  for(const b of document.querySelectorAll("[data-sep-method]")){
+    const active = b.dataset.sepMethod === sepMethod;
+    b.classList.toggle("active", active);
+    b.setAttribute("aria-pressed", String(active));
+  }
+}
+function setSepMethod(method){
+  sepMethod = sepMethodChoice(method);
+  try { localStorage.setItem("ktv-sep-method", sepMethod); } catch(e){}
+  if(sepMethod === "centre"){
+    stemQueue = stemQueue.filter(item => {
+      if(item.source === "auto"){
+        stemQueuedKeys.delete(stemKeyFor(item.song));
+        return false;
+      }
+      return true;
+    });
+  } else {
+    for(const item of stemQueue)
+      if(item.source === "auto") item.method = sepMethod;
+    if(aiSepAuto) ensureQueueSeparation();
+  }
+  refreshSepMethodUi(); refreshStemUi(); updateSeparateButtons();
+  renderSongs();
+}
+for(const b of document.querySelectorAll("[data-sep-method]"))
+  b.onclick = () => setSepMethod(b.dataset.sepMethod);
+refreshSepMethodUi();
+$("separateAllBtn").onclick = separateAllSongs;
+$("sepBatchCancelBtn").onclick = cancelSepBatch;
+updateSepBatchUi();
 $("search").addEventListener("keydown", e => {
   if(e.key === "Enter") runYtSearch();
 });
@@ -6621,8 +7555,484 @@ window.addEventListener("message", e => {
 });
 
 
+/* ---------- Controller mode (same APK joins a host room) ----------
+   Host side: state pushed via bridge setCtlState (syncCompanion),
+   commands polled via getPendingCtlCmds and applied here.
+   Controller side: join by host IP + room code, poll
+   GET /ctl/state, POST /ctl/cmd. Stateless on the host, so
+   several controllers can join the same room. Local library,
+   queue and player are untouched while controlling. */
+let ctl = { joined:false, base:"", host:"", code:"", state:null,
+  stateAt:0, tab:"all", artist:"", searchSource:"youtube",
+  searchResults:[], pollTimer:null, failCount:0, sigs:{} };
+try {
+  const last = JSON.parse(localStorage.getItem("ktv-ctl-last") || "null");
+  if(last && last.host){
+    ctl.host = String(last.host);
+    ctl.code = String(last.code || "");
+  }
+} catch(e){}
+setIcon($("ctlVocalDownBtn"),"minus"); setIcon($("ctlVocalUpBtn"),"plus");
+setIcon($("ctlVolumeDownBtn"),"minus"); setIcon($("ctlVolumeUpBtn"),"plus");
+$("ctlVocalIcon").innerHTML = ICONS.vocalOn;
+$("ctlVolumeIcon").innerHTML = ICONS.headphones;
+
+function ctlFetchJson(url, options, timeoutMs){
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs || 6000);
+  return fetch(url, Object.assign({}, options || {},
+    { signal:ctrl.signal }))
+    .then(async res => {
+      let data = null;
+      try { data = JSON.parse(await res.text()); } catch(e){}
+      return { status:res.status, ok:res.ok, data };
+    })
+    .finally(() => clearTimeout(timer));
+}
+function updateCtlButtons(){
+  const label = ctl.joined ? "Controller" : "Join room";
+  $("joinRoomBtn").textContent = label;
+  $("settingsJoinRoomBtn").textContent = label;
+  $("settingsDisconnectBtn").classList.toggle("hidden", !ctl.joined);
+  $("ctlDisconnectBtn").classList.toggle("hidden", !ctl.joined);
+}
+function openCtl(){
+  $("ctlView").classList.add("open");
+  if(ctl.joined){ renderCtl(); }
+  else {
+    if(!$("ctlHostInput").value) $("ctlHostInput").value = ctl.host;
+    if(!$("ctlCodeInput").value) $("ctlCodeInput").value = ctl.code;
+    renderCtl();
+    setTimeout(() => (ctl.host ? $("ctlCodeInput")
+      : $("ctlHostInput")).focus(), 30);
+  }
+}
+function closeCtlView(){ $("ctlView").classList.remove("open"); }
+function disconnectCtl(message){
+  ctl.joined = false; ctl.state = null; ctl.failCount = 0;
+  ctl.sigs = {}; ctl.searchResults = [];
+  if(ctl.pollTimer){ clearInterval(ctl.pollTimer); ctl.pollTimer = null; }
+  updateCtlButtons();
+  if($("ctlView").classList.contains("open")){
+    renderCtl();
+    if(message) $("ctlJoinStatus").textContent = message;
+  } else if(message) toast(message);
+}
+async function joinCtl(){
+  const code = $("ctlCodeInput").value.trim();
+  const addr = ctlHostAddress($("ctlHostInput").value, ctl.host);
+  const status = $("ctlJoinStatus");
+  if(!/^\d{4}$/.test(code)){
+    status.textContent = "Enter the 4-digit room code"; return;
+  }
+  if(!addr){
+    status.textContent = "Enter the host IP address"; return;
+  }
+  const btn = $("ctlJoinBtn");
+  btn.disabled = true; status.textContent = "Joining...";
+  try {
+    const r = await ctlFetchJson(addr.base +
+      "/ctl/state?code=" + encodeURIComponent(code));
+    if(!r.ok){ status.textContent = ctlJoinError(r.status); return; }
+    if(!r.data || !Array.isArray(r.data.library)){
+      status.textContent = ctlJoinError(404); return;
+    }
+    ctl.joined = true; ctl.base = addr.base;
+    ctl.host = addr.host + (addr.port === 8765 ? "" : ":" + addr.port);
+    ctl.code = code; ctl.state = r.data; ctl.stateAt = Date.now();
+    ctl.tab = "all"; ctl.artist = ""; ctl.failCount = 0; ctl.sigs = {};
+    ctl.searchSource = r.data.searchSource === "bilibili"
+      ? "bilibili" : "youtube";
+    $("ctlSearchSource").value = ctl.searchSource;
+    try { localStorage.setItem("ktv-ctl-last",
+      JSON.stringify({ host:ctl.host, code })); } catch(e){}
+    status.textContent = "";
+    updateCtlButtons(); renderCtl();
+    if(ctl.pollTimer) clearInterval(ctl.pollTimer);
+    ctl.pollTimer = setInterval(pollCtlState, 1500);
+  } catch(e){
+    status.textContent = ctlJoinError(0);
+  } finally { btn.disabled = false; }
+}
+async function pollCtlState(){
+  if(!ctl.joined) return;
+  try {
+    const r = await ctlFetchJson(ctl.base +
+      "/ctl/state?code=" + encodeURIComponent(ctl.code));
+    if(r.status === 403){ disconnectCtl("Wrong room code"); return; }
+    if(!r.ok || !r.data || !Array.isArray(r.data.library))
+      throw new Error("bad state");
+    ctl.state = r.data; ctl.stateAt = Date.now(); ctl.failCount = 0;
+    if($("ctlView").classList.contains("open")) renderCtl();
+  } catch(e){
+    ctl.failCount++;
+    if($("ctlView").classList.contains("open")) renderCtlBar();
+  }
+}
+async function sendCtlCmd(cmd){
+  if(!ctl.joined) return;
+  /* Optimistic percents/playing so repeated taps step from the
+     latest value, not the last poll; the next poll is truth. */
+  if(ctl.state){
+    if(cmd.cmd === "vocal") ctl.state.vocalPercent = cmd.percent;
+    if(cmd.cmd === "volume") ctl.state.volumePercent = cmd.percent;
+    if(cmd.cmd === "play") ctl.state.playing = true;
+    if(cmd.cmd === "pause") ctl.state.playing = false;
+    if(cmd.cmd === "toggle") ctl.state.playing = !ctl.state.playing;
+    if(ctl.state.nowPlaying)
+      ctl.state.nowPlaying.playing = ctl.state.playing;
+  }
+  renderCtl();
+  try {
+    const r = await ctlFetchJson(ctl.base + "/ctl/cmd", {
+      method:"POST",
+      headers:{ "Content-Type":"text/plain;charset=utf-8" },
+      body:JSON.stringify(Object.assign({ code:ctl.code }, cmd))
+    });
+    if(r.status === 403){ disconnectCtl("Wrong room code"); return; }
+    if(!r.ok) toast(ctlJoinError(r.status));
+  } catch(e){ toast(ctlJoinError(0)); }
+  setTimeout(pollCtlState, 450);
+  setTimeout(pollCtlState, 1400);
+}
+function ctlCardHtml(s){
+  return '<article class="song-card tile-' +
+    tileTheme(s.language, 0) +
+    '" tabindex="0" role="button" data-card-key="' + esc(s.id) +
+    '" data-ctl-focus="card:' + esc(s.id) +
+    '" aria-label="Add to queue: ' + esc(s.title) +
+    '"><div class="card-shade"></div>' +
+    (s.aiStems ? STEM_BADGE_HTML : "") +
+    '<span class="card-lang">' +
+    esc(artistLanguageCode(s.language)) + '</span>' +
+    '<div class="card-text"><h3>' + esc(s.title) + '</h3>' +
+    '<div class="artist">' + esc(s.artist || "") +
+    (s.duration ? " \u00b7 " + fmtTime(s.duration) : "") +
+    '</div></div><div class="card-add-strip">Add to queue</div></article>';
+}
+function renderCtlCards(container, list){
+  container.innerHTML = list.length
+    ? list.map(ctlCardHtml).join("")
+    : '<div class="empty">No songs match.</div>';
+  bindSongCards(container, id => {
+    const song = (ctl.state.library || []).find(x => x.id === id);
+    sendCtlCmd({ cmd:"queue-add", songId:id });
+    if(song) toast("Queued: " + song.title);
+  }, null);
+}
+function ctlQueueRowHtml(s, i){
+  return '<div class="queue-item" data-ctl-qi="' + i + '">' +
+    (s.aiStems ? STEM_BADGE_HTML : "") +
+    '<div class="qtext"><b>' + (i + 1) + ". " + esc(s.title) +
+    '</b><span>' + esc(s.artist || "") + '</span></div>' +
+    '<button type="button" class="icon-btn ctl-q-btn" data-ctl-q="up" data-i="' + i +
+    '" data-ctl-focus="q:up:' + i + '" aria-label="Move up">\u2191</button>' +
+    '<button type="button" class="icon-btn ctl-q-btn" data-ctl-q="down" data-i="' + i +
+    '" data-ctl-focus="q:down:' + i + '" aria-label="Move down">\u2193</button>' +
+    '<button type="button" class="icon-btn ctl-q-btn" data-ctl-q="remove" data-i="' + i +
+    '" data-ctl-focus="q:remove:' + i + '" aria-label="Remove from queue">' +
+    ICONS.remove + '</button></div>';
+}
+function bindCtlQueue(container){
+  for(const b of container.querySelectorAll("[data-ctl-q]"))
+    b.onclick = () => {
+      const i = Number(b.dataset.i);
+      const q = ctl.state.queue || [];
+      if(b.dataset.ctlQ === "remove")
+        sendCtlCmd({ cmd:"queue-remove", index:i,
+                     songId:q[i] ? q[i].id : "" });
+      else if(b.dataset.ctlQ === "up" && i > 0)
+        sendCtlCmd({ cmd:"queue-move", from:i, to:i - 1 });
+      else if(b.dataset.ctlQ === "down" && i < q.length - 1)
+        sendCtlCmd({ cmd:"queue-move", from:i, to:i + 1 });
+    };
+}
+function renderCtlQueueList(container, queueList){
+  container.innerHTML = queueList.length
+    ? queueList.map(ctlQueueRowHtml).join("")
+    : '<div class="empty">Queue is empty.</div>';
+  bindCtlQueue(container);
+}
+function renderCtlBar(){
+  $("ctlRoomLabel").textContent = ctl.joined
+    ? "Room " + ctl.code + " \u00b7 " + ctl.host +
+      (ctl.failCount ? " \u00b7 reconnecting" : "")
+    : "";
+  $("ctlTabs").style.display = ctl.joined ? "" : "none";
+  for(const b of document.querySelectorAll("[data-ctl-tab]"))
+    b.classList.toggle("active", ctl.joined && b.dataset.ctlTab === ctl.tab);
+}
+function ctlSig(key, value){
+  if(ctl.sigs[key] === value) return false;
+  ctl.sigs[key] = value; return true;
+}
+function renderCtl(){
+  renderCtlBar();
+  const panel = ctl.joined ? ctl.tab : "join";
+  for(const el of document.querySelectorAll("[data-ctl-panel]"))
+    el.classList.toggle("open", el.dataset.ctlPanel === panel);
+  if(!ctl.joined || !ctl.state) return;
+  const st = ctl.state;
+  const ae = document.activeElement;
+  const focusKey = ae && ae.dataset ? (ae.dataset.ctlFocus || "") : "";
+  const libSig = st.library.map(s =>
+    s.id + "|" + s.title + "|" + s.artist + "|" +
+    (s.aiStems ? "1" : "0")).join("\n");
+  if(panel === "all" && ctlSig("all", libSig))
+    renderCtlCards($("ctlAllList"), st.library);
+  if(panel === "artists" && ctlSig("artists", libSig + "|" + ctl.artist)){
+    const arts = artistsForLanguage(st.library, "All").slice(0, 60);
+    $("ctlArtistGrid").innerHTML = (ctl.artist
+      ? '<button type="button" class="browse-tile artist-tile tile-rose active" data-ctl-artist="" data-ctl-focus="artist:"><span class="tile-icon">' + ICONS.users + '</span><span class="tile-label">All artists</span><small>clear</small></button>'
+      : "") + arts.map((a, i) =>
+      '<button type="button" class="browse-tile artist-tile tile-' +
+      tileTheme("", i + 2) + (ctl.artist === a.artist ? " active" : "") +
+      '" data-ctl-artist="' + esc(a.artist) +
+      '" data-ctl-focus="artist:' + esc(a.artist) +
+      '"><span class="tile-icon">' + ICONS.users +
+      '</span><span class="tile-label">' + esc(a.artist) +
+      '</span><small>' + a.count + ' songs</small></button>').join("");
+    for(const b of $("ctlArtistGrid").querySelectorAll("[data-ctl-artist]"))
+      b.onclick = () => { ctl.artist = b.dataset.ctlArtist;
+        ctl.sigs.artists = null; renderCtl(); };
+    renderCtlCards($("ctlArtistSongs"), ctl.artist
+      ? st.library.filter(s => s.artist === ctl.artist) : st.library);
+  }
+  if(panel === "search")
+    renderCtlSearchLibrary(libSig);
+  const queueSig = (st.nowPlaying
+      ? st.nowPlaying.id + (st.nowPlaying.aiStems ? "*" : "") : "") +
+    "|" + st.queue.map(s =>
+      s.id + (s.aiStems ? "*" : "")).join(",");
+  if(panel === "queue" && ctlSig("queue", queueSig + "|" + st.playing)){
+    const now = st.nowPlaying;
+    $("ctlQueueNow").innerHTML = '<div class="ctl-now">' +
+      '<div class="now-label">CURRENTLY PLAYING</div>' +
+      (now ? (now.aiStems ? STEM_BADGE_HTML : "") +
+             '<b>' + esc(now.title) + '</b><span>' +
+             esc(now.artist || "") + '</span>'
+           : '<b>Nothing playing</b>') + '</div>';
+    renderCtlQueueList($("ctlQueueList"), st.queue);
+  }
+  if(panel === "player"){
+    const now = st.nowPlaying;
+    const playerSig = queueSig + "|" + st.playing + "|" +
+      st.vocalPercent + "|" + st.volumePercent + "|" +
+      (st.lyrics ? st.lyrics.songId + ":" + st.lyrics.lineIndex : "");
+    if(ctlSig("player", playerSig)){
+      $("ctlNpTitle").textContent = now ? now.title : "Nothing playing";
+      $("ctlNpArtist").textContent = now ? (now.artist || "") : "";
+      $("ctlPlayPauseBtn").textContent = st.playing ? "Pause" : "Play";
+      $("ctlVocalVal").textContent = st.vocalPercent + "%";
+      $("ctlVolumeVal").textContent = st.volumePercent + "%";
+      $("ctlVocalIcon").innerHTML =
+        st.vocalPercent > 0 ? ICONS.vocalOn : ICONS.vocal;
+      const lines = (st.lyrics && st.lyrics.lines) || [];
+      const idx = st.lyrics ? st.lyrics.lineIndex : -1;
+      const from = Math.max(0, idx - 1);
+      $("ctlLyrics").innerHTML = lines.length
+        ? lines.slice(from, from + 5).map((l, j) =>
+            '<div class="ctl-line' +
+            (from + j === idx ? " cur" : "") + '">' +
+            esc(l.text) + '</div>').join("")
+        : "";
+      renderCtlQueueList($("ctlPlayerQueue"), st.queue);
+    }
+    updateCtlPosition();
+  }
+  if(focusKey && document.activeElement === document.body){
+    for(const el of document.querySelectorAll("[data-ctl-focus]"))
+      if(el.dataset.ctlFocus === focusKey){
+        el.focus({ preventScroll:true }); break;
+      }
+  }
+}
+function updateCtlPosition(){
+  if(!ctl.joined || !ctl.state) return;
+  const st = ctl.state;
+  let pos = st.positionSec || 0;
+  if(st.playing && ctl.stateAt)
+    pos += (Date.now() - ctl.stateAt) / 1000;
+  if(st.durationSec) pos = Math.min(pos, st.durationSec);
+  $("ctlPosition").textContent = st.nowPlaying
+    ? fmtTime(pos) + " / " + fmtTime(st.durationSec || 0) : "";
+}
+setInterval(() => {
+  if(ctl.joined && ctl.tab === "player" &&
+     $("ctlView").classList.contains("open")) updateCtlPosition();
+}, 500);
+function renderCtlSearchLibrary(libSig){
+  const q = $("ctlSearch").value.trim();
+  const sig = (libSig || "") + "|" + q;
+  if(!ctlSig("searchLib", sig)) return;
+  renderCtlCards($("ctlSearchLibrary"),
+    ctlSearchLibrary(ctl.state.library, q));
+}
+let ctlSearchDebounce = null, ctlSearchSeq = 0;
+async function runCtlStreamSearch(q){
+  q = String(q || "").trim();
+  const label = ctl.searchSource === "bilibili" ? "Bilibili" : "YouTube";
+  $("ctlStreamTitle").textContent = label;
+  if(q.length < 2){
+    ctl.searchResults = []; $("ctlSearchStream").innerHTML = "";
+    $("ctlSearchStatus").textContent = ""; return;
+  }
+  const seq = ++ctlSearchSeq;
+  $("ctlSearchStatus").textContent = "Searching " + label + "...";
+  try {
+    const r = await ctlFetchJson(ctl.base +
+      "/api/ytsearch?code=" + encodeURIComponent(ctl.code) +
+      "&q=" + encodeURIComponent(q) +
+      "&source=" + ctl.searchSource, null, 20000);
+    if(seq !== ctlSearchSeq) return;
+    if(!r.ok) throw new Error("search " + r.status);
+    let results = ctl.searchSource === "bilibili"
+      ? ((r.data && r.data.results) || [])
+          .filter(x => x && isValidBvid(x.bilibiliId))
+          .map(x => ({ source:"bilibili", bilibiliId:x.bilibiliId,
+            title:String(x.title || ""), channel:String(x.channel || ""),
+            duration:Number(x.duration) || 0,
+            thumbnail:String(x.thumbnail || "") }))
+      : normalizeYtResults(r.data);
+    results = searchResultOrder(ctl.state.library, results,
+      normSongKey).youtube;
+    ctl.searchResults = results;
+    $("ctlSearchStatus").textContent =
+      results.length + " " + label + " results";
+    $("ctlSearchStream").innerHTML = results.length
+      ? results.map((x, i) =>
+        '<article class="song-card tile-' + tileTheme("", i) +
+        '" tabindex="0" role="button" data-card-key="' + i +
+        '" aria-label="Add to queue: ' + esc(x.title) + '" style="' +
+        (/^https:\/\//.test(x.thumbnail || "")
+          ? "background-image:url('" + esc(x.thumbnail) + "')" : "") +
+        '"><div class="card-shade"></div><div class="card-text"><h3>' +
+        esc(x.title) + '</h3><div class="artist">' + esc(x.channel) +
+        (x.duration ? " \u00b7 " + fmtTime(x.duration) : "") +
+        '</div></div><div class="card-add-strip">Add to queue</div></article>'
+        ).join("")
+      : '<div class="empty">No songs match.</div>';
+    bindSongCards($("ctlSearchStream"), key => {
+      const x = ctl.searchResults[Number(key)];
+      if(!x) return;
+      sendCtlCmd(x.source === "bilibili" || isValidBvid(x.bilibiliId)
+        ? { cmd:"queue-stream", bilibili:x }
+        : { cmd:"queue-stream", youtube:x });
+      toast("Queued: " + x.title);
+    }, null);
+  } catch(e){
+    if(seq !== ctlSearchSeq) return;
+    ctl.searchResults = []; $("ctlSearchStream").innerHTML = "";
+    $("ctlSearchStatus").textContent = label + " search unavailable";
+  }
+}
+$("joinRoomBtn").onclick = openCtl;
+$("settingsJoinRoomBtn").onclick = openCtl;
+$("settingsDisconnectBtn").onclick = () => disconnectCtl();
+$("ctlDisconnectBtn").onclick = () => disconnectCtl();
+$("ctlBackBtn").onclick = closeCtlView;
+$("ctlJoinBtn").onclick = joinCtl;
+for(const id of ["ctlHostInput","ctlCodeInput"])
+  $(id).addEventListener("keydown", e => {
+    if(e.key === "Enter") joinCtl();
+  });
+for(const b of document.querySelectorAll("[data-ctl-tab]"))
+  b.onclick = () => { ctl.tab = b.dataset.ctlTab; renderCtl(); };
+$("ctlSearch").addEventListener("input", () => {
+  if(!ctl.joined) return;
+  renderCtlSearchLibrary(ctl.state.library.map(s =>
+    s.id + "|" + s.title + "|" + s.artist).join("\n"));
+  clearTimeout(ctlSearchDebounce);
+  const q = $("ctlSearch").value.trim();
+  ctlSearchDebounce = setTimeout(() => runCtlStreamSearch(q), 450);
+});
+$("ctlSearchSource").addEventListener("change", () => {
+  ctl.searchSource = searchSourceChoice($("ctlSearchSource").value);
+  ctl.searchResults = []; $("ctlSearchStream").innerHTML = "";
+  const q = $("ctlSearch").value.trim();
+  if(q.length >= 2) runCtlStreamSearch(q);
+  else $("ctlStreamTitle").textContent =
+    ctl.searchSource === "bilibili" ? "Bilibili" : "YouTube";
+});
+$("ctlClearQueueBtn").onclick = () => sendCtlCmd({ cmd:"queue-clear" });
+$("ctlRestartBtn").onclick = () => sendCtlCmd({ cmd:"restart" });
+$("ctlPlayPauseBtn").onclick = () => sendCtlCmd({ cmd:"toggle" });
+$("ctlSkipBtn").onclick = () => sendCtlCmd({ cmd:"skip" });
+$("ctlOpenPlayerBtn").onclick = () => sendCtlCmd({ cmd:"open-player" });
+$("ctlVocalDownBtn").onclick = () => sendCtlCmd({ cmd:"vocal",
+  percent:stepPercent(ctl.state.vocalPercent, -5) });
+$("ctlVocalUpBtn").onclick = () => sendCtlCmd({ cmd:"vocal",
+  percent:stepPercent(ctl.state.vocalPercent, 5) });
+$("ctlVolumeDownBtn").onclick = () => sendCtlCmd({ cmd:"volume",
+  percent:stepPercent(ctl.state.volumePercent, -5) });
+$("ctlVolumeUpBtn").onclick = () => sendCtlCmd({ cmd:"volume",
+  percent:stepPercent(ctl.state.volumePercent, 5) });
+updateCtlButtons();
+
+/* Host side: apply one controller command. Re-validated with
+   ctlCmd even though the native server already whitelisted it. */
+function applyCtlCmd(raw){
+  const cmd = ctlCmd(raw);
+  if(!cmd) return;
+  if(cmd.cmd === "queue-add"){
+    const song = byId(cmd.songId);
+    if(song){
+      queue.push(song.id); saveQueue(); renderQueue(); maybeAutoPlay();
+      toast("Controller added: " + song.title);
+      ensureLyrics(song); autoSeparate(song, queue.length - 1);
+    }
+  } else if(cmd.cmd === "queue-stream"){
+    const ensure = cmd.youtube ? ensureYtSong(cmd.youtube)
+                               : ensureBiliSong(cmd.bilibili);
+    ensure.then(song => {
+      if(!song) return;
+      queue.push(song.id); saveQueue(); renderQueue(); maybeAutoPlay();
+      toast("Controller added: " + song.title);
+      ensureLyrics(song);
+      if(cmd.youtube) autoSeparate(song);
+      syncCompanion();
+    });
+  } else if(cmd.cmd === "queue-remove" || cmd.cmd === "queue-move" ||
+            cmd.cmd === "queue-clear"){
+    queue = ctlQueueApply(queue, cmd);
+    pickedQueueIdx = -1; saveQueue(); renderQueue();
+  } else if(cmd.cmd === "play"){
+    if(!currentId){ if(queue.length) playNext(); }
+    else if(!isPlayingNow()) togglePlay();
+  } else if(cmd.cmd === "pause"){
+    if(currentId && isPlayingNow()) togglePlay();
+  } else if(cmd.cmd === "toggle"){
+    togglePlay();
+  } else if(cmd.cmd === "skip"){
+    playNext();
+  } else if(cmd.cmd === "restart"){
+    const song = byId(currentId);
+    if(song){
+      seekToTime(0);
+      if(isYt(song)){ if(!ytPlaying) ytCommand("play"); }
+      else if(isBili(song)){ if(!biliClock.playing) resumeBili(); }
+      else media.play().catch(()=>{});
+    }
+  } else if(cmd.cmd === "open-player"){
+    openPlayer();
+  } else if(cmd.cmd === "vocal"){
+    setVocalPercent(cmd.percent);
+  } else if(cmd.cmd === "volume"){
+    setVolumePercent(cmd.percent);
+  }
+  syncCompanion();
+}
+function pollCtlCmds(){
+  let cmds;
+  try { cmds = parseBridgeJson(bridge()?.getPendingCtlCmds?.()); }
+  catch(e){ return; }
+  if(!Array.isArray(cmds)) return;
+  for(const c of cmds) applyCtlCmd(c);
+}
+setInterval(pollCtlCmds, 700);
+
 /* ---------- App updates (public GitHub repo, no token) ---------- */
-const APP_VERSION = "1.65", APP_VERSION_CODE = 66;
+const APP_VERSION = "1.70", APP_VERSION_CODE = 71;
 const UPDATE_REPO = "UK-BreadEnjoyer/freya-ktv";
 function cmpVer(a,b){ const pa=String(a).replace(/^v/,"").split(".").map(Number), pb=String(b).replace(/^v/,"").split(".").map(Number);
   for(let i=0;i<Math.max(pa.length,pb.length);i++){ const d=(pa[i]||0)-(pb[i]||0); if(d) return d; } return 0; }
@@ -6696,6 +8106,7 @@ function focusScope(){
   if(modal) return modal;
   const panel = document.querySelector(".side-panel.open");
   if(panel) return panel;
+  if($("ctlView").classList.contains("open")) return $("ctlView");
   if($("player").classList.contains("open")) return $("player");
   if(navState.view === "tab") return $("tabView");
   return document.body;
@@ -6788,6 +8199,10 @@ window.__ktvRemoteKey = key => {
     const el = document.activeElement;
     if(el && el !== document.body && el.click &&
        !el.closest("input,textarea,select")){ el.click(); return true; }
+    if($("ctlView").classList.contains("open")){
+      const els = focusables(); if(els.length) els[0].focus();
+      return true;
+    }
     if($("player").classList.contains("open")){ togglePlay(); return true; }
     const els = focusables(); if(els.length) els[0].focus();
     return true;
@@ -6795,6 +8210,15 @@ window.__ktvRemoteKey = key => {
   return false;
 };
 window.__ktvMediaKey = action => {
+  if(ctl.joined && $("ctlView").classList.contains("open")){
+    if(action === "toggle") sendCtlCmd({ cmd:"toggle" });
+    else if(action === "play") sendCtlCmd({ cmd:"play" });
+    else if(action === "pause") sendCtlCmd({ cmd:"pause" });
+    else if(action === "next") sendCtlCmd({ cmd:"skip" });
+    else if(action === "restart") sendCtlCmd({ cmd:"restart" });
+    else return false;
+    return true;
+  }
   if(!$("player").classList.contains("open")) return false;
   showControls();
   if(action === "toggle") togglePlay();

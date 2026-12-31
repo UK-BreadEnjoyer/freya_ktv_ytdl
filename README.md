@@ -157,3 +157,89 @@ instrumental stems cached per song (WAV, ~10 MB/min each). Vocal cut
 dial = separated singer level. Centre-channel fallback without stems.
 YouTube streams unchanged (no audio access). APK now ~32 MB (ONNX
 Runtime arm64 + armv7). versionCode 33, release v1.32.
+
+## 1.67 — Separation engine removed, hook left for Cameron
+The UVR MDX-Net / ONNX separation engine, model download and
+auto-separation were removed. Buttons, queue, progress/cancel,
+stem cache and stem playback routing all stay; existing stems
+from older versions still play. Separate taps report
+"Separation not available yet" until an engine is plugged in.
+
+## Separation methods (after 1.67): centre / DSP / AI
+Three ways to cut the singer, selected per job by method name.
+All write/play the same cached stem pair (AAC .m4a, WAV
+fallback); re-separating with another method replaces it, last
+method wins (`stemInfo` shows `method=dsp|ai`).
+
+- **Centre cut** (web player, instant): side-channel maths in
+  the page. No stems, works while streaming local audio, but
+  removes centred bass/drums/chords and leaves stereo echo.
+- **`dsp`** (`DspSeparationEngine` + `DspSeparationCore`, plain
+  Java, no model): adaptive spectral masking. STFT 2048/512,
+  own FFT; per-bin instrument-floor tracking (whole-song
+  percentile seed + fast-down/slow-up adaptation), singer F0
+  tracked from the floor-excess spectrum, harmonic/formant-band
+  masking combined with centre dominance as one cue (not a
+  centre cut), sibilance and percussion guards, and a decaying
+  per-bin tail state + held F0 for echo/reverb suppression in
+  mid and side. Same mask on L/R (stereo preserved);
+  instrumental = mix - vocal, stems sum exactly to the mix.
+  Synthetic test (centred harmonic vocal + 3-tap stereo echo +
+  centre bass/piano/drums + stereo pad/arp, 16 s): vocal+echo
+  leak into instrumental -19.9 dB vs vocal RMS (centre cut
+  leaves -13.1 dB residual RMS), instrument gain -0.95 dB
+  (centre cut -27.3 dB), intro instruments -1.6 dB RMS
+  (centre cut -13.8 dB). Speed ~1.9 s per minute of audio on
+  the build VM; tablet estimate ~4-8 s/min plus decode/encode.
+  Limits: centre instruments on the singer's exact harmonics
+  are partly removed, harmony vocals at another F0 only get
+  centre+excess cues, echo tails in gaps still leak
+  (-9 dB in the synthetic gap), dense mixes leak more. It is
+  the fast option, not the best-quality one.
+- **`ai`** (`AiSeparationEngine` + `Fft7680`, restored from
+  pre-1.67 1.66): UVR MDX-Net Kim Vocal 2 fp16 ONNX. Best
+  quality, minutes per song. 33 MB model downloaded once in
+  settings (SHA-256 verified), then offline; chunked
+  on-device inference, NNAPI-vs-XNNPACK provider benchmark,
+  crash-marker safe mode. Restoring ONNX Runtime
+  (arm64 + armv7) grows the APK from ~0.7 MB to ~32.8 MB
+  (debug build measured; model itself is not bundled).
+
+### Native bridge contract (web -> MainActivity.Bridge)
+- `stemSeparateUploaded(songId, method)` /
+  `stemSeparateDoc(songId, docUri, method)` — method `"dsp"`
+  or `"ai"`; return `true` if accepted, `false` if another
+  job is busy (queue in web; poll `stemBusy()`/`stemStatus()`)
+  or the AI model is missing (status then reports
+  `error:AI model not downloaded yet`). Old no-method
+  overloads default to `"dsp"`.
+- `stemModelStatus()` — AI model: `"missing"` |
+  `"downloading:<pct>"` | `"ready"` | `"error:<message>"`.
+  `stemDownloadModel()` starts the one-time download;
+  progress also arrives via the progress callback
+  (kind `"model"`).
+- `stemMethodStatus(method)` — `"ready"` for dsp, model state
+  for ai. `stemMethods()` — `"dsp:ready,ai:<state>"`.
+- Progress/cancel/status/stem playback are
+  method-independent (`stemStatus`, `stemCancel`, `stemBusy`,
+  `stemInfo`, `stemTiming`, `stemDelete`, `stemPrune`,
+  `stemTouch` unchanged).
+
+### Adding another separation engine
+Implement `SeparationEngine`
+(`android/app/src/main/java/com/cameron/ktvhost/SeparationEngine.java`)
+— song file in, vocal + instrumental stem files out, progress
++ cancel — and select it in `StemSeparator.engineFor()`.
+Helpers: `StemSeparator.decodeTo44100Stereo(file,
+cancellation)`, `StemSeparator.AacWriter` / `WavWriter`,
+`StemSeparator.wavTmp()` for the WAV fallback path.
+
+## 1.70 — Stem badge
+Cameron-approved stem badge (orange one-box-splits-to-three on dark
+circle, inline SVG, no text) at the top-left of song cards whose AI
+stems are downloaded/ready — library/search/artist cards, queue rows
+(host + controller), controller cards and guest library rows. Legacy
+stems with no recorded method count as AI (pre-DSP); DSP/centre/
+in-progress songs get no badge. Updates live when separation or a
+Separate-all batch finishes (cache cleared on stem progress/prune,
+cards/queue/catalogue/controller state re-rendered).

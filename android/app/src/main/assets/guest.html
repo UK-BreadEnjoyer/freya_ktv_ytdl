@@ -33,6 +33,9 @@
     font-size:16px; font-weight:700; padding:10px 18px; cursor:pointer; flex:none; }
   .song button:disabled { background:#555; color:#ccc; }
   .song img { width:96px; height:54px; object-fit:cover; border-radius:8px; flex:none; }
+  .stem-badge { width:30px; height:30px; border-radius:50%; background:#141a22;
+    display:flex; align-items:center; justify-content:center; flex:none; }
+  .stem-badge svg { width:23px; height:23px; display:block; }
   .empty { color:#888; text-align:center; padding:20px 0; font-size:16px; }
   details { margin-top:8px; }
   summary { color:#ffb066; font-size:17px; font-weight:700; cursor:pointer;
@@ -225,6 +228,18 @@
     var button = document.createElement('button'); button.type = 'button';
     button.textContent = 'Add';
     button.addEventListener('click', function () { addLibrarySong(song, button); });
+    if (song.aiStems) {
+      var badge = document.createElement('span');
+      badge.className = 'stem-badge'; badge.setAttribute('aria-hidden','true');
+      badge.innerHTML = '<svg viewBox="0 0 48 48" fill="none" stroke="#f5820b"'
+        + ' stroke-width="2.8" stroke-linecap="round">'
+        + '<rect x="15" y="6" width="18" height="11" rx="3.5"/>'
+        + '<path d="M24 17 C24 23 9 22 9 30 M24 17 L24 30 M24 17 C24 23 39 22 39 30"/>'
+        + '<rect x="3" y="30" width="12" height="11" rx="3.5"/>'
+        + '<rect x="18" y="30" width="12" height="11" rx="3.5"/>'
+        + '<rect x="33" y="30" width="12" height="11" rx="3.5"/></svg>';
+      row.appendChild(badge);
+    }
     row.appendChild(meta); row.appendChild(tag); row.appendChild(button);
     return row;
   }

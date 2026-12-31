@@ -108,6 +108,16 @@ import java.util.concurrent.TimeUnit;
  *                          {"code","name","youtube":{"videoId","title",
  *                          "channel","duration"}}; 403 on wrong code,
  *                          400 on missing/invalid song, 200 {"ok":true}
+ *
+ * Controller server (same port, room-code gated, LAN only):
+ *   GET  /ctl/state?code= -> host state JSON pushed by the host web
+ *                          page via bridge setCtlState (library
+ *                          metadata, queue, now playing, percents,
+ *                          current lyric lines; no files/URIs)
+ *   POST /ctl/cmd       -> {"code","cmd",...} whitelisted command
+ *                          queued for the host web page, which polls
+ *                          bridge getPendingCtlCmds and applies it;
+ *                          403 wrong code, 400 invalid command
  */
 public class MainActivity extends Activity {
 
@@ -141,8 +151,16 @@ public class MainActivity extends Activity {
     private volatile String catalogueJson = "[]";
     private volatile String searchSource = "youtube";
     private volatile String statusJson = "{\"nowPlaying\":null,\"queue\":[],\"updatedAt\":\"\"}";
+    private volatile String ctlStateJson =
+            "{\"v\":1,\"library\":[],\"queue\":[],\"nowPlaying\":null,"
+            + "\"playing\":false,\"positionSec\":0,\"durationSec\":0,"
+            + "\"vocalPercent\":100,\"volumePercent\":90,"
+            + "\"searchSource\":\"youtube\","
+            + "\"lyrics\":{\"songId\":\"\",\"lineIndex\":-1,\"lines\":[]},"
+            + "\"updatedAt\":\"\"}";
     private final List<String> pendingImports = new CopyOnWriteArrayList<>();
     private final List<JSONObject> pendingRequests = new CopyOnWriteArrayList<>();
+    private final List<JSONObject> pendingCtlCmds = new CopyOnWriteArrayList<>();
 
     private ServerSocket serverSocket;
     private Thread serverThread;
@@ -1035,6 +1053,26 @@ public class MainActivity extends Activity {
             catalogueJson = (json == null || json.trim().isEmpty()) ? "[]" : json;
         }
 
+        /** Controller state JSON (metadata only, built by the host
+         *  web page) served at GET /ctl/state to room-code holders. */
+        @JavascriptInterface
+        public void setCtlState(String json) {
+            if (json != null && !json.trim().isEmpty()) {
+                ctlStateJson = json;
+            }
+        }
+
+        /** JSON array of queued controller commands; clears the list. */
+        @JavascriptInterface
+        public String getPendingCtlCmds() {
+            JSONArray array = new JSONArray();
+            for (JSONObject cmd : pendingCtlCmds) {
+                array.put(cmd);
+            }
+            pendingCtlCmds.clear();
+            return array.toString();
+        }
+
         @JavascriptInterface
         public void setFullscreen(boolean fullscreen) {
             MainActivity.this.setFullscreen(fullscreen);
@@ -1052,9 +1090,44 @@ public class MainActivity extends Activity {
          * default browser with a toast if Brave is not installed.
          * Only http/https URLs are accepted.
          */
+        /**
+         * Separation methods (native bridge contract for web):
+         *   "dsp" - fast adaptive spectral DSP, always ready,
+         *           seconds per song, good quality.
+         *   "ai"  - UVR MDX-Net ONNX, best quality, minutes per
+         *           song, needs the one-time 33 MB model
+         *           download (stemDownloadModel).
+         * Instant centre cut stays in the web player.
+         * stemModelStatus() = AI model state:
+         *   "missing" | "downloading:<pct>" | "ready" |
+         *   "error:<message>" (download progress also arrives
+         *   via the progress callback, kind="model").
+         * stemMethodStatus(method) = same for "ai", "ready"
+         *   for "dsp". stemMethods() = "dsp:ready,ai:<state>".
+         * stemSeparateUploaded(songId, method) /
+         * stemSeparateDoc(songId, docUri, method) start a job
+         * and return true if accepted, false if another job is
+         * busy (queue in web, poll stemBusy/stemStatus) or the
+         * AI model is missing (stemStatus then reports
+         * "error:AI model not downloaded yet"). The old
+         * no-method overloads default to "dsp". Progress/cancel/
+         * status/stem files are method-independent; both
+         * methods write the same stem pair, last one wins
+         * (stemInfo shows method=dsp|ai).
+         */
         @JavascriptInterface
         public String stemModelStatus() {
             return stemSeparator.modelStatus();
+        }
+
+        @JavascriptInterface
+        public String stemMethodStatus(String method) {
+            return stemSeparator.methodStatus(method);
+        }
+
+        @JavascriptInterface
+        public String stemMethods() {
+            return stemSeparator.methodsSummary();
         }
 
         @JavascriptInterface
@@ -1094,9 +1167,23 @@ public class MainActivity extends Activity {
             stemSeparator.separateUploaded(songId);
         }
 
+        /** method: "dsp" | "ai". Returns true if accepted. */
+        @JavascriptInterface
+        public boolean stemSeparateUploaded(String songId,
+                                            String method) {
+            return stemSeparator.separateUploaded(songId, method);
+        }
+
         @JavascriptInterface
         public void stemSeparateDoc(String songId, String docUri) {
             stemSeparator.separateDoc(songId, docUri);
+        }
+
+        /** method: "dsp" | "ai". Returns true if accepted. */
+        @JavascriptInterface
+        public boolean stemSeparateDoc(String songId, String docUri,
+                                       String method) {
+            return stemSeparator.separateDoc(songId, docUri, method);
         }
 
         @JavascriptInterface
@@ -1396,6 +1483,10 @@ public class MainActivity extends Activity {
                 handleRequestStatus(client, query);
             } else if ("POST".equals(method) && "/api/lyrics-choice".equals(path)) {
                 handleLyricsChoice(client, body);
+            } else if ("GET".equals(method) && "/ctl/state".equals(path)) {
+                handleCtlState(client, query);
+            } else if ("POST".equals(method) && "/ctl/cmd".equals(path)) {
+                handleCtlCmd(client, body);
             } else {
                 send(client, 404, "application/json", "{\"ok\":false,\"error\":\"not found\"}");
             }
@@ -1650,6 +1741,181 @@ public class MainActivity extends Activity {
             {"invidious", "https://invidious.jing.rocks"},
             {"invidious", "https://yt.artemislena.eu"},
     };
+
+    private static Map<String, String> parseQuery(String query) {
+        Map<String, String> params = new HashMap<>();
+        for (String pair : query.split("&")) {
+            int eq = pair.indexOf('=');
+            if (eq > 0) {
+                try {
+                    params.put(URLDecoder.decode(pair.substring(0, eq), "UTF-8"),
+                            URLDecoder.decode(pair.substring(eq + 1), "UTF-8"));
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        return params;
+    }
+
+
+    // ------------------------------------------------- Controller mode
+    // Same-APK controllers on the LAN: state out, commands in.
+    // Stateless here (state is the host web page's snapshot, commands
+    // are a short queue), so several controllers can join at once.
+    // Room code gates both directions; no files or URIs ever move.
+
+    private void handleCtlState(Socket client, String query)
+            throws IOException {
+        Map<String, String> params = parseQuery(query);
+        if (!roomCode.equals(params.getOrDefault("code", "").trim())) {
+            send(client, 403, "application/json",
+                    "{\"ok\":false,\"error\":\"wrong code\"}");
+            return;
+        }
+        send(client, 200, "application/json; charset=utf-8", ctlStateJson);
+    }
+
+    private void handleCtlCmd(Socket client, String body)
+            throws IOException {
+        JSONObject payload;
+        try {
+            payload = new JSONObject(body);
+        } catch (Exception e) {
+            send(client, 400, "application/json",
+                    "{\"ok\":false,\"error\":\"invalid json\"}");
+            return;
+        }
+        if (!roomCode.equals(payload.optString("code", "").trim())) {
+            send(client, 403, "application/json",
+                    "{\"ok\":false,\"error\":\"wrong code\"}");
+            return;
+        }
+        JSONObject cmd = validateCtlCmd(payload);
+        if (cmd == null) {
+            send(client, 400, "application/json",
+                    "{\"ok\":false,\"error\":\"invalid cmd\"}");
+            return;
+        }
+        try {
+            cmd.put("ts", System.currentTimeMillis());
+        } catch (Exception ignored) { }
+        // Bounded queue: a runaway controller cannot grow it forever.
+        while (pendingCtlCmds.size() >= 100) {
+            pendingCtlCmds.remove(0);
+        }
+        pendingCtlCmds.add(cmd);
+        send(client, 200, "application/json", "{\"ok\":true}");
+    }
+
+    /** Whitelist + clean one controller command; null = reject.
+     *  Mirrors ctlCmd() in web/index.html, which re-validates on
+     *  the host page before applying. Only known fields survive. */
+    private static JSONObject validateCtlCmd(JSONObject payload) {
+        String name = payload.optString("cmd", "").trim();
+        try {
+            JSONObject out = new JSONObject();
+            out.put("cmd", name);
+            switch (name) {
+                case "play": case "pause": case "toggle": case "skip":
+                case "restart": case "open-player": case "queue-clear":
+                    return out;
+                case "queue-add": {
+                    Object id = payload.opt("songId");
+                    if (!(id instanceof String)) return null;
+                    String songId = ((String) id).trim();
+                    if (songId.isEmpty() || songId.length() > 200) {
+                        return null;
+                    }
+                    out.put("songId", songId);
+                    return out;
+                }
+                case "queue-stream": {
+                    JSONObject youtube = payload.optJSONObject("youtube");
+                    JSONObject bilibili = payload.optJSONObject("bilibili");
+                    if (youtube != null) {
+                        String videoId =
+                                youtube.optString("videoId", "").trim();
+                        if (!videoId.matches("[A-Za-z0-9_-]{11}")) {
+                            return null;
+                        }
+                        JSONObject yt = new JSONObject();
+                        yt.put("videoId", videoId);
+                        yt.put("title",
+                                cap(youtube.optString("title", "").trim(), 200));
+                        yt.put("channel",
+                                cap(youtube.optString("channel", "").trim(), 100));
+                        yt.put("duration",
+                                Math.max(0, youtube.optInt("duration", 0)));
+                        out.put("youtube", yt);
+                        return out;
+                    }
+                    if (bilibili != null) {
+                        String bvid =
+                                bilibili.optString("bilibiliId", "").trim();
+                        if (!bvid.matches("BV[0-9A-Za-z]{10}")) {
+                            return null;
+                        }
+                        JSONObject bb = new JSONObject();
+                        bb.put("bilibiliId", bvid);
+                        bb.put("title",
+                                cap(bilibili.optString("title", "").trim(), 200));
+                        bb.put("channel",
+                                cap(bilibili.optString("channel", "").trim(), 100));
+                        bb.put("duration",
+                                Math.max(0, bilibili.optInt("duration", 0)));
+                        bb.put("thumbnail", cap(
+                                bilibili.optString("thumbnail", "").trim(), 500));
+                        out.put("bilibili", bb);
+                        return out;
+                    }
+                    return null;
+                }
+                case "queue-remove": {
+                    int index = ctlIndex(payload, "index");
+                    if (index < 0) return null;
+                    out.put("index", index);
+                    String songId = payload.optString("songId", "").trim();
+                    if (!songId.isEmpty()) {
+                        out.put("songId", cap(songId, 200));
+                    }
+                    return out;
+                }
+                case "queue-move": {
+                    int from = ctlIndex(payload, "from");
+                    int to = ctlIndex(payload, "to");
+                    if (from < 0 || to < 0) return null;
+                    out.put("from", from);
+                    out.put("to", to);
+                    return out;
+                }
+                case "vocal": case "volume": {
+                    if (!payload.has("percent")) return null;
+                    double percent = payload.optDouble("percent",
+                            Double.NaN);
+                    if (Double.isNaN(percent) || Double.isInfinite(percent)) {
+                        return null;
+                    }
+                    out.put("percent", Math.max(0,
+                            Math.min(100, Math.round(percent))));
+                    return out;
+                }
+                default:
+                    return null;
+            }
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** Integral index field in [0, 10000], else -1. */
+    private static int ctlIndex(JSONObject payload, String key) {
+        if (!payload.has(key)) return -1;
+        double value = payload.optDouble(key, -1);
+        if (value < 0 || value > 10000 || value != Math.floor(value)) {
+            return -1;
+        }
+        return (int) value;
+    }
 
     private void handleYtSearch(Socket client, String query) throws IOException {
         Map<String, String> params = parseQuery(query);

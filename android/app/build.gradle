@@ -20,8 +20,8 @@ android {
         applicationId "com.cameron.ktvhost"
         minSdk 24
         targetSdk 35
-        versionCode 66
-        versionName "1.65"
+        versionCode 71
+        versionName "1.70"
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
     }
 
@@ -53,8 +53,11 @@ android {
 }
 
 dependencies {
-    // On-device AI vocal separation (UVR MDX-Net ONNX model,
-    // downloaded in-app on first use, not bundled).
+    // On-device AI vocal separation ("ai" method: UVR MDX-Net
+    // ONNX model, downloaded in-app on first use, not bundled).
+    // Restored after 1.67 alongside the dependency-free DSP
+    // engine. This grows the APK from ~0.7 MB to ~32 MB
+    // (arm64 + armv7 native runtime).
     implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.20.0'
     // YouTube downloads (this copy only)
     implementation "io.github.junkfood02.youtubedl-android:library:0.18.1"
