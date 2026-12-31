@@ -7904,8 +7904,8 @@ function syncPairedYt(force, userSeek){
     return;
   }
   const target = pairedVideoTime(media.currentTime, song.pairedOffsetSec);
-  if(force || Math.abs((ytTime || 0) - target) > 0.6)
-    ytCommand("seek", target);
+  // Aligned once (start / seek); a music video is not re-synced while playing.
+  if(force) ytCommand("seek", target);
   ytCommand(media.paused ? "pause" : "play");
 }
 setInterval(() => syncPairedYt(false), 1000);
