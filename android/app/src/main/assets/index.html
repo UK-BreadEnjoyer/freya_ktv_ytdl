@@ -443,6 +443,8 @@ body.tv-mode .home-tile small{font-size:.95rem}
 .song-card .card-edit-strip{position:absolute;left:0;right:0;top:0;z-index:3;width:100%;padding:14px;border:0;background:rgba(10,8,6,.92);color:#fff;font-weight:900;font-size:1.1rem;text-align:center;transform:translateY(-105%);transition:transform .22s ease;cursor:pointer}
 .song-card.edit-ready .card-edit-strip,.song-card .card-edit-strip:focus{transform:translateY(0)}
 .song-card .card-edit-strip:focus{box-shadow:inset 0 0 0 4px var(--orange)}
+/* Controller (touch): Edit is always visible as a small button. */
+body.ctl-joined .song-card .card-edit-strip{transform:none;left:8px;right:auto;top:8px;width:auto;padding:8px 14px;border-radius:999px;font-size:.95rem;background:rgba(10,8,6,.8)}
 #openPlayerBar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:45;display:none;font-size:1.2rem;padding:16px 34px;border-radius:999px;box-shadow:0 14px 36px rgba(0,0,0,.55)}
 #openPlayerBar.show{display:inline-flex}
 #returnPlayerBtn,#tabPlayerBtn{display:none!important}
@@ -7899,6 +7901,7 @@ function ctlFetchJson(url, options, timeoutMs){
 }
 function updateCtlButtons(){
   window.__ctlJoined = !!ctl.joined;
+  document.body.classList.toggle("ctl-joined", !!ctl.joined);
   /* No Controller button: Join room only when not joined. */
   $("joinRoomBtn").style.display = ctl.joined ? "none" : "";
   $("joinRoomBtn").textContent = "Join room";
