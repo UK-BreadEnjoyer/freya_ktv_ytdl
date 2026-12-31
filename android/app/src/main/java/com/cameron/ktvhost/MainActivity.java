@@ -1742,21 +1742,6 @@ public class MainActivity extends Activity {
             {"invidious", "https://yt.artemislena.eu"},
     };
 
-    private static Map<String, String> parseQuery(String query) {
-        Map<String, String> params = new HashMap<>();
-        for (String pair : query.split("&")) {
-            int eq = pair.indexOf('=');
-            if (eq > 0) {
-                try {
-                    params.put(URLDecoder.decode(pair.substring(0, eq), "UTF-8"),
-                            URLDecoder.decode(pair.substring(eq + 1), "UTF-8"));
-                } catch (Exception ignored) {
-                }
-            }
-        }
-        return params;
-    }
-
 
     // ------------------------------------------------- Controller mode
     // Same-APK controllers on the LAN: state out, commands in.
