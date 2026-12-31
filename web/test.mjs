@@ -21,14 +21,14 @@ vm.runInNewContext(
   pure + "\n;Object.assign(this.__api, {parseLRC, parseFilename, detectLanguage," +
   "pickConfidentLyrics, spreadPlainLyrics, lyricsToLines, romanizeLine, romanizeKorean, fmtTime," +
   "isValidVideoId, parseYouTubeId, cleanYouTubeTitle, parseYouTubeTitle, isPlaceholderYtTitle, parseOEmbed, ytEmbedFallbackUrl," +
-  "normalizeYtResults, lyricsIndexAt, stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, audioRouting, centreCutGains, improvedCentreParams, echoGateGain, pairedYtId, pairedVideoTime, parseLinkSidecar, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, ktvLineState, sweepProgress, lineSweepProgress, stemWatchdogStuck, queueStemPriority, sepProviderChoice, tileTheme, tileIcon, nextFocusIndex, isTvMode, mediaKeyAction, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES, stemJobAction, HOME_TILES, homeNav, artistLanguageCode, ARTIST_LANG_CHIPS, artistsForLanguage, queueNowPlaying, watchExclusionKeys, isWatchExcluded, addWatchExclusions, removeWatchExclusionForName, deletePlan, searchResultOrder, lyricLayoutPlan, splitLyricHalves, plainSepError, centreCutPlan, detectSongLanguage, providerLanguage, parseFetchedRoman, alignFetchedRoman, romanForLine, songCardPlan, highlightProgress, syllableSweepProgress, syllableTimingPlan, isValidBvid, parseBilibiliId, bilibiliEmbedUrl, parseBilibiliDuration, normalizeBilibiliResults, searchSourceChoice, embedClockTime, embedClockPause, embedClockPlay, embedClockSeek, aiSeparationAutoEnabled, filterSongsByLanguage, cardEditReady, cardUpAction, queueMove, playerBarVisible, normalizeTrim, trimRange, trimClampTime, trimEnded, trimLyricTime, removeCurrentPlan});",
+  "normalizeYtResults, lyricsIndexAt, stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, audioRouting, centreCutGains, improvedCentreParams, echoGateGain, pairedYtId, pairedVideoTime, parseLinkSidecar, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, ktvLineState, sweepProgress, lineSweepProgress, stemWatchdogStuck, queueStemPriority, sepProviderChoice, tileTheme, tileIcon, nextFocusIndex, isTvMode, mediaKeyAction, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES, stemJobAction, HOME_TILES, homeNav, artistLanguageCode, ARTIST_LANG_CHIPS, artistsForLanguage, queueNowPlaying, watchExclusionKeys, isWatchExcluded, addWatchExclusions, removeWatchExclusionForName, deletePlan, searchResultOrder, lyricLayoutPlan, splitLyricHalves, plainSepError, centreCutPlan, detectSongLanguage, providerLanguage, parseFetchedRoman, alignFetchedRoman, romanForLine, songCardPlan, highlightProgress, syllableSweepProgress, syllableTimingPlan, isValidBvid, parseBilibiliId, bilibiliEmbedUrl, parseBilibiliDuration, normalizeBilibiliResults, searchSourceChoice, embedClockTime, embedClockPause, embedClockPlay, embedClockSeek, aiSeparationAutoEnabled, filterSongsByLanguage, cardEditReady, cardUpAction, queueMove, playerBarVisible, normalizeTrim, trimRange, trimClampTime, trimEnded, trimLyricTime, removeCurrentPlan, languageChips, extraLanguages, songLanguageChip, LANG_CHIP_MIN, SORT_CHIPS, nextSortState, sortSongs, openPlayerPlan});",
   { __api: api, URL }
 );
 const { parseLRC, parseFilename, detectLanguage, pickConfidentLyrics,
         spreadPlainLyrics, romanizeLine, romanizeKorean, isValidVideoId,
         parseYouTubeId, cleanYouTubeTitle, parseYouTubeTitle, isPlaceholderYtTitle,
         parseOEmbed, ytEmbedFallbackUrl, normalizeYtResults, lyricsIndexAt,
-        stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, audioRouting, centreCutGains, improvedCentreParams, echoGateGain, pairedYtId, pairedVideoTime, parseLinkSidecar, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, ktvLineState, sweepProgress, lineSweepProgress, stemWatchdogStuck, queueStemPriority, sepProviderChoice, tileTheme, tileIcon, nextFocusIndex, isTvMode, mediaKeyAction, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES, stemJobAction, HOME_TILES, homeNav, artistLanguageCode, ARTIST_LANG_CHIPS, artistsForLanguage, queueNowPlaying, watchExclusionKeys, isWatchExcluded, addWatchExclusions, removeWatchExclusionForName, deletePlan, searchResultOrder, lyricLayoutPlan, splitLyricHalves, plainSepError, centreCutPlan, detectSongLanguage, providerLanguage, parseFetchedRoman, alignFetchedRoman, romanForLine, songCardPlan, highlightProgress, syllableSweepProgress, syllableTimingPlan, isValidBvid, parseBilibiliId, bilibiliEmbedUrl, parseBilibiliDuration, normalizeBilibiliResults, searchSourceChoice, embedClockTime, embedClockPause, embedClockPlay, embedClockSeek, aiSeparationAutoEnabled, filterSongsByLanguage, cardEditReady, cardUpAction, queueMove, playerBarVisible, normalizeTrim, trimRange, trimClampTime, trimEnded, trimLyricTime, removeCurrentPlan } = api;
+        stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, audioRouting, centreCutGains, improvedCentreParams, echoGateGain, pairedYtId, pairedVideoTime, parseLinkSidecar, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, ktvLineState, sweepProgress, lineSweepProgress, stemWatchdogStuck, queueStemPriority, sepProviderChoice, tileTheme, tileIcon, nextFocusIndex, isTvMode, mediaKeyAction, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES, stemJobAction, HOME_TILES, homeNav, artistLanguageCode, ARTIST_LANG_CHIPS, artistsForLanguage, queueNowPlaying, watchExclusionKeys, isWatchExcluded, addWatchExclusions, removeWatchExclusionForName, deletePlan, searchResultOrder, lyricLayoutPlan, splitLyricHalves, plainSepError, centreCutPlan, detectSongLanguage, providerLanguage, parseFetchedRoman, alignFetchedRoman, romanForLine, songCardPlan, highlightProgress, syllableSweepProgress, syllableTimingPlan, isValidBvid, parseBilibiliId, bilibiliEmbedUrl, parseBilibiliDuration, normalizeBilibiliResults, searchSourceChoice, embedClockTime, embedClockPause, embedClockPlay, embedClockSeek, aiSeparationAutoEnabled, filterSongsByLanguage, cardEditReady, cardUpAction, queueMove, playerBarVisible, normalizeTrim, trimRange, trimClampTime, trimEnded, trimLyricTime, removeCurrentPlan, languageChips, extraLanguages, songLanguageChip, LANG_CHIP_MIN, SORT_CHIPS, nextSortState, sortSongs, openPlayerPlan } = api;
 let n = 0;
 const eq = (a, b, msg) => { assert.deepStrictEqual(JSON.parse(JSON.stringify(a)), b, msg); n++; };
 
@@ -183,7 +183,7 @@ assert.ok(html.includes("https://api.piped.private.coffee"),
           "proven search instance present"); n++;
 assert.ok(html.includes('"https://com.cameron.ktvhost"'),
           "embed loads from app-ID origin"); n++;
-assert.ok(html.includes('APP_VERSION = "1.63"'), "version label current"); n++;
+assert.ok(html.includes('APP_VERSION = "1.64"'), "version label current"); n++;
 const embedPage = readFileSync(join(here, "yt-embed.html"), "utf8");
 assert.ok(embedPage.includes('APP_ORIGIN'), "embed sets origin identity"); n++;
 assert.ok(!/attempt === 2[\\s\\S]{0,80}plainFallback/.test(embedPage),
@@ -870,7 +870,7 @@ eq(queueNowPlaying(null, []), { now:null, upcoming:[] });
 assert.ok(html.includes("CURRENTLY PLAYING"), "queue now label"); n++;
 // Home nav state
 eq(HOME_TILES.map(t => t.tab),
-   ["all","recent","artists","search","link","import","queue","settings"]);
+   ["all","search","queue","artists","add","player","settings"]);
 eq(homeNav({view:"home",tab:""}, {type:"open",tab:"search"}),
    {view:"tab",tab:"search"});
 eq(homeNav({view:"tab",tab:"search"}, {type:"back"}),
@@ -926,11 +926,11 @@ eq(ARTIST_LANG_CHIPS, ["All","CN","HK","KR","JP","EN","Other"]);
             html.includes("runYtSearch(q)"), "live search as typing"); n++;
 }
 // Version strings
-assert.ok(html.includes("v1.63") && html.includes('APP_VERSION = "1.63"') &&
-          html.includes("APP_VERSION_CODE = 64"), "1.63 version strings"); n++;
+assert.ok(html.includes("v1.64") && html.includes('APP_VERSION = "1.64"') &&
+          html.includes("APP_VERSION_CODE = 65"), "1.64 version strings"); n++;
 const gradle152 = readFileSync(join(here, "../android/app/build.gradle"), "utf8");
-assert.ok(gradle152.includes("versionCode 64") &&
-          gradle152.includes('versionName "1.63"'), "gradle 1.63 vc64"); n++;
+assert.ok(gradle152.includes("versionCode 65") &&
+          gradle152.includes('versionName "1.64"'), "gradle 1.64 vc65"); n++;
 console.log("1.53 batch: " + n + " assertions total");
 
 // 1.53 centre cut: p=1 identity, p=0 side only, routing modes.
@@ -1301,3 +1301,70 @@ console.log("1.62 tests ok, " + n + " assertions total");
             html.includes('id="cueBar"'), "slots + countdown intact"); n++;
 }
 console.log("1.63 tests ok, " + n + " assertions total");
+
+// 1.64: merged Add tile, no Recent tile, sort chips, dynamic
+// language chips, player block, open-player autoplay/idle.
+{
+  eq(HOME_TILES.map(t=>t.label),
+     ["All songs","Search songs","Queue","Artists",
+      "Add your own songs","Player","Settings"]);
+  eq(HOME_TILES.find(t=>t.tab==="player").wide, true);
+  eq(homeNav({view:"home",tab:""},{type:"open",tab:"player"}),
+     {view:"home",tab:""},"player is not a tab");
+  eq(homeNav({view:"home",tab:""},{type:"open",tab:"add"}),
+     {view:"tab",tab:"add"});
+  assert.ok(html.includes('data-tab-panel="add"') &&
+            html.includes('id="ytLink"') && html.includes('id="importBtn"'),
+            "add page has link + import"); n++;
+  assert.ok(!html.includes('data-tab-panel="recent"') &&
+            !html.includes('data-tab-panel="link"') &&
+            !html.includes('data-tab-panel="import"'),
+            "recent/link/import panels gone"); n++;
+  assert.ok(html.includes("icon-pair") && html.includes("ICONS.link + ICONS.import"),
+            "overlapping link/import icons"); n++;
+  assert.ok(html.includes(".home-tile.wide{grid-column:span 2}"),
+            "player two tiles wide"); n++;
+  // Sort chips + toggle direction
+  eq(SORT_CHIPS.map(c=>c.label),
+     ["Title A-Z","Artist A-Z","Recently played","Recently added"]);
+  eq(nextSortState({mode:"title",dir:1},"title"),{mode:"title",dir:-1});
+  eq(nextSortState({mode:"title",dir:-1},"title"),{mode:"title",dir:1});
+  eq(nextSortState({mode:"title",dir:-1},"artist"),{mode:"artist",dir:1});
+  eq(nextSortState({mode:"artist",dir:-1},"recent"),{mode:"recent",dir:1});
+  const lib=[{title:"B",artist:"Zed",lastPlayed:5,addedAt:1},
+             {title:"A",artist:"Amy",lastPlayed:0,addedAt:9},
+             {title:"C",artist:"Amy",lastPlayed:50,addedAt:3}];
+  eq(sortSongs(lib,{mode:"title",dir:1}).map(x=>x.title),["A","B","C"]);
+  eq(sortSongs(lib,{mode:"title",dir:-1}).map(x=>x.title),["C","B","A"]);
+  eq(sortSongs(lib,{mode:"artist",dir:-1}).map(x=>x.title),["B","C","A"]);
+  eq(sortSongs(lib,{mode:"recent",dir:1}).map(x=>x.title),["C","B","A"]);
+  eq(sortSongs(lib,{mode:"added",dir:1}).map(x=>x.title),["A","C","B"]);
+  assert.ok(html.includes('id="sortChips"') && !html.includes('<select id="sort">'),
+            "sort chips replace select, no language sort"); n++;
+  assert.ok(html.includes('localStorage.setItem("ktv-sort"'),"sort persists"); n++;
+  // Dynamic chips: >=3 Tagalog gets own chip, Other = remainder
+  eq(LANG_CHIP_MIN,3);
+  const songs=[...Array(3)].map(()=>({language:"Tagalog"}))
+    .concat([{language:"Mandarin"},{language:"Other"},{language:"Thai"}]);
+  eq(extraLanguages(songs),["Tagalog"]);
+  eq(languageChips(songs),["All","CN","HK","KR","JP","EN","Tagalog","Other"]);
+  eq(filterSongsByLanguage(songs,"Tagalog").length,3);
+  eq(filterSongsByLanguage(songs,"Other").length,2,"Other remainder only");
+  eq(filterSongsByLanguage(songs,"KR"),[],"strict empty KR");
+  const few=[{language:"Tagalog"},{language:"Tagalog"}];
+  eq(languageChips(few),["All","CN","HK","KR","JP","EN","Other"],
+     "below threshold stays Other");
+  eq(songLanguageChip({language:"Tagalog"},["Tagalog"]),"Tagalog");
+  eq(songLanguageChip({language:"Thai"},["Tagalog"]),"Other");
+  // Open player: autoplay queued, idle only empty+not playing
+  eq(openPlayerPlan(null,2),{idle:false,autoplay:true});
+  eq(openPlayerPlan(null,0),{idle:true,autoplay:false});
+  eq(openPlayerPlan("x",0),{idle:false,autoplay:false});
+  assert.ok(html.includes("openPlayerPlan(currentId, queue.length).autoplay) playNext()"),
+            "open player auto-plays queue"); n++;
+  assert.ok(html.includes("els.push(bar)"),
+            "open player bar in tab focus scope (D-pad Down reaches it)"); n++;
+  assert.ok(!html.includes("el.offsetParent !== null"),
+            "fixed bar not excluded by offsetParent"); n++;
+}
+console.log("1.64 tests ok, " + n + " assertions total");
