@@ -54,10 +54,12 @@ main{display:grid;grid-template-columns:210px 1fr 320px;gap:14px;padding:14px;al
 .empty{color:var(--muted);padding:24px;text-align:center;border:1px dashed var(--line);border-radius:14px}
 #status{color:var(--muted);font-size:.9rem;margin-top:8px;min-height:1.2em}
 /* Player */
-#player{position:fixed;inset:0;background:#000;z-index:50;display:none}
+#player{position:fixed;inset:0;background:#000;z-index:50;display:none;overflow:hidden}
 #player.open{display:block}
 #media{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
-#playerShade{position:absolute;inset:0;background:linear-gradient(transparent 22%,rgba(0,0,0,.55) 55%,rgba(0,0,0,.94));pointer-events:none}
+/* 1.63: full-screen shade softened (was .94 at bottom, doubled
+   with the lyric scrim into a near-black band). Smooth only. */
+#playerShade{position:absolute;inset:0;background:linear-gradient(transparent 30%,rgba(0,0,0,.26) 62%,rgba(0,0,0,.6));pointer-events:none}
 #qrBox{position:absolute;top:16px;right:16px;z-index:5;background:#fff;color:#000;border-radius:14px;padding:10px;text-align:center;max-width:190px}
 #qrBox img{width:150px;height:150px;display:block}
 #qrBox .qr-url{display:none}
@@ -72,9 +74,16 @@ main{display:grid;grid-template-columns:210px 1fr 320px;gap:14px;padding:14px;al
 #nowPlaying b{font-size:1.3rem;display:block}
 #nowPlaying span{color:#ddd}
 #lyricsBox{position:absolute;left:2vw;right:2vw;bottom:104px;height:300px;z-index:4;pointer-events:auto;touch-action:none;cursor:grab;text-shadow:0 2px 10px #000,0 0 24px #000}
-/* 1.51 contrast: dark scrim behind both lyric rows so white
-   unsung text reads over any video (Cameron: too dark). */
-#lyricsBox::before{content:"";position:absolute;left:-2vw;right:-2vw;bottom:-46px;height:calc(100% + 46px);z-index:-1;pointer-events:none;background:linear-gradient(transparent,rgba(0,0,0,.62) 34%,rgba(0,0,0,.86))}
+/* 1.51 contrast scrim, 1.63 full-bleed (Cameron photo 31 Dec:
+   visible black rectangle inset from the edges, video lost
+   inside it). Lyric box position/bounds unchanged, so lyrics
+   still clear the bottom bar; the gradient itself now reaches
+   the left edge, right edge and bottom of the screen (behind
+   the bar, z-index:-1), starts transparent well above the top
+   lyric row, and softens toward the side edges/corners via
+   mask. No hard rectangle edge anywhere. Bottom offset must
+   match the #lyricsBox bottom clamp in the TV polish block. */
+#lyricsBox::before{content:"";position:absolute;left:50%;width:100vw;transform:translateX(-50%);bottom:calc(-1 * clamp(118px,15vh,168px));height:calc(100% + clamp(118px,15vh,168px) + 18vh);z-index:-1;pointer-events:none;background:linear-gradient(transparent,rgba(0,0,0,.16) 32%,rgba(0,0,0,.5) 60%,rgba(0,0,0,.78));-webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,.55),#000 12%,#000 88%,rgba(0,0,0,.55));mask-image:linear-gradient(90deg,rgba(0,0,0,.55),#000 12%,#000 88%,rgba(0,0,0,.55))}
 #curRoman,#nextRoman{display:none}
 /* 1.50: current, next and previous lines are EXACTLY the same size
    (Cameron: no smaller preview line, no size change). Left slot sits
@@ -191,7 +200,6 @@ input[type=range]{accent-color:var(--orange);padding:0;border:none;background:tr
 .browse-tile.active small{color:#4a2700}
 #artistGrid{margin-top:10px}
 .artist-tile{min-height:64px}
-#folderList{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .folder-btn{border:1px solid var(--line);background:var(--panel2);min-height:56px;font-weight:700}
 .folder-btn.active{box-shadow:0 0 14px rgba(255,122,0,.5)}
 .song{border-radius:18px}
@@ -288,7 +296,6 @@ input,select,textarea{border-radius:14px;padding:12px 14px;
 .tile-orange{background:linear-gradient(150deg,#fb923c,#ea580c 58%,#7c2d12)}
 .tile-pink{background:linear-gradient(150deg,#f472b6,#db2777 58%,#831843)}
 .artist-tile{min-height:0}
-#folderList{gap:10px}
 .folder-btn{position:relative;overflow:hidden;border:0;color:#fff;
   border-radius:16px;padding:14px;text-align:right;min-height:76px;
   box-shadow:0 10px 24px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.3)}
@@ -392,9 +399,7 @@ header h1{font-size:1.25rem}
 .tab-panel{display:none}
 .tab-panel.open{display:block}
 #libraryPanel .library-tools{display:flex;flex-wrap:wrap;gap:14px;align-items:end;margin-bottom:14px}
-#folderList{display:flex;flex-wrap:wrap;gap:10px}
 .folder-btn{width:auto;min-width:132px}
-body[data-tab="search"] #folderList,body[data-tab="search"] #sortWrap,body[data-tab="artists"] #folderList{display:none}
 #search{width:100%;font-size:1.35rem;padding:16px 18px;border-radius:16px}
 .lang-chips{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
 .lang-chip{border:2px solid var(--line);border-radius:999px;padding:12px 22px;font-weight:900;font-size:1.1rem;color:#fff;background:rgba(255,255,255,.04)}
@@ -426,19 +431,27 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
   background-size:cover;background-position:center;color:#fff}
 .song-card .card-shade{position:absolute;inset:0;
   background:linear-gradient(180deg,rgba(0,0,0,.08) 30%,rgba(0,0,0,.82) 88%)}
-.song-card .card-text{position:absolute;left:16px;right:16px;bottom:64px;z-index:1}
+.song-card .card-text{position:absolute;left:16px;right:16px;bottom:18px;z-index:1}
+.song-card{cursor:pointer;outline:none;transition:transform .16s,box-shadow .16s}
+.song-card:focus,.song-card:focus-visible{box-shadow:0 0 0 4px #fff,0 0 0 8px var(--orange),0 18px 40px rgba(0,0,0,.55);transform:scale(1.02);z-index:3}
+.song-card .card-add-strip{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:14px;background:var(--orange);color:#140a00;font-weight:900;font-size:1.1rem;text-align:center;transform:translateY(105%);transition:transform .22s ease}
+.song-card:hover .card-add-strip,.song-card:focus .card-add-strip,.song-card:focus-within .card-add-strip{transform:translateY(0)}
+.song-card .card-edit-strip{position:absolute;left:0;right:0;top:0;z-index:3;width:100%;padding:14px;border:0;background:rgba(10,8,6,.92);color:#fff;font-weight:900;font-size:1.1rem;text-align:center;transform:translateY(-105%);transition:transform .22s ease;cursor:pointer}
+.song-card.edit-ready .card-edit-strip,.song-card .card-edit-strip:focus{transform:translateY(0)}
+.song-card .card-edit-strip:focus{box-shadow:inset 0 0 0 4px var(--orange)}
+#openPlayerBar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:45;display:none;font-size:1.2rem;padding:16px 34px;border-radius:999px;box-shadow:0 14px 36px rgba(0,0,0,.55)}
+#openPlayerBar.show{display:inline-flex}
+#returnPlayerBtn,#tabPlayerBtn{display:none!important}
+.queue-item{position:relative;outline:none;border-radius:14px;transition:transform .18s,background .18s}
+.queue-item:focus,.queue-item:focus-visible{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--orange)}
+.queue-item.picked-up{transform:translateX(28px);background:rgba(255,122,0,.22);box-shadow:0 0 0 3px var(--orange)}
+.queue-item .q-drag{cursor:grab;touch-action:none;padding:10px 6px;color:var(--muted);font-size:1.3rem;letter-spacing:-2px;user-select:none;-webkit-user-select:none}
+.queue-item.dragging{opacity:.75;z-index:5}
+.lang-chips-slot .lang-chips{margin:0 0 14px}
 .song-card h3{margin:0;font-size:1.25rem;font-weight:900;line-height:1.15;
   text-shadow:0 2px 10px rgba(0,0,0,.7);overflow-wrap:anywhere}
 .song-card .artist{color:rgba(255,255,255,.92);font-weight:700;margin-top:2px;
   text-shadow:0 1px 8px rgba(0,0,0,.7);overflow-wrap:anywhere}
-.song-card .card-btn{position:absolute;bottom:12px;z-index:2;width:52px;height:52px;
-  border-radius:50%;display:flex;align-items:center;justify-content:center;
-  background:rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.65);color:#fff;
-  backdrop-filter:blur(3px)}
-.song-card .card-btn svg{width:26px;height:26px;fill:none;stroke:currentColor;
-  stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.song-card .card-queue{left:12px;background:var(--orange);border-color:var(--orange2);color:#140a00}
-.song-card .card-edit{right:12px}
 .song-card .card-lang{position:absolute;top:12px;right:12px;z-index:1;font-size:.78rem;
   font-weight:900;letter-spacing:.06em;background:rgba(0,0,0,.5);border-radius:999px;
   padding:4px 10px}
@@ -453,11 +466,22 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
 #biliFrame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;display:none}
 #biliFrame.show{display:block}
 .song-settings-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.trim-box{margin-top:16px}
+.trim-box h3{margin:0 0 8px;color:var(--orange2);text-transform:uppercase;letter-spacing:.1em;font-size:.9rem}
+#trimTimeline{position:relative;height:54px;border-radius:14px;background:rgba(255,255,255,.08);border:2px solid var(--line);outline:none;touch-action:none}
+#trimTimeline:focus{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--orange)}
+#trimRegion{position:absolute;top:0;bottom:0;background:rgba(255,122,0,.35);border-left:3px solid var(--orange);border-right:3px solid var(--orange2)}
+.trim-flag{position:absolute;top:50%;transform:translate(-50%,-50%);z-index:2;border:0;border-radius:999px;padding:8px 12px;font-weight:900;background:var(--orange);color:#140a00;cursor:grab;touch-action:none}
+.trim-flag.end{background:#fff}
+.trim-flag.active{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--orange)}
+.trim-fields{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;align-items:end}
+.trim-fields label{display:flex;flex-direction:column;gap:4px;font-weight:700}
+.trim-fields input{width:110px}
 </style>
 </head>
 <body>
 <header>
-  <h1>FREYA <span>KTV</span> <small style="color:var(--muted);font-size:.95rem">v1.59</small></h1>
+  <h1>FREYA <span>KTV</span> <small style="color:var(--muted);font-size:.95rem">v1.63</small></h1>
   <button class="btn" id="checkUpdateBtn" type="button">Check for updates</button>
   <span id="updateStatus" role="status" style="color:var(--muted)"></span>
   <span id="updateAction"></span>
@@ -481,16 +505,17 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
     <button class="btn" id="tabPlayerBtn" type="button" aria-label="Return to player">&#9654; Player</button>
   </div>
   <div id="tabBody">
-    <section class="tab-panel" data-tab-panel="all"><div class="library-slot"></div></section>
-    <section class="tab-panel" data-tab-panel="recent"><div class="library-slot"></div></section>
+    <section class="tab-panel" data-tab-panel="all"><div class="lang-chips-slot"></div><div class="library-slot"></div></section>
+    <section class="tab-panel" data-tab-panel="recent"><div class="lang-chips-slot"></div><div class="library-slot"></div></section>
     <section class="tab-panel" data-tab-panel="artists">
-      <div class="lang-chips" id="artistLangChips" aria-label="Artist language"></div>
+      <div class="lang-chips-slot"></div>
       <div id="artistGrid"></div>
       <div class="library-slot"></div>
     </section>
     <section class="tab-panel" data-tab-panel="search">
       <div class="search-wrap"><input id="search" type="search" placeholder="Search songs" aria-label="Search songs" autocomplete="off">
       <select id="searchSource" aria-label="Search source"><option value="youtube">YouTube</option><option value="bilibili">Bilibili</option></select></div>
+      <div class="lang-chips-slot" style="margin-top:14px"></div>
       <h3>Library</h3>
       <div class="library-slot"></div>
       <h3 id="searchSourceTitle">YouTube</h3>
@@ -569,6 +594,8 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
   </div>
 </div>
 
+<div class="lang-chips" id="langChips" aria-label="Language" style="display:none"></div>
+<button class="btn" id="openPlayerBar" type="button">Open player</button>
 <!-- Shared library: moved into the open tab (All / Recent / Artists / Search) -->
 <div id="libraryPanel" style="display:none">
   <div class="library-tools">
@@ -581,7 +608,6 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
         <option value="language">Language</option>
       </select>
     </label>
-    <div id="folderList" aria-label="Folders"></div>
   </div>
   <div id="songList"></div>
 </div>
@@ -779,6 +805,19 @@ body.tv-mode .home-tile .tile-label{font-size:2.3rem}
       </select></label>
       <label>Video link (picture only)<input id="editYtLink" type="text" autocomplete="off" placeholder="YouTube or Bilibili link, or leave blank"></label>
       <label>Video offset seconds<input id="editYtOffset" type="number" step="0.5" autocomplete="off"></label>
+    </div>
+    <div class="trim-box">
+      <h3>Trim</h3>
+      <div id="trimTimeline" tabindex="0" aria-label="Trim timeline">
+        <div id="trimRegion"></div>
+        <button type="button" class="trim-flag" id="trimStartFlag">Start</button>
+        <button type="button" class="trim-flag end" id="trimEndFlag">End</button>
+      </div>
+      <div class="trim-fields">
+        <label>Start seconds<input id="trimStartInput" type="number" min="0" step="1" autocomplete="off"></label>
+        <label>End seconds<input id="trimEndInput" type="number" min="0" step="1" autocomplete="off"></label>
+        <button class="ghost" id="trimClear" type="button">Clear trim</button>
+      </div>
     </div>
     <div class="song-settings-actions">
       <button class="ghost" id="editFetchLyrics" type="button">Fetch lyrics</button>
@@ -1604,11 +1643,17 @@ function ktvLineState(lines, t){
   const idx = lyricsIndexAt(lines, t);
   if(idx < 0){
     const first = lines[0];
-    if(first.time - t <= 4 && first.time >= 1.5)
+    /* First line ALWAYS gets its countdown preview, even when it
+       starts almost immediately (Bohemian Rhapsody 1.33s, 1.60):
+       the old first.time>=1.5 gate meant line 1 and the line-2
+       preview popped in together at 1.33s, line 2 sitting ABOVE
+       line 1, so it read as if line 2 was first. */
+    if(first.time - t <= 4)
       return { mode:"countdown", curIdx:0, nextIdx:-1, prevIdx:-1,
                curSide:side(0), cueIdx:0,
                cueProgress:Math.min(1, Math.max(0,
-                 1 - (first.time - t) / Math.min(4, first.time))) };
+                 1 - (first.time - t) /
+                   Math.max(0.5, Math.min(4, first.time)))) };
     return blank;
   }
   const line = lines[idx], next = lines[idx+1] || null;
@@ -1625,8 +1670,11 @@ function ktvLineState(lines, t){
     return blank; // instrumental: no lyrics on screen
   }
   const prevIdx = idx > 0 && t - line.time < 1.4 ? idx - 1 : -1;
-  const nextIdx = next && prevIdx < 0 && next.time - line.time < 12
-    ? idx + 1 : -1;
+  /* Next preview waits 1.4s into EVERY line, first included
+     (1.60): idx 0 has no previous line to linger, so the preview
+     used to appear instantly above line 1. */
+  const nextIdx = next && prevIdx < 0 && t - line.time >= 1.4 &&
+    next.time - line.time < 12 ? idx + 1 : -1;
   /* Countdown runs SIMULTANEOUSLY with the current line's sweep
      (Cameron 29 Dec): cue appearing must never finish/jump the
      highlight. Cue shows in the last 4s before the next line while
@@ -1798,6 +1846,13 @@ const ARTIST_LANG_CHIPS = ["All","CN","HK","KR","JP","EN","Other"];
 /* Artist boxes grouped/filtered by language code: an artist shows
    under a code if any of their songs is that language; counts are
    for that language only. */
+/* Strict language filter (1.60): a chip shows ONLY that language.
+   No songs in it = empty list, never a fallback to everything. */
+function filterSongsByLanguage(songList, code){
+  if(!code || code === "All") return [...(songList || [])];
+  return (songList || []).filter(s =>
+    artistLanguageCode(s && s.language) === code);
+}
 function artistsForLanguage(songList, code){
   const map = new Map();
   for(const s of songList || []){
@@ -2002,9 +2057,67 @@ function romanForLine(line, songLanguage, roman, fetchedSyllables){
   return { source:"generated", lang,
            syllables: units.map(u => u.roman || "") };
 }
-/* Song card plan (1.59): clean tile like home, background image
-   where possible, title/artist only, + bottom-left, pen
-   bottom-right, NO Play now anywhere. */
+/* Song card plan (1.60): picture/text only, no + or pen buttons.
+   Focus/hover slides up "Add to queue"; after 0.5s an "Edit"
+   strip slides down (Up reaches it). NO Play now anywhere. */
+function cardEditReady(focusedAtMs, nowMs){
+  return focusedAtMs > 0 && nowMs - focusedAtMs >= 500;
+}
+function cardUpAction(editReady, editFocused){
+  if(editFocused) return "card-above";
+  return editReady ? "edit" : "card-above";
+}
+function queueMove(queueIds, from, to){
+  const out = [...(queueIds || [])];
+  if(from < 0 || from >= out.length) return out;
+  const dest = Math.max(0, Math.min(out.length - 1, to));
+  const [item] = out.splice(from, 1);
+  out.splice(dest, 0, item);
+  return out;
+}
+function playerBarVisible(currentId, queueLength, playerOpen){
+  return !playerOpen && (!!currentId || queueLength > 0);
+}
+/* Per-song trim (1.61): song inside a long video. Start/end are
+   seconds into the source; lyrics are relative to trim start. */
+function normalizeTrim(start, end, duration){
+  const dur = duration > 0 ? duration : 0;
+  let st = Math.max(0, Number(start) || 0);
+  let en = Number(end) || 0;
+  if(dur){ st = Math.min(st, Math.max(0, dur - 1));
+           if(en) en = Math.min(en, dur); }
+  if(en && en <= st) en = dur ? Math.min(dur, st + 1) : st + 1;
+  if(!st && (!en || (dur && en >= dur))) return { start:0, end:0 };
+  return { start:Math.round(st*10)/10, end:Math.round(en*10)/10 };
+}
+function trimRange(song, duration){
+  const dur = duration > 0 ? duration : ((song && song.duration) || 0);
+  const n = normalizeTrim(song && song.trimStart, song && song.trimEnd, dur);
+  const end = n.end || dur || 0;
+  return { start:n.start, end, duration:dur,
+           length:end > n.start ? end - n.start : 0,
+           active:!!(n.start || n.end) };
+}
+function trimClampTime(song, t, duration){
+  const r = trimRange(song, duration);
+  let out = Math.max(r.start, Number(t) || 0);
+  if(r.end) out = Math.min(out, Math.max(r.start, r.end - 0.25));
+  return out;
+}
+function trimEnded(song, t, duration){
+  const r = trimRange(song, duration);
+  return !!(r.active && r.end && t >= r.end - 0.3);
+}
+/* Removing the currently playing song (1.62): advance to the
+   next queued song, or stop cleanly to idle when queue is empty. */
+function removeCurrentPlan(queueIds){
+  return (queueIds && queueIds.length)
+    ? { action:"advance", nextId:queueIds[0] }
+    : { action:"idle", nextId:null };
+}
+function trimLyricTime(song, t, duration){
+  return (Number(t) || 0) - trimRange(song, duration).start;
+}
 function songCardPlan(song){
   const ytId = song && song.source === "youtube" ? song.youtubeId
     : pairedYtId(song);
@@ -2014,8 +2127,7 @@ function songCardPlan(song){
     (ytId ? ytThumb(ytId) : "") ||
     (song && song.thumbnail) || "";
   return { image, gradient: tileTheme(song && song.language, 0),
-           buttons:["queue","edit"], playNow:false,
-           queueCorner:"bottom-left", editCorner:"bottom-right",
+           buttons:[], playNow:false, strips:["add","edit"],
            title:(song && song.title) || "", artist:(song && song.artist) || "" };
 }
 /* Highlight modes (1.59): "word" = character sweep following
@@ -2390,7 +2502,8 @@ function syncCompanion(){
     const cur = byId(currentId);
     bridge()?.setStatus?.(JSON.stringify(companionStatus(
       cur, queue.map(id => byId(id)), !!(cur && isPlayingNow()),
-      cur ? currentTimeSec() : 0, cur ? currentDurationSec() : 0)));
+      cur ? Math.max(0, trimLyricTime(cur, currentTimeSec(), rawDurationSec())) : 0,
+      cur ? currentDurationSec() : 0)));
   } catch(e){}
 }
 setInterval(syncCompanion, 2000);
@@ -2541,6 +2654,19 @@ function resumeWaiting(songId){
   refreshStemUi(); refreshVocalsBtn?.(); applyVocal?.();
   enforceMediaRouting();
 }
+/* Safety net: if a "ready" callback is missed, or the download never started,
+   the current streaming song still gets its saved audio. */
+let audioRetryAt = 0;
+setInterval(() => {
+  const song = byId(currentId);
+  if(!song || !isYt(song) || playingLocal) return;
+  const v = videoStatus(song.youtubeId);
+  if(v.state === "ready"){ resumeWaiting(song.id); refreshVocalsBtn(); return; }
+  if(["none","error"].includes(v.state) && Date.now() - audioRetryAt > 20000){
+    audioRetryAt = Date.now(); startDownload(song, 0);
+  }
+  refreshVocalsBtn();
+}, 3000);
 let dlRenderTimer = null;
 window.__ktvVideoProgress = info => {
   const before = videoStates[info.videoId];
@@ -2549,6 +2675,7 @@ window.__ktvVideoProgress = info => {
   if(song) publish(song.id, { download: { state: info.state, percent: info.percent } });
   if(info.state === "error") toast("Download failed: " + info.message);
   if(song && info.state === "ready") resumeWaiting(song.id);
+  if(song && song.id === currentId) refreshVocalsBtn();
   else if(info.state === "ready" && info.message) toast(info.message);
   if($("downloadsModal").classList.contains("open") && info.state !== "downloading") showDownloadSettings();
   // Percent ticks often; redraw at most once a second so taps are not swallowed.
@@ -2893,10 +3020,8 @@ function folders(){
 function visibleSongs(){
   const q = navState.tab === "search"
     ? $("search").value.trim().toLowerCase() : "";
-  let list = songs.filter(s => {
+  let list = filterSongsByLanguage(songs, artistLang).filter(s => {
     if(currentFolder === "Recent" && !s.lastPlayed) return false;
-    if(currentFolder !== "All" && currentFolder !== "Recent" &&
-       s.language !== currentFolder && s.folder !== currentFolder) return false;
     if(artistFilter && (s.artist||"") !== artistFilter) return false;
     if(q && !(s.title+" "+s.artist+" "+s.language).toLowerCase().includes(q)) return false;
     return true;
@@ -2911,15 +3036,18 @@ function visibleSongs(){
   }[sort];
   return list.sort(by);
 }
+/* Language chips at the top of every song list (1.60): one shared
+   chip row moved into the open tab. No language folder tiles. */
 function renderFolders(){
-  $("folderList").innerHTML = folders().map((f,i) =>
-    '<button type="button" class="folder-btn tile-' + tileTheme(f.name,i) +
-    (f.name===currentFolder?" active":"") +
-    '" data-folder="' + esc(f.name) + '"><span class="tile-icon">' + ICONS.folder +
-    '</span><span class="tile-label">' + esc(f.label || f.name) + "</span><small>" + f.count + "</small></button>"
-  ).join("");
-  for(const b of $("folderList").querySelectorAll("[data-folder]"))
-    b.onclick = () => { currentFolder = b.dataset.folder; artistFilter=""; showArtists=false; renderAll(); };
+  const chips = $("langChips"); if(!chips) return;
+  chips.innerHTML = ARTIST_LANG_CHIPS.map(c =>
+    '<button type="button" class="lang-chip' +
+    (artistLang === c ? " active" : "") + '" data-lang-chip="' +
+    c + '">' + c + "</button>").join("");
+  for(const b of chips.querySelectorAll("[data-lang-chip]"))
+    b.onclick = () => { artistLang = b.dataset.langChip;
+      artistFilter = ""; renderFolders(); renderArtists();
+      renderSongs(); renderYtResults(); };
 }
 function stemTag(s){
   if(isOnlineSong(s)) return "";
@@ -2930,6 +3058,68 @@ function stemTag(s){
     return '<span class="tag dim">Separating ' + st.split(":")[1] + '%</span>';
   return "";
 }
+/* Card interaction (1.60): tap/click/Enter = add to queue.
+   Hover/focus slides up "Add to queue"; after 0.5s "Edit" slides
+   down at the top (Up focuses it, Enter opens song settings,
+   Down returns). Quick Up/Down scrolling never waits for Edit.
+   Touch edit: long-press the card, or tap the Edit strip. */
+function bindSongCards(container, onQueue, onEdit){
+  for(const card of container.querySelectorAll(".song-card")){
+    const key = card.dataset.cardKey;
+    let timer = 0, pressTimer = 0, pressXY = null, longPressed = false;
+    const arm = () => {
+      if(!onEdit) return;
+      card.dataset.focusedAt = Date.now();
+      clearTimeout(timer);
+      timer = setTimeout(() => card.classList.add("edit-ready"), 500);
+    };
+    const disarm = () => { clearTimeout(timer);
+      card.classList.remove("edit-ready"); delete card.dataset.focusedAt; };
+    card.addEventListener("mouseenter", arm);
+    card.addEventListener("mouseleave", disarm);
+    card.addEventListener("focusin", arm);
+    card.addEventListener("focusout", e => {
+      if(!card.contains(e.relatedTarget)) disarm(); });
+    card.addEventListener("pointerdown", e => {
+      if(!onEdit || e.target.closest(".card-edit-strip")) return;
+      pressXY = [e.clientX, e.clientY]; longPressed = false;
+      clearTimeout(pressTimer);
+      pressTimer = setTimeout(() => { longPressed = true;
+        onEdit(key); }, 550);
+    });
+    card.addEventListener("pointermove", e => {
+      if(pressXY && Math.hypot(e.clientX-pressXY[0],
+          e.clientY-pressXY[1]) > 12) clearTimeout(pressTimer);
+    });
+    for(const ev of ["pointerup","pointercancel","pointerleave"])
+      card.addEventListener(ev, () => clearTimeout(pressTimer));
+    card.addEventListener("contextmenu", e => e.preventDefault());
+    card.addEventListener("click", e => {
+      if(longPressed){ longPressed = false; return; }
+      if(e.target.closest(".card-edit-strip")){ if(onEdit) onEdit(key); return; }
+      onQueue(key);
+    });
+    card.addEventListener("keydown", e => {
+      if(e.target.closest(".card-edit-strip")) return;
+      if(e.key === "Enter" || e.key === " "){
+        e.preventDefault(); onQueue(key); }
+    });
+  }
+}
+function songCardHtml(s){
+  const card = songCardPlan(s);
+  const bg = card.image
+    ? "background-image:url('" + esc(card.image) + "')" : "";
+  return '<article class="song-card tile-' + card.gradient +
+  '" tabindex="0" role="button" data-card-key="' + s.id +
+  '" aria-label="Add to queue: ' + esc(s.title) + '" style="' + bg +
+  '"><div class="card-shade"></div>' +
+  '<span class="card-lang">' + esc(artistLanguageCode(s.language)) + '</span>' +
+  '<button type="button" class="card-edit-strip" tabindex="-1">Edit</button>' +
+  '<div class="card-text"><h3>' + esc(s.title) + '</h3>' +
+  '<div class="artist">' + esc(s.artist || "") + '</div></div>' +
+  '<div class="card-add-strip">Add to queue</div></article>';
+}
 function renderSongs(){
   const list = visibleSongs();
   if(!list.length){
@@ -2937,24 +3127,10 @@ function renderSongs(){
       (songs.length ? "No songs match." : "No songs yet. Import songs or a folder to start.") + "</div>";
     return;
   }
-  $("songList").innerHTML = list.map(s => {
-    const card = songCardPlan(s);
-    const bg = card.image
-      ? "background-image:url('" + esc(card.image) + "')"
-      : "";
-    return '<article class="song-card tile-' + card.gradient +
-    '" style="' + bg + '"><div class="card-shade"></div>' +
-    '<span class="card-lang">' + esc(artistLanguageCode(s.language)) + '</span>' +
-    '<div class="card-text"><h3>' + esc(s.title) + '</h3>' +
-    '<div class="artist">' + esc(s.artist || "") + '</div></div>' +
-    '<button type="button" class="card-btn card-queue" data-act="queue" data-id="' + s.id +
-    '" aria-label="Add to queue" title="Add to queue">' + ICONS.plus + '</button>' +
-    '<button type="button" class="card-btn card-edit" data-act="edit" data-id="' + s.id +
-    '" aria-label="Song settings" title="Song settings">' + ICONS.edit + '</button>' +
-    '</article>';
-  }).join("");
-  for(const b of $("songList").querySelectorAll("[data-act]"))
-    b.onclick = () => songAction(b.dataset.act, b.dataset.id);
+  $("songList").innerHTML = list.map(songCardHtml).join("");
+  bindSongCards($("songList"),
+    id => songAction("queue", id),
+    id => songAction("edit", id));
 }
 function byId(id){ return songs.find(s=>s.id===id); }
 async function songAction(act, id){
@@ -3024,54 +3200,128 @@ function ensureQueueSeparation(){
   } finally { ensuringQueueSep = false; }
 }
 function updateReturnButtons(){
-  const cur = byId(currentId);
-  for(const id of ["returnPlayerBtn","tabPlayerBtn"]){
-    const b = $(id); if(!b) continue;
-    b.classList.toggle("show", !!cur);
-    if(cur) b.innerHTML = ICONS.play + "<span>Player</span>";
-  }
+  const bar = $("openPlayerBar"); if(!bar) return;
+  bar.classList.toggle("show", playerBarVisible(currentId,
+    queue.length, $("player").classList.contains("open")));
+}
+function removeCurrentSong(){
+  if(!currentId) return;
+  const plan = removeCurrentPlan(queue);
+  stopStemNodes(); stopCentreNodes(); centreBuffer = null;
+  stemBuffers = null; stemConfirmed = false;
+  media.pause(); stopYt(); stopBili();
+  pickedQueueIdx = -1;
+  if(plan.action === "advance") playNext();
+  else { queue = []; saveQueue(); playNext(); }
+  renderQueue();
 }
 function renderQueueNow(){
   const el = $("queueNow"); if(!el) return;
   const { now } = queueNowPlaying(byId(currentId),
     queue.map(id => byId(id)));
   el.innerHTML = '<div class="now-label">CURRENTLY PLAYING</div>' +
-    (now ? "<b>" + esc(now.title) + "</b><span>" +
-           esc(now.artist || "") + "</span>"
+    (now ? '<div class="queue-item" tabindex="0" data-current="1">' +
+      '<div class="qtext"><b>' + esc(now.title) + '</b><span>' +
+      esc(now.artist || "") + '</span></div>' +
+      '<button type="button" class="icon-btn q-action" data-qcurrent="edit" tabindex="-1" aria-label="Song settings">' + ICONS.edit + '</button>' +
+      '<button type="button" class="icon-btn q-action" data-qcurrent="remove" tabindex="-1" aria-label="Remove from queue">' + ICONS.remove + '</button></div>'
          : "<b>Nothing playing</b>");
+  for(const b of el.querySelectorAll("[data-qcurrent]"))
+    b.onclick = () => {
+      if(b.dataset.qcurrent === "remove") removeCurrentSong();
+      else { const s = byId(currentId); if(s) openEditMeta(s); }
+    };
   updateReturnButtons();
+}
+let pickedQueueIdx = -1;
+function queueRowHtml(id, i){
+  const s = byId(id); if(!s) return "";
+  return '<div class="queue-item' +
+    (i === pickedQueueIdx ? " picked-up" : "") +
+    '" tabindex="0" data-qi="' + i + '">' +
+    '<span class="q-drag" data-qdrag="' + i + '" aria-hidden="true">\u2261</span>' +
+    '<div class="qtext"><b>' + (i+1) + ". " + esc(s.title) +
+    '</b><span>' + esc(s.artist || "") +
+    (streamLabel(s) ? " \u00b7 " + streamLabel(s) + (isYt(s) ? dlLabel(s) : "") : "") + '</span></div>' +
+    '<button type="button" class="icon-btn q-action" data-q="edit" data-i="'+i+'" tabindex="-1" aria-label="Song settings">'+ICONS.edit+'</button>' +
+    '<button type="button" class="icon-btn q-action" data-q="remove" data-i="'+i+'" tabindex="-1" aria-label="Remove from queue">'+ICONS.remove+'</button></div>';
+}
+function bindQueueRows(container){
+  if(!container) return;
+  for(const row of container.querySelectorAll(".queue-item[data-qi]")){
+    row.addEventListener("click", e => {
+      if(e.target.closest("button,[data-qdrag]")) return;
+      const i = Number(row.dataset.qi);
+      pickedQueueIdx = pickedQueueIdx === i ? -1 : i;
+      const inPlayer = !!row.closest("#playerQueueList");
+      renderQueue();
+      document.querySelector((inPlayer ? "#playerQueueList " : "#queueList ") +
+        '[data-qi="' + i + '"]')?.focus();
+    });
+    row.addEventListener("keydown", e => {
+      const i = Number(row.dataset.qi);
+      if(e.key === "Enter" || e.key === " "){
+        e.preventDefault();
+        pickedQueueIdx = pickedQueueIdx === i ? -1 : i;
+        renderQueue();
+        container.querySelector('[data-qi="' + i + '"]')?.focus();
+      }
+    });
+    const handle = row.querySelector("[data-qdrag]");
+    if(handle) handle.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      const startY = e.clientY, from = Number(row.dataset.qi);
+      const rowH = Math.max(40, row.offsetHeight);
+      row.classList.add("dragging");
+      handle.setPointerCapture?.(e.pointerId);
+      const move = ev => {
+        const steps = Math.round((ev.clientY - startY) / rowH);
+        row.style.transform = "translateY(" + (ev.clientY - startY) + "px)";
+        row.dataset.dropTo = Math.max(0,
+          Math.min(queue.length - 1, from + steps));
+      };
+      const up = () => {
+        handle.removeEventListener("pointermove", move);
+        handle.removeEventListener("pointerup", up);
+        handle.removeEventListener("pointercancel", up);
+        const to = Number(row.dataset.dropTo ?? from);
+        if(to !== from){ queue = queueMove(queue, from, to);
+          saveQueue(); }
+        pickedQueueIdx = -1; renderQueue();
+      };
+      handle.addEventListener("pointermove", move);
+      handle.addEventListener("pointerup", up);
+      handle.addEventListener("pointercancel", up);
+    });
+  }
+  for(const b of container.querySelectorAll("[data-q]"))
+    b.onclick = () => {
+      const i = Number(b.dataset.i);
+      if(b.dataset.q === "remove"){
+        queue.splice(i,1); pickedQueueIdx = -1;
+        saveQueue(); renderQueue();
+      } else if(b.dataset.q === "edit"){
+        const s = byId(queue[i]); if(s) openEditMeta(s);
+      }
+    };
 }
 function renderQueue(){
   refreshNextBanner(); syncCompanion(); renderQueueNow();
   queue = queue.filter(id => byId(id));
-  if(!queue.length){ $("queueList").innerHTML = '<div class="empty">Queue is empty.</div>'; renderPlayerQueue(); renderHome(); return; }
-  $("queueList").innerHTML = queue.map((id,i) => {
-    const s = byId(id);
-    return '<div class="queue-item"><div class="qtext"><b>' + (i+1) + ". " + esc(s.title) +
-      '</b><span>' + esc(s.artist || "") + (streamLabel(s) ? " \u00b7 " + streamLabel(s) + (isYt(s) ? dlLabel(s) : "") : "") + '</span></div>' +
-      '<button type="button" class="icon-btn" data-q="up" data-i="'+i+'" aria-label="Move up">'+ICONS.up+'</button>' +
-      '<button type="button" class="icon-btn" data-q="down" data-i="'+i+'" aria-label="Move down">'+ICONS.down+'</button>' +
-      '<button type="button" class="icon-btn" data-q="remove" data-i="'+i+'" aria-label="Remove from queue">'+ICONS.remove+'</button></div>';
-  }).join("");
-  for(const b of $("queueList").querySelectorAll("[data-q]"))
-    b.onclick = () => {
-      const i = Number(b.dataset.i);
-      if(b.dataset.q === "remove") queue.splice(i,1);
-      else if(b.dataset.q === "up" && i > 0) [queue[i-1],queue[i]] = [queue[i],queue[i-1]];
-      else if(b.dataset.q === "down" && i < queue.length-1) [queue[i+1],queue[i]] = [queue[i],queue[i+1]];
-      saveQueue(); renderQueue();
-    };
+  if(pickedQueueIdx >= queue.length) pickedQueueIdx = -1;
+  $("queueList").innerHTML = queue.length
+    ? queue.map(queueRowHtml).join("")
+    : '<div class="empty">Queue is empty.</div>';
+  bindQueueRows($("queueList"));
   renderPlayerQueue();
   renderHome();
   ensureQueueSeparation();
 }
 function renderPlayerQueue(){
   const el = $("playerQueueList"); if(!el) return;
-  el.innerHTML = queue.length ? queue.map((id,i) => {
-    const s = byId(id); if(!s) return "";
-    return '<div class="queue-item"><div class="qtext"><b>' + (i+1) + ". " + esc(s.title) +
-      '</b><span>' + esc(s.artist || "") + (streamLabel(s) ? " · " + streamLabel(s) + (isYt(s) ? dlLabel(s) : "") : "") + '</span></div></div>';
-  }).join("") : '<div class="empty">Queue is empty. Scan the QR code to add songs.</div>';
+  el.innerHTML = queue.length ? queue.map(queueRowHtml).join("")
+    : '<div class="empty">Queue is empty. Scan the QR code to add songs.</div>';
+  bindQueueRows(el);
 }
 function homeTileCount(tab){
   if(tab === "all") return songs.length + " songs";
@@ -3097,16 +3347,6 @@ function renderHome(){
   updateReturnButtons();
 }
 function renderArtists(){
-  const chips = $("artistLangChips");
-  if(chips){
-    chips.innerHTML = ARTIST_LANG_CHIPS.map(c =>
-      '<button type="button" class="lang-chip' +
-      (artistLang === c ? " active" : "") + '" data-lang-chip="' +
-      c + '">' + c + "</button>").join("");
-    for(const b of chips.querySelectorAll("[data-lang-chip]"))
-      b.onclick = () => { artistLang = b.dataset.langChip;
-        artistFilter = ""; renderArtists(); renderSongs(); };
-  }
   const ag = $("artistGrid"); if(!ag) return;
   const arts = artistsForLanguage(songs, artistLang).slice(0, 60);
   ag.innerHTML = (artistFilter
@@ -3122,7 +3362,7 @@ function renderArtists(){
       "</small></button>").join("");
   for(const b of ag.querySelectorAll("[data-artist]"))
     b.onclick = () => { artistFilter = b.dataset.artist;
-      currentFolder = "All"; renderAll();
+      renderAll();
       $("songList")?.scrollIntoView({ behavior:"smooth" }); };
 }
 function openTab(tab){
@@ -3137,6 +3377,11 @@ function openTab(tab){
   $("tabTitle").textContent = tile ? tile.label : tab;
   for(const panel of document.querySelectorAll("[data-tab-panel]"))
     panel.classList.toggle("open", panel.dataset.tabPanel === tab);
+  const chipSlot = document.querySelector(
+    '[data-tab-panel="' + tab + '"] .lang-chips-slot');
+  const chips = $("langChips");
+  if(chipSlot && chips){ chipSlot.appendChild(chips);
+    chips.style.display = ""; }
   const slot = document.querySelector(
     '[data-tab-panel="' + tab + '"] .library-slot');
   if(slot) slot.appendChild($("libraryPanel"));
@@ -3496,12 +3741,89 @@ function openEditMeta(song){
       : isYt(song) ? "https://youtu.be/" + song.youtubeId
       : isBili(song) ? "https://www.bilibili.com/video/" + song.bilibiliId : "";
   $("editYtOffset").value = song.pairedOffsetSec || 0;
+  editTrim = { start:song.trimStart || 0, end:song.trimEnd || 0,
+    duration:(song.id === currentId ? rawDurationSec() : 0) ||
+             song.duration || 0, stage:"start" };
+  renderTrimUi();
   $("editSeparate").textContent = isOnlineSong(song)
     ? "Separate vocals" : separateButtonText(song);
   $("editSeparate").style.display = isOnlineSong(song) ? "none" : "";
   $("editMetaModal").classList.add("open");
   $("editArtist").focus();
 }
+let editTrim = { start:0, end:0, duration:0, stage:"start" };
+function trimUiDuration(){
+  return Math.max(editTrim.duration || 0, editTrim.end || 0,
+                  (editTrim.start || 0) + 60, 60);
+}
+function renderTrimUi(){
+  const dur = trimUiDuration();
+  const n = normalizeTrim(editTrim.start, editTrim.end, editTrim.duration);
+  editTrim.start = n.start; editTrim.end = n.end;
+  const endShown = editTrim.end || dur;
+  $("trimRegion").style.left = (editTrim.start / dur * 100) + "%";
+  $("trimRegion").style.width =
+    Math.max(0, (endShown - editTrim.start) / dur * 100) + "%";
+  $("trimStartFlag").style.left = (editTrim.start / dur * 100) + "%";
+  $("trimEndFlag").style.left = (endShown / dur * 100) + "%";
+  $("trimStartFlag").classList.toggle("active", editTrim.stage === "start");
+  $("trimEndFlag").classList.toggle("active", editTrim.stage === "end");
+  $("trimStartInput").value = editTrim.start || 0;
+  $("trimEndInput").value = editTrim.end || 0;
+}
+function setTrimFlag(which, sec){
+  const dur = trimUiDuration();
+  if(which === "start")
+    editTrim.start = Math.max(0, Math.min(sec,
+      (editTrim.end || dur) - 1));
+  else
+    editTrim.end = Math.max(editTrim.start + 1, Math.min(sec, dur));
+  renderTrimUi();
+}
+function trimTimelineKey(e){
+  const step = e.shiftKey ? 10 : 1;
+  if(e.key === "ArrowLeft" || e.key === "ArrowRight"){
+    e.preventDefault();
+    const d = (e.key === "ArrowRight" ? step : -step);
+    if(editTrim.stage === "start")
+      setTrimFlag("start", editTrim.start + d);
+    else setTrimFlag("end", (editTrim.end || trimUiDuration()) + d);
+    return true;
+  }
+  if(e.key === "Enter"){
+    e.preventDefault();
+    if(editTrim.stage === "start"){ editTrim.stage = "end";
+      if(!editTrim.end) editTrim.end = trimUiDuration();
+      renderTrimUi(); }
+    else $("editMetaSave").focus();
+    return true;
+  }
+  return false;
+}
+$("trimTimeline").addEventListener("keydown", trimTimelineKey);
+$("trimStartFlag").onclick = () => { editTrim.stage = "start";
+  renderTrimUi(); $("trimTimeline").focus(); };
+$("trimEndFlag").onclick = () => { editTrim.stage = "end";
+  if(!editTrim.end) editTrim.end = trimUiDuration();
+  renderTrimUi(); $("trimTimeline").focus(); };
+$("trimClear").onclick = () => { editTrim.start = 0; editTrim.end = 0;
+  editTrim.stage = "start"; renderTrimUi(); };
+for(const [id, which] of [["trimStartInput","start"],["trimEndInput","end"]])
+  $(id).addEventListener("change", () => {
+    editTrim.stage = which; setTrimFlag(which, Number($(id).value) || 0);
+  });
+$("trimTimeline").addEventListener("pointerdown", e => {
+  const box = $("trimTimeline").getBoundingClientRect();
+  const flag = e.target.closest(".trim-flag");
+  if(flag) editTrim.stage = flag.id === "trimEndFlag" ? "end" : "start";
+  const move = ev => setTrimFlag(editTrim.stage,
+    (ev.clientX - box.left) / box.width * trimUiDuration());
+  move(e);
+  const up = () => { removeEventListener("pointermove", move);
+    removeEventListener("pointerup", up); };
+  addEventListener("pointermove", move);
+  addEventListener("pointerup", up);
+});
 async function saveEditMeta(searchLyrics){
   const s = byId(editMetaSongId); if(!s) return;
   const changed = applyMetaEdit(s, $("editArtist").value, $("editTitle").value);
@@ -3521,6 +3843,9 @@ async function saveEditMeta(searchLyrics){
     s.wordTimes = null; s.analysed = false;
   }
   if(changed) s.romanCache = null;
+  const trim = normalizeTrim(editTrim.start, editTrim.end,
+                             editTrim.duration || s.duration);
+  s.trimStart = trim.start; s.trimEnd = trim.end;
   await idbPut(s);
   $("editMetaModal").classList.remove("open");
   renderAll(); syncCatalogue();
@@ -3707,7 +4032,9 @@ function updateLyrics(force){
     }
     return;
   }
-  const t = currentTimeSec() * (song.lyricsScale || 1) + (song.lyricsOffset || 0)/1000;
+  const trimStart = trimRange(song, rawDurationSec()).start;
+  const t = trimLyricTime(song, currentTimeSec(), rawDurationSec()) *
+    (song.lyricsScale || 1) + (song.lyricsOffset || 0)/1000;
   const st = ktvLineState(lyricsLines, t);
   lastLineIdx = st.mode === "singing" ? st.curIdx
     : st.mode === "countdown" ? st.curIdx - 1 : lyricsIndexAt(lyricsLines, t);
@@ -3716,8 +4043,10 @@ function updateLyrics(force){
   // never equal-split guessing.
   const sweepIdx = st.mode === "singing" ? st.curIdx
     : (st.mode === "countdown" && st.prevIdx >= 0 ? st.prevIdx : -1);
-  const markers = (!isStreamSong(song) && sweepIdx >= 0 &&
+  const rawMarkers = (!isStreamSong(song) && sweepIdx >= 0 &&
                    song.wordTimes && song.wordTimes[sweepIdx]) || null;
+  const markers = rawMarkers
+    ? rawMarkers.map(m => m - trimStart) : null;
   const wordOk = !!(wordMode && markers && markers.length);
   const sweeping = sweepIdx >= 0;
   const sig = [st.mode, st.curIdx, st.nextIdx, st.prevIdx, sweeping,
@@ -3767,7 +4096,8 @@ function updateLyrics(force){
     const lineEnd = nextLine ? nextLine.time
       : (wordOk ? markers[markers.length-1] + 1 : lineStart + 4);
     const singCount = curEl.querySelectorAll('.w[data-sing="1"]').length;
-    const voiceEnd = (song.lineEnds && song.lineEnds[sweepIdx]) || lineEnd;
+    const voiceEnd = ((song.lineEnds && song.lineEnds[sweepIdx])
+      ? song.lineEnds[sweepIdx] - trimStart : 0) || lineEnd;
     const progress = highlightProgress(wordMode ? "word" : "line",
       wordOk ? markers : null, singCount, lineStart,
       Math.max(voiceEnd, lineStart + 0.2), t);
@@ -3979,13 +4309,16 @@ function openPlayer(){
   if(document.documentElement.requestFullscreen && !document.fullscreenElement)
     document.documentElement.requestFullscreen().catch(()=>{});
   refreshQr(); updateIdle(); showControls(); startLyricLoop();
+  updateReturnButtons();
 }
 function closePlayer(){
   $("player").classList.remove("open");
   try { bridge()?.setFullscreen?.(false); } catch(e){}
   if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+  updateReturnButtons();
 }
 $("openPlayerBtn").onclick = openPlayer;
+$("openPlayerBar").onclick = openPlayer;
 $("exitIdleBtn").onclick = closePlayer;
 /* Queue finished + idle QR showing: first song added starts playing. */
 function maybeAutoPlay(){
@@ -4095,6 +4428,8 @@ async function playSong(song){
       }
     }
     applyRate();
+    const ts = trimRange(song, song.duration).start;
+    if(ts) try { media.currentTime = ts; } catch(e){}
   }
   buildLyricsLines(song);
   try { if(!isStreamSong(song)) bridge()?.stemTouch?.(stemKeyFor(song)); } catch(e){}
@@ -4159,21 +4494,35 @@ media.addEventListener("volumechange", () => {
 media.addEventListener("ended", playNext);
 media.addEventListener("loadedmetadata", () => {
   const s = byId(currentId);
+  if(s && !isStreamSong(s)){
+    const ts = trimRange(s, media.duration).start;
+    if(ts && media.currentTime < ts - 0.5) media.currentTime = ts;
+  }
   if(s && !s.duration && isFinite(media.duration)){ s.duration = media.duration; idbPut(s).catch(()=>{}); }
   if(s) buildLyricsLines(s);
   if(s && playingLocal) maybeAutoIntroOffset(s, false);
 });
-media.addEventListener("timeupdate", () => updateLyrics(false));
+let trimEndedFor = null;
+media.addEventListener("timeupdate", () => {
+  const s = byId(currentId);
+  if(s && !isStreamSong(s) && !media.paused &&
+     trimEnded(s, media.currentTime, rawDurationSec()) &&
+     trimEndedFor !== s.id + ":" + media.currentTime.toFixed(0)){
+    trimEndedFor = s.id + ":" + media.currentTime.toFixed(0);
+    playNext(); return;
+  }
+  updateLyrics(false);
+});
 function seekBy(delta){
-  const song = byId(currentId); if(!song || waitingFor) return;
+  const song = byId(currentId); if(!song) return;
   if(isStream(song)){
-    const t = Math.max(0, currentTimeSec() + delta);
+    const t = trimClampTime(song, currentTimeSec() + delta, rawDurationSec());
     if(ytFallback){ ytTime = t; ytFallbackStart = Date.now(); }
     else ytCommand("seek", t);
   } else if(isBili(song)){
-    seekBili(Math.max(0, currentTimeSec() + delta));
+    seekBili(trimClampTime(song, currentTimeSec() + delta, rawDurationSec()));
   } else {
-    media.currentTime = Math.max(0, Math.min(media.duration || 1e9, media.currentTime + delta));
+    media.currentTime = trimClampTime(song, media.currentTime + delta, rawDurationSec());
   }
   updateLyrics(true); showControls();
 }
@@ -4283,6 +4632,7 @@ $("tapSyncBtn").onclick = async () => {
 let autoIntroBusy = false;
 async function maybeAutoIntroOffset(song, force){
   if(!song || !isYt(song) || !song.lyrics || autoIntroBusy) return;
+  if(trimRange(song, song.duration).active) return;
   if(!force && (song.autoIntroTried || song.lyricsOffset)) return;
   const mvDur = Math.round((song.id === currentId && currentDurationSec()) || song.duration || 0);
   if(mvDur < 60) return;
@@ -4342,7 +4692,7 @@ document.addEventListener("click", e => {
    disliked it in practice). Fine tune is ±0.1s in settings. */
 function seekToTime(sec){
   const song = byId(currentId); if(!song) return;
-  const t = Math.max(0, sec);
+  const t = trimClampTime(song, sec, rawDurationSec());
   if(isStream(song)){ ytTime = t; ytCommand("seek", t); }
   else if(isBili(song)) seekBili(t);
   else media.currentTime = t;
@@ -4385,9 +4735,9 @@ function seekToTime(sec){
     if(moved && box.dataset.targetLine !== undefined){
       const line = lyricsLines[Number(box.dataset.targetLine)];
       delete box.dataset.targetLine;
-      if(line) seekToTime(line.time - (song.lyricsOffset || 0) / 1000);
+      if(line) seekToTime(line.time + trimRange(song, rawDurationSec()).start - (song.lyricsOffset || 0) / 1000);
     } else if(!moved && tapLineIdx !== null && lyricsLines[tapLineIdx]){
-      seekToTime(lyricsLines[tapLineIdx].time - (song.lyricsOffset || 0) / 1000);
+      seekToTime(lyricsLines[tapLineIdx].time + trimRange(song, rawDurationSec()).start - (song.lyricsOffset || 0) / 1000);
     }
   };
   box.addEventListener("pointerup", finish);
@@ -5415,13 +5765,30 @@ function refreshVocalsBtn(){
   const box = $("barVocalBox"), song = byId(currentId);
   const usable = !!song && !isStreamSong(song);
   const on = vocalPercent > 0;
-  box.disabled = !usable;
+  // A YouTube song still waiting for its audio keeps the box tappable: the tap tells why.
+  box.disabled = !usable && !isYt(song);
+  box.classList.toggle("waiting", !usable && isYt(song));
+  box.title = !usable && isYt(song) ? audioWaitMessage(song) : "";
   $("barVocalDownBtn").disabled = !usable;
   $("barVocalUpBtn").disabled = !usable;
   box.classList.toggle("active", usable && on);
   box.setAttribute("aria-pressed", String(on));
 }
+/* Why vocal removal is not ready yet for a streaming YouTube song. */
+function audioWaitMessage(song){
+  const v = videoStatus(song.youtubeId);
+  if(v.state === "downloading") return "Saving the audio... " + (v.percent || 0) + "%. Vocal removal starts when it is saved.";
+  if(v.state === "queued") return "Audio download is queued. Vocal removal starts when it is saved.";
+  if(v.state === "error") return "Audio download failed. Trying again.";
+  return "Starting the audio download...";
+}
 $("barVocalBox").onclick = () => {
+  const cur = byId(currentId);
+  if(cur && isYt(cur) && isStreamSong(cur)){
+    toast(audioWaitMessage(cur));
+    if(["none","error"].includes(videoStatus(cur.youtubeId).state)) startDownload(cur, 0);
+    return;
+  }
   if(isStreamSong(byId(currentId)) || !currentId) return; // disabled state says it; no pop-up
   const next = micTogglePercent(vocalPercent, lastNonZeroVocal);
   lastNonZeroVocal = next.lastNonZero;
@@ -5477,10 +5844,17 @@ function currentTimeSec(){
   if(ytFallback && ytPlaying) return ytTime + (Date.now() - ytFallbackStart) / 1000;
   return ytTime;
 }
+function rawDurationSec(){
+  const s = byId(currentId);
+  if(isBili(s) && !biliPaired) return biliDuration || s.duration || 0;
+  return isStreamSong(s) ? (ytDuration || s.duration || 0)
+    : (media.duration || (s && s.duration) || 0);
+}
 function currentDurationSec(){
   const s = byId(currentId);
-  if(isBili(s)) return biliDuration || s.duration || 0;
-  return isStreamSong(s) ? (ytDuration || s.duration || 0) : (media.duration || 0);
+  const raw = rawDurationSec();
+  if(s && trimRange(s, raw).active) return trimRange(s, raw).length;
+  return raw;
 }
 function isPlayingNow(){
   const s = byId(currentId);
@@ -5740,17 +6114,24 @@ async function searchYouTube(query){
   return Promise.any(attempts);
 }
 function renderYtResults(){
-  $("ytResults").innerHTML = ytResults.map((r,i) =>
+  const el = $("ytResults"); if(!el) return;
+  const shown = ytResults.map((r,i) => ({ r, i })).filter(({r}) =>
+    artistLang === "All" ||
+    artistLanguageCode(detectSongLanguage(
+      { title:r.title, artist:r.channel }).language) === artistLang);
+  el.innerHTML = shown.length ? shown.map(({r,i}) =>
     '<article class="song-card tile-' + tileTheme("", i) +
-    '" style="' + (r.thumbnail ? "background-image:url('" + esc(r.thumbnail) + "')" : "") +
+    '" tabindex="0" role="button" data-card-key="' + i +
+    '" aria-label="Add to queue: ' + esc(r.title) + '" style="' +
+    (r.thumbnail ? "background-image:url('" + esc(r.thumbnail) + "')" : "") +
     '"><div class="card-shade"></div><div class="card-text"><h3>' + esc(r.title) +
     '</h3><div class="artist">' + esc(r.channel) +
     (r.duration ? " \u00b7 " + fmtTime(r.duration) : "") + '</div></div>' +
-    '<button type="button" class="card-btn card-queue" data-yt-queue="' + i +
-    '" aria-label="Add to queue" title="Add to queue">' + ICONS.plus + '</button></article>'
-  ).join("");
-  for(const b of $("ytResults").querySelectorAll("[data-yt-queue]"))
-    b.onclick = () => queueStreamResult(ytResults[Number(b.dataset.ytQueue)]);
+    '<div class="card-add-strip">Add to queue</div></article>'
+  ).join("") : (ytResults.length
+    ? '<div class="empty">No songs match.</div>' : "");
+  bindSongCards(el,
+    key => queueStreamResult(ytResults[Number(key)]), null);
 }
 /* Bilibili search: public web endpoint via the native bridge
    (browser UA + Referer; WebView fetch is CORS-blocked).
@@ -5855,9 +6236,10 @@ $("ytSaveKeyBtn").onclick = () => {
    MainActivity and served from assets) so YouTube gets the app ID as its
    Referer identity; a file:// or 127.0.0.1 origin gets error 153 /
    "This video is unavailable". On the web it is served alongside. */
-function ytEmbedUrl(videoId){
+function ytEmbedUrl(videoId, startSec){
   const base = bridge() ? "https://com.cameron.ktvhost" : location.origin;
-  return base + "/yt-embed.html?id=" + encodeURIComponent(videoId);
+  return base + "/yt-embed.html?id=" + encodeURIComponent(videoId) +
+    (startSec ? "&start=" + Math.floor(startSec) : "");
 }
 function ytCommand(cmd, value){
   const frame = $("ytFrame");
@@ -5865,12 +6247,13 @@ function ytCommand(cmd, value){
     frame.contentWindow.postMessage({ type:"ktv-yt-cmd", cmd, value }, "*");
 }
 function startYt(song){
-  ytTime = 0; ytDuration = song.duration || 0; ytPlaying = false; ytEndedFor = null;
+  ytTime = trimRange(song, song.duration).start;
+  ytDuration = song.duration || 0; ytPlaying = false; ytEndedFor = null;
   ytFallback = false; ytErrored = false; clearTimeout(ytErrorTimer);
   media.classList.add("hide");
   const frame = $("ytFrame");
   frame.classList.add("show");
-  frame.src = ytEmbedUrl(song.youtubeId);
+  frame.src = ytEmbedUrl(song.youtubeId, trimRange(song, song.duration).start);
   setIcon($("playPauseBtn"), "pause");
 }
 function stopYt(){
@@ -5939,7 +6322,8 @@ function startBili(song, paired){
   biliEndedFor = null;
   biliDuration = paired ? 0 : (song.duration || 0);
   const start = paired
-    ? pairedVideoTime(media.currentTime, song.pairedOffsetSec) : 0;
+    ? pairedVideoTime(media.currentTime, song.pairedOffsetSec)
+    : trimRange(song, song.duration).start;
   biliClock = { baseSec: start, startedAtMs: 0,
                 playing: paired ? !media.paused : true };
   loadBiliFrame(song, start, biliClock.playing);
@@ -5996,7 +6380,9 @@ setInterval(() => {
   const song = byId(currentId);
   if(!isBili(song) || biliPaired || !biliClock.playing) return;
   const dur = biliDuration || song.duration || 0;
-  if(dur > 30 && embedClockTime(biliClock, Date.now()) >= dur - 1 &&
+  const now = embedClockTime(biliClock, Date.now());
+  if(((trimEnded(song, now, dur)) ||
+      (dur > 30 && now >= dur - 1)) &&
      biliEndedFor !== song.id){
     biliEndedFor = song.id;
     playNext();
@@ -6048,7 +6434,9 @@ window.addEventListener("message", e => {
     updateLyrics(false);   // line/word highlight follows embed time
     // Skip the last seconds so YouTube end-cards/recommendations never
     // get shown when another song is waiting.
-    if(ytDuration > 30 && ytTime >= ytDuration - 2 && queue.length &&
+    if(trimEnded(song, ytTime, ytDuration) && ytEndedFor !== song.id){
+      ytEndedFor = song.id; playNext();
+    } else if(ytDuration > 30 && ytTime >= ytDuration - 2 && queue.length &&
        ytEndedFor !== song.id){ ytEndedFor = song.id; playNext(); }
   } else if(d.event === "fallback"){
     ytFallback = true; ytPlaying = true; ytFallbackStart = Date.now();
@@ -6074,7 +6462,7 @@ window.addEventListener("message", e => {
 
 
 /* ---------- App updates (public GitHub repo, no token) ---------- */
-const APP_VERSION = "1.59", APP_VERSION_CODE = 60;
+const APP_VERSION = "1.63", APP_VERSION_CODE = 64;
 const UPDATE_REPO = "UK-BreadEnjoyer/freya-ktv";
 function cmpVer(a,b){ const pa=String(a).replace(/^v/,"").split(".").map(Number), pb=String(b).replace(/^v/,"").split(".").map(Number);
   for(let i=0;i<Math.max(pa.length,pb.length);i++){ const d=(pa[i]||0)-(pb[i]||0); if(d) return d; } return 0; }
@@ -6157,6 +6545,8 @@ function focusables(){
   return [...scope.querySelectorAll(
     "button:not(:disabled),input:not(:disabled),select:not(:disabled)," +
     "textarea:not(:disabled),summary,[tabindex]")]
+    .filter(el => !el.classList.contains("card-edit-strip") &&
+                  !el.classList.contains("q-action"))
     .filter(el => el.offsetParent !== null || el === document.activeElement)
     .filter(el => { const r = el.getBoundingClientRect();
       return r.width > 0 && r.height > 0; });
@@ -6180,6 +6570,51 @@ window.__ktvRemoteKey = key => {
                 ArrowUp:"up", ArrowDown:"down" }[key];
   if(dir){
     if($("player").classList.contains("open")) showControls();
+    const ae = document.activeElement;
+    if(ae && ae.id === "trimTimeline" &&
+       trimTimelineKey({ key, shiftKey:false,
+         preventDefault(){} })) return true;
+    const editStrip = ae && ae.classList &&
+      ae.classList.contains("card-edit-strip") ? ae : null;
+    if(editStrip && dir === "down"){
+      editStrip.closest(".song-card")?.focus(); return true; }
+    const card = ae && ae.classList &&
+      ae.classList.contains("song-card") ? ae : null;
+    if(card && dir === "up" && !editStrip){
+      const ready = card.classList.contains("edit-ready") &&
+        cardEditReady(Number(card.dataset.focusedAt || 0), Date.now());
+      if(cardUpAction(ready, false) === "edit"){
+        card.querySelector(".card-edit-strip")?.focus();
+        return true;
+      }
+    }
+    const qRow = ae && ae.closest ? ae.closest(".queue-item") : null;
+    if(qRow && qRow.dataset.qi != null &&
+       (dir === "up" || dir === "down") &&
+       pickedQueueIdx >= 0 && ae === qRow){
+      const from = pickedQueueIdx;
+      const to = Math.max(0, Math.min(queue.length - 1,
+        from + (dir === "up" ? -1 : 1)));
+      if(to !== from){ queue = queueMove(queue, from, to);
+        pickedQueueIdx = to; saveQueue(); }
+      const inPlayer = !!qRow.closest("#playerQueueList");
+      renderQueue();
+      document.querySelector((inPlayer ? "#playerQueueList " : "#queueList ") +
+        '[data-qi="' + pickedQueueIdx + '"]')?.focus();
+      return true;
+    }
+    if(qRow && dir === "right"){
+      const actions = [...qRow.querySelectorAll(".q-action")];
+      const at = actions.indexOf(ae);
+      if(at < actions.length - 1){ actions[at + 1].focus(); return true; }
+      return true;
+    }
+    if(qRow && dir === "left" && ae !== qRow){
+      const actions = [...qRow.querySelectorAll(".q-action")];
+      const at = actions.indexOf(ae);
+      if(at > 0) actions[at - 1].focus(); else qRow.focus();
+      return true;
+    }
     moveFocus(dir); return true;
   }
   if(key === "Enter" || key === " "){

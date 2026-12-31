@@ -24,6 +24,7 @@
    the error. No plain-iframe guess after an API error: it showed
    "This video is unavailable" while lyrics advanced on estimated time. */
 var videoId = new URLSearchParams(location.search).get("id") || "";
+var startSec = Math.max(0, Number(new URLSearchParams(location.search).get("start")) || 0);
 var APP_ORIGIN = location.hostname === "com.cameron.ktvhost"
   ? "https://com.cameron.ktvhost" : location.origin;
 var player = null, ready = false, lastState = -1, attempt = 0, fallback = false;
@@ -54,6 +55,7 @@ function plainFallback() {
     '<iframe src="https://' + host + "/embed/" + videoId +
     '?autoplay=1&controls=0&disablekb=1&fs=0&rel=0&iv_load_policy=3&playsinline=1&origin=' + encodeURIComponent(APP_ORIGIN) +
     '&widget_referrer=' + encodeURIComponent(APP_ORIGIN + "/") +
+    (startSec ? '&start=' + Math.floor(startSec) : '') +
     '" referrerpolicy="strict-origin-when-cross-origin" ' +
     'allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; ' +
     'picture-in-picture; web-share" allowfullscreen title="YouTube player"></iframe>';
@@ -81,7 +83,7 @@ function createPlayer(host) {
     host: host,
     playerVars: {
       autoplay: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, playsinline: 1,
-      enablejsapi: 1, origin: APP_ORIGIN,
+      enablejsapi: 1, origin: APP_ORIGIN, start: Math.floor(startSec),
       widget_referrer: APP_ORIGIN + "/"
     },
     events: {

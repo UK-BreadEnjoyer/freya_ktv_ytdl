@@ -21,14 +21,14 @@ vm.runInNewContext(
   pure + "\n;Object.assign(this.__api, {parseLRC, parseFilename, detectLanguage," +
   "pickConfidentLyrics, spreadPlainLyrics, lyricsToLines, romanizeLine, romanizeKorean, fmtTime," +
   "isValidVideoId, parseYouTubeId, cleanYouTubeTitle, parseYouTubeTitle, isPlaceholderYtTitle, parseOEmbed, ytEmbedFallbackUrl," +
-  "normalizeYtResults, lyricsIndexAt, stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, audioRouting, centreCutGains, improvedCentreParams, echoGateGain, pairedYtId, pairedVideoTime, parseLinkSidecar, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, ktvLineState, sweepProgress, lineSweepProgress, stemWatchdogStuck, queueStemPriority, sepProviderChoice, tileTheme, tileIcon, nextFocusIndex, isTvMode, mediaKeyAction, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES, stemJobAction, HOME_TILES, homeNav, artistLanguageCode, ARTIST_LANG_CHIPS, artistsForLanguage, queueNowPlaying, watchExclusionKeys, isWatchExcluded, addWatchExclusions, removeWatchExclusionForName, deletePlan, searchResultOrder, lyricLayoutPlan, splitLyricHalves, plainSepError, centreCutPlan, detectSongLanguage, providerLanguage, parseFetchedRoman, alignFetchedRoman, romanForLine, songCardPlan, highlightProgress, syllableSweepProgress, syllableTimingPlan, isValidBvid, parseBilibiliId, bilibiliEmbedUrl, parseBilibiliDuration, normalizeBilibiliResults, searchSourceChoice, embedClockTime, embedClockPause, embedClockPlay, embedClockSeek, aiSeparationAutoEnabled});",
+  "normalizeYtResults, lyricsIndexAt, stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, audioRouting, centreCutGains, improvedCentreParams, echoGateGain, pairedYtId, pairedVideoTime, parseLinkSidecar, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, ktvLineState, sweepProgress, lineSweepProgress, stemWatchdogStuck, queueStemPriority, sepProviderChoice, tileTheme, tileIcon, nextFocusIndex, isTvMode, mediaKeyAction, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES, stemJobAction, HOME_TILES, homeNav, artistLanguageCode, ARTIST_LANG_CHIPS, artistsForLanguage, queueNowPlaying, watchExclusionKeys, isWatchExcluded, addWatchExclusions, removeWatchExclusionForName, deletePlan, searchResultOrder, lyricLayoutPlan, splitLyricHalves, plainSepError, centreCutPlan, detectSongLanguage, providerLanguage, parseFetchedRoman, alignFetchedRoman, romanForLine, songCardPlan, highlightProgress, syllableSweepProgress, syllableTimingPlan, isValidBvid, parseBilibiliId, bilibiliEmbedUrl, parseBilibiliDuration, normalizeBilibiliResults, searchSourceChoice, embedClockTime, embedClockPause, embedClockPlay, embedClockSeek, aiSeparationAutoEnabled, filterSongsByLanguage, cardEditReady, cardUpAction, queueMove, playerBarVisible, normalizeTrim, trimRange, trimClampTime, trimEnded, trimLyricTime, removeCurrentPlan});",
   { __api: api, URL }
 );
 const { parseLRC, parseFilename, detectLanguage, pickConfidentLyrics,
         spreadPlainLyrics, romanizeLine, romanizeKorean, isValidVideoId,
         parseYouTubeId, cleanYouTubeTitle, parseYouTubeTitle, isPlaceholderYtTitle,
         parseOEmbed, ytEmbedFallbackUrl, normalizeYtResults, lyricsIndexAt,
-        stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, audioRouting, centreCutGains, improvedCentreParams, echoGateGain, pairedYtId, pairedVideoTime, parseLinkSidecar, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, ktvLineState, sweepProgress, lineSweepProgress, stemWatchdogStuck, queueStemPriority, sepProviderChoice, tileTheme, tileIcon, nextFocusIndex, isTvMode, mediaKeyAction, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES, stemJobAction, HOME_TILES, homeNav, artistLanguageCode, ARTIST_LANG_CHIPS, artistsForLanguage, queueNowPlaying, watchExclusionKeys, isWatchExcluded, addWatchExclusions, removeWatchExclusionForName, deletePlan, searchResultOrder, lyricLayoutPlan, splitLyricHalves, plainSepError, centreCutPlan, detectSongLanguage, providerLanguage, parseFetchedRoman, alignFetchedRoman, romanForLine, songCardPlan, highlightProgress, syllableSweepProgress, syllableTimingPlan, isValidBvid, parseBilibiliId, bilibiliEmbedUrl, parseBilibiliDuration, normalizeBilibiliResults, searchSourceChoice, embedClockTime, embedClockPause, embedClockPlay, embedClockSeek, aiSeparationAutoEnabled } = api;
+        stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, audioRouting, centreCutGains, improvedCentreParams, echoGateGain, pairedYtId, pairedVideoTime, parseLinkSidecar, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, ktvLineState, sweepProgress, lineSweepProgress, stemWatchdogStuck, queueStemPriority, sepProviderChoice, tileTheme, tileIcon, nextFocusIndex, isTvMode, mediaKeyAction, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES, stemJobAction, HOME_TILES, homeNav, artistLanguageCode, ARTIST_LANG_CHIPS, artistsForLanguage, queueNowPlaying, watchExclusionKeys, isWatchExcluded, addWatchExclusions, removeWatchExclusionForName, deletePlan, searchResultOrder, lyricLayoutPlan, splitLyricHalves, plainSepError, centreCutPlan, detectSongLanguage, providerLanguage, parseFetchedRoman, alignFetchedRoman, romanForLine, songCardPlan, highlightProgress, syllableSweepProgress, syllableTimingPlan, isValidBvid, parseBilibiliId, bilibiliEmbedUrl, parseBilibiliDuration, normalizeBilibiliResults, searchSourceChoice, embedClockTime, embedClockPause, embedClockPlay, embedClockSeek, aiSeparationAutoEnabled, filterSongsByLanguage, cardEditReady, cardUpAction, queueMove, playerBarVisible, normalizeTrim, trimRange, trimClampTime, trimEnded, trimLyricTime, removeCurrentPlan } = api;
 let n = 0;
 const eq = (a, b, msg) => { assert.deepStrictEqual(JSON.parse(JSON.stringify(a)), b, msg); n++; };
 
@@ -183,7 +183,7 @@ assert.ok(html.includes("https://api.piped.private.coffee"),
           "proven search instance present"); n++;
 assert.ok(html.includes('"https://com.cameron.ktvhost"'),
           "embed loads from app-ID origin"); n++;
-assert.ok(html.includes('APP_VERSION = "1.59"'), "version label current"); n++;
+assert.ok(html.includes('APP_VERSION = "1.63"'), "version label current"); n++;
 const embedPage = readFileSync(join(here, "yt-embed.html"), "utf8");
 assert.ok(embedPage.includes('APP_ORIGIN'), "embed sets origin identity"); n++;
 assert.ok(!/attempt === 2[\\s\\S]{0,80}plainFallback/.test(embedPage),
@@ -320,7 +320,7 @@ eq(lyricsSearchCombos({title:"T",artist:"A",altTitle:"T2",altArtist:"A2"}, false
 assert.ok(html.includes('id="editMetaModal"') && html.includes('id="editArtist"') &&
           html.includes('id="chooserArtist"') && html.includes('id="chooserSongTitle"') &&
           html.includes('id="lyricsArtist"') && html.includes('id="lyricsSongTitle"') &&
-          html.includes('data-act="edit"') && html.includes('id="editMetaBtn"'),
+          html.includes('card-edit-strip') && html.includes('id="editMetaBtn"'),
           "edit + lyrics search fields present"); n++;
 assert.ok(html.includes("if(!song.metaManual)"), "manual edit not overwritten by LRCLIB"); n++;
 console.log(n + " assertions passed");
@@ -663,7 +663,9 @@ eq(ktvLineState(ktvLines,9).mode,"countdown","countdown shows line");
 eq(ktvLineState(ktvLines,9).curSide,"left");
 let ks=ktvLineState(ktvLines,12.5);
 eq([ks.mode,ks.curIdx,ks.curSide,ks.prevIdx,ks.nextIdx],
-   ["singing",0,"left",-1,1],"line1 left, next preview right");
+   ["singing",0,"left",-1,-1],"line1 alone first, next preview delayed");
+ks=ktvLineState(ktvLines,14);
+eq([ks.curIdx,ks.nextIdx],[0,1],"next preview after 1.4s of line1");
 ks=ktvLineState(ktvLines,17.5);
 eq([ks.curIdx,ks.curSide,ks.prevIdx,ks.nextIdx],
    [1,"right",0,-1],"line2 right, prev lingers, next delayed");
@@ -924,11 +926,11 @@ eq(ARTIST_LANG_CHIPS, ["All","CN","HK","KR","JP","EN","Other"]);
             html.includes("runYtSearch(q)"), "live search as typing"); n++;
 }
 // Version strings
-assert.ok(html.includes("v1.59") && html.includes('APP_VERSION = "1.59"') &&
-          html.includes("APP_VERSION_CODE = 60"), "1.59 version strings"); n++;
+assert.ok(html.includes("v1.63") && html.includes('APP_VERSION = "1.63"') &&
+          html.includes("APP_VERSION_CODE = 64"), "1.63 version strings"); n++;
 const gradle152 = readFileSync(join(here, "../android/app/build.gradle"), "utf8");
-assert.ok(gradle152.includes("versionCode 60") &&
-          gradle152.includes('versionName "1.59"'), "gradle 1.59 vc60"); n++;
+assert.ok(gradle152.includes("versionCode 64") &&
+          gradle152.includes('versionName "1.63"'), "gradle 1.63 vc64"); n++;
 console.log("1.53 batch: " + n + " assertions total");
 
 // 1.53 centre cut: p=1 identity, p=0 side only, routing modes.
@@ -1072,15 +1074,16 @@ eq(romanForLine({text:"我哋唔係"}, "Cantonese", romanStub, ["wo","men"]).lan
 // Cards: + bottom-left, pen bottom-right, no Play now.
 const card1 = songCardPlan({title:"T", artist:"A", language:"Mandarin",
   source:"file", pairedYtId:"erjIy7CjLI0"});
-eq(card1.buttons, ["queue","edit"]); eq(card1.playNow, false);
-eq(card1.queueCorner, "bottom-left"); eq(card1.editCorner, "bottom-right");
+eq(card1.buttons, []); eq(card1.playNow, false);
+eq(card1.strips, ["add","edit"]);
 assert.ok(card1.image.includes("erjIy7CjLI0")); n++;
 eq(songCardPlan({title:"T", language:"Korean", artwork:"data:image/jpeg;base64,x"}).image,
    "data:image/jpeg;base64,x");
 eq(songCardPlan({title:"T", language:"Korean"}).image, "");
 assert.ok(!/>Play now</.test(html), "no Play now button"); n++;
-assert.ok(html.includes('class="card-btn card-queue"') &&
-          html.includes('class="card-btn card-edit"'), "card corners wired"); n++;
+assert.ok(!html.includes("card-btn"), "no +/pen card buttons"); n++;
+assert.ok(html.includes('class="card-add-strip">Add to queue') &&
+          html.includes('class="card-edit-strip"'), "card strips wired"); n++;
 assert.ok(!html.includes('id="romanToggleBtn" type="button" aria-label="Romanisation" title="Romanisation" data-label'),
   "A button has no text label"); n++;
 assert.ok(html.includes("#controls #romanToggleBtn::after{display:none"),
@@ -1158,3 +1161,143 @@ assert.ok(html.includes("fetchRomanisation(song)"), "fetched romanisation wired"
 assert.ok(html.includes("syllableTimingPlan(syncEnv"), "centre-envelope timing wired"); n++;
 console.log("1.59 tests ok, " + n + " assertions total");
 
+
+// 1.60: first lyric line (Bohemian Rhapsody exact), cards, queue,
+// player bar, strict language chips everywhere.
+{
+  const boh = parseLRC("[00:01.33]Is this the real life? Is this just fantasy?\n" +
+    "[00:07.27]Caught in a landslide, no escape from reality\n" +
+    "[00:15.48]Open your eyes, look up to the skies and see\n" +
+    "[00:52.68]\n[01:00.57]Put a gun against his head");
+  eq(boh.length, 4, "empty timestamp line dropped");
+  let b = ktvLineState(boh, 0.5);
+  eq([b.mode,b.curIdx,b.nextIdx],["countdown",0,-1],
+     "line1 previewed alone before 1.33s");
+  b = ktvLineState(boh, 1.4);
+  eq([b.mode,b.curIdx,b.nextIdx],["singing",0,-1],
+     "line1 current, line2 not above it yet");
+  b = ktvLineState(boh, 3.0);
+  eq([b.curIdx,b.nextIdx],[0,1],"line2 preview after line1 established");
+  b = ktvLineState(boh, 7.4);
+  eq([b.curIdx,b.prevIdx],[1,0],"line2 current, line1 lingers");
+  // Chinese opposite case: long intro still countdowns line 1.
+  const zh = parseLRC("[00:10.00]第一句歌词\n[00:16.00]第二句歌词");
+  eq([ktvLineState(zh,8).mode,ktvLineState(zh,8).curIdx],["countdown",0]);
+  eq([ktvLineState(zh,10.2).curIdx,ktvLineState(zh,10.2).nextIdx],[0,-1]);
+  // Fake first line does not shift real lines out of order.
+  const fake = parseLRC("[00:00.10]fake\n[00:01.33]Is this the real life?\n[00:07.27]Caught in a landslide");
+  eq(ktvLineState(fake,1.4).curIdx,1);
+  eq(ktvLineState(fake,7.4).curIdx,2);
+}
+// Strict language chips: no Korean = empty, never everything.
+{
+  const lib = [{title:"演员",language:"Mandarin",lastPlayed:2},
+               {title:"Hello",language:"English",lastPlayed:1}];
+  eq(filterSongsByLanguage(lib,"KR"),[],"KR pressed, no Korean: empty");
+  eq(filterSongsByLanguage(lib,"CN").map(x=>x.title),["演员"]);
+  eq(filterSongsByLanguage(lib,"All").length,2);
+  const withKr = [...lib,{title:"사랑해",language:"Korean",lastPlayed:3}];
+  eq(filterSongsByLanguage(withKr,"KR").map(x=>x.title),["사랑해"],
+     "Korean exists: only Korean");
+  // Recent filtering composes: strict language + lastPlayed.
+  eq(filterSongsByLanguage(withKr,"KR").filter(x=>x.lastPlayed).length,1);
+  eq(filterSongsByLanguage(lib,"KR").filter(x=>x.lastPlayed),[]);
+  assert.ok(!html.includes('id="folderList"'),"no language folder tiles"); n++;
+  assert.ok(html.includes('class="lang-chips-slot"') &&
+            html.includes('id="langChips"'),"chips slot in song-list tabs"); n++;
+  assert.ok((html.match(/lang-chips-slot/g)||[]).length>=5,
+            "chips in All/Recent/Artists/Search"); n++;
+  assert.ok(html.includes("filterSongsByLanguage(songs, artistLang)"),
+            "visibleSongs strict"); n++;
+}
+// Cards: 0.5s edit strip, quick scroll untrapped.
+eq(cardEditReady(1000,1499),false); eq(cardEditReady(1000,1500),true);
+eq(cardUpAction(false,false),"card-above");
+eq(cardUpAction(true,false),"edit");
+assert.ok(html.includes("bindSongCards") &&
+          html.includes("longPressed"),"touch long-press edit wired"); n++;
+// Queue reorder: order + count preserved, clamped.
+eq(queueMove(["a","b","c","d"],0,2),["b","c","a","d"]);
+eq(queueMove(["a","b","c"],2,0),["c","a","b"]);
+eq(queueMove(["a","b"],0,99),["b","a"]);
+eq(queueMove(["a","b"],5,0),["a","b"]);
+assert.ok(html.includes("picked-up") && html.includes("data-qdrag"),
+          "pick-up + drag handle wired"); n++;
+assert.ok(html.includes('data-q="edit"') && html.includes('data-q="remove"'),
+          "queue pen + X wired"); n++;
+// Open player bar: playing OR queued, hidden in player.
+eq(playerBarVisible("x",0,false),true);
+eq(playerBarVisible(null,2,false),true);
+eq(playerBarVisible(null,0,false),false);
+eq(playerBarVisible("x",2,true),false);
+assert.ok(html.includes('id="openPlayerBar"'),"player bar wired"); n++;
+console.log("1.60 tests ok, " + n + " assertions total");
+
+// 1.61 trim: 20-minute video, song at 10:00-13:30 inside it.
+{
+  const song = { trimStart:600, trimEnd:810, duration:1200 };
+  eq(trimRange(song,1200), {start:600,end:810,duration:1200,length:210,active:true});
+  eq(trimClampTime(song,0,1200),600,"restart returns to start, not 0");
+  eq(trimClampTime(song,700,1200),700,"seek inside trim");
+  eq(trimClampTime(song,1100,1200),809.75,"seek clamped before end");
+  eq(trimEnded(song,809,1200),false);
+  eq(trimEnded(song,810,1200),true,"advances at end flag");
+  eq(trimLyricTime(song,600,1200),0,"lyrics relative to song start");
+  eq(trimLyricTime(song,661,1200),61);
+  // start>end prevented; clear restores full.
+  eq(normalizeTrim(800,700,1200),{start:800,end:801});
+  eq(normalizeTrim(0,0,1200),{start:0,end:0});
+  eq(trimRange({trimStart:0,trimEnd:0,duration:1200},1200).active,false);
+  eq(trimRange({duration:1200},1200).length,1200,"clear = full length");
+  eq(normalizeTrim(0,1200,1200),{start:0,end:0},"full-range = no trim");
+  eq(normalizeTrim(-5,99999,1200),{start:0,end:0});
+  assert.ok(html.includes('id="trimTimeline"') &&
+            html.includes('id="trimStartFlag"') &&
+            html.includes('id="trimEndFlag"') &&
+            html.includes('id="trimClear"'),"trim UI wired"); n++;
+  assert.ok(html.includes("trimEnded(song, ytTime") &&
+            html.includes("ytEmbedUrl(song.youtubeId, trimRange"),
+            "YouTube trim start/end wired"); n++;
+}
+console.log("1.61 tests ok, " + n + " assertions total");
+
+// 1.62: currently playing removable, advance or idle.
+eq(removeCurrentPlan(["next1","next2"]),{action:"advance",nextId:"next1"});
+eq(removeCurrentPlan([]),{action:"idle",nextId:null});
+eq(removeCurrentPlan(null),{action:"idle",nextId:null});
+assert.ok(html.includes('data-qcurrent="remove"') &&
+          html.includes("removeCurrentSong"),"current X wired"); n++;
+console.log("1.62 tests ok, " + n + " assertions total");
+
+// 1.63: lyric scrim full-bleed, no hard rectangle (Cameron photo:
+// black box inset from edges). Gradient reaches left/right/bottom,
+// transparent at top, corners softened, lyric bounds unchanged.
+{
+  const scrim = html.match(/#lyricsBox::before\{[^}]*\}/)[0];
+  assert.ok(scrim.includes("width:100vw") &&
+            scrim.includes("left:50%") &&
+            scrim.includes("translateX(-50%)"),
+            "scrim reaches both screen edges"); n++;
+  assert.ok(scrim.includes("bottom:calc(-1 * clamp(118px,15vh,168px))"),
+            "scrim reaches screen bottom"); n++;
+  assert.ok(scrim.includes("linear-gradient(transparent,"),
+            "scrim transparent at top, no hard top edge"); n++;
+  assert.ok(scrim.includes("mask-image:linear-gradient(90deg,rgba(0,0,0,.55)"),
+            "corners/side edges softened"); n++;
+  assert.ok(!scrim.includes("left:-2vw") && !scrim.includes("bottom:-46px"),
+            "old inset rectangle gone"); n++;
+  // Lyric area itself unmoved: still clears the bottom bar.
+  assert.ok(html.includes("#lyricsBox{left:clamp(18px,3.5vw,64px);right:clamp(18px,3.5vw,64px);\n  bottom:clamp(118px,15vh,168px)}"),
+            "lyric bounds unchanged"); n++;
+  // Full-screen shade softened, no doubled near-black band.
+  assert.ok(html.includes("rgba(0,0,0,.6))") &&
+            !html.includes("rgba(0,0,0,.94)"),
+            "player shade softened"); n++;
+  assert.ok(html.includes("#player{position:fixed;inset:0;background:#000;z-index:50;display:none;overflow:hidden}"),
+            "full-bleed scrim cannot scroll player"); n++;
+  // Lyrics still pop: white + shadow, both slots + countdown intact.
+  assert.ok(html.includes("color:#ffffff;-webkit-text-fill-color:#ffffff") &&
+            html.includes('id="lineLeft"') && html.includes('id="lineRight"') &&
+            html.includes('id="cueBar"'), "slots + countdown intact"); n++;
+}
+console.log("1.63 tests ok, " + n + " assertions total");
