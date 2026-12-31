@@ -4304,7 +4304,7 @@ if(forceChoose && withLyrics.length)
 chosen = await showChooser(song, withLyrics.slice(0, 8),
 "Choose lyrics for \"" + song.title + "\":");
 else if(!chosen && withLyrics.length)
-      chosen = await showChooser(song, withLyrics.slice(0, 8));
+      chosen = await (manual ? showChooser : chooseLyrics)(song, withLyrics.slice(0, 8));
     else if(!chosen && (manual || forceChoose))
       // Manual search must always show the search UI, even with no
       // results - previously this silently did nothing visible.
