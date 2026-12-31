@@ -5843,7 +5843,7 @@ $("restartBtn").onclick = () => {
 };
 media.addEventListener("play", () => { setIcon($("playPauseBtn"),"pause"); enforceMediaRouting(); applyVocal(); syncStemPlayback(); syncPairedYt(true); showControls(); renderQueueNow(); });
 media.addEventListener("pause", () => { setIcon($("playPauseBtn"),"play"); stopStemNodes(); stopCentreNodes(); enforceMediaRouting(); if(activePairedYt(byId(currentId))) ytCommand("pause"); showControls(); });
-media.addEventListener("seeked", () => { enforceMediaRouting(); if(stemNodes) startStemNodes(); else if(centreNodes) startCentreNodes(); syncPairedYt(true); });
+media.addEventListener("seeked", () => { enforceMediaRouting(); if(stemNodes) startStemNodes(); else if(centreNodes) startCentreNodes(); syncPairedYt(true, true); });
 media.addEventListener("ratechange", () => { enforceMediaRouting(); if(stemNodes) startStemNodes(); else if(centreNodes) startCentreNodes(); });
 /* If anything unmutes/raises the element in stems mode, re-mute. */
 media.addEventListener("volumechange", () => {
@@ -7772,10 +7772,18 @@ function startPairedYt(song){
   frame.classList.add("show");
   frame.src = ytEmbedUrl(activePairedYt(song));
 }
-function syncPairedYt(force){
+function syncPairedYt(force, userSeek){
   const song = byId(currentId);
   if(!activePairedYt(song)) return;
   ytCommand("volume", 0);
+  /* A YouTube song's picture is just the music video: it is never
+     re-aligned to the saved audio, only paused/played with it (and
+     moved when the user seeks). */
+  if(isYt(song)){
+    if(userSeek) ytCommand("seek", pairedVideoTime(media.currentTime, 0));
+    ytCommand(media.paused ? "pause" : "play");
+    return;
+  }
   const target = pairedVideoTime(media.currentTime, song.pairedOffsetSec);
   if(force || Math.abs((ytTime || 0) - target) > 0.6)
     ytCommand("seek", target);
