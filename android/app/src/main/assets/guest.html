@@ -38,9 +38,6 @@
   summary { color:#ffb066; font-size:17px; font-weight:700; cursor:pointer;
     padding:12px 4px; }
   .hidden { display:none !important; }
-  #sheet { position: fixed; inset: 0; background: rgba(0,0,0,.75); display: none; align-items: flex-end; z-index: 10; }
-  #sheet.open { display: flex; }
-  #sheet .card { width: 100%; background: #141414; border-top: 2px solid #ff7a00; border-radius: 16px 16px 0 0; padding: 16px; }
   .choice { display: block; width: 100%; text-align: left; background: #1a1a1a; color: #fff; border: 1px solid #444;
     border-radius: 10px; padding: 12px; margin-top: 8px; font-size: 16px; }
   .choice.default { border-color: #ff7a00; }
@@ -67,7 +64,7 @@
   <!-- One search for everything: library matches first, then YouTube -->
   <label for="search">Search</label>
   <div class="row">
-    <input id="search" type="search" placeholder="Song or artist, or paste a YouTube link">
+    <input id="search" type="search" placeholder="Song or artist, or paste a YouTube/Bilibili link">
     <button id="searchBtn" type="button">Search</button>
   </div>
   <p id="status" role="status"></p>
@@ -77,14 +74,6 @@
     <summary>Library</summary>
     <div id="libraryList"></div>
   </details>
-
-  <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
-    <div class="card">
-      <strong id="sheetTitle">Download quality</strong>
-      <div id="sheetList"></div>
-      <button type="button" class="choice" id="sheetCancel">Cancel</button>
-    </div>
-  </div>
 
 <script>
 (function () {
@@ -98,6 +87,7 @@
   var libraryListEl = document.getElementById('libraryList');
   var songs = [];
   var joined = false;
+  var searchSource = 'youtube'; // follows host choice
 
   var params = new URLSearchParams(location.search);
   if (params.get('code')) codeEl.value = params.get('code').slice(0, 4);
@@ -204,24 +194,45 @@
     postQueue({ songId: song.id !== undefined ? song.id : song.songId },
               button, songTitle(song));
   }
-  /* YouTube songs start streaming at once; the host saves the audio. */
-  var sheetEl = document.getElementById('sheet');
-  var sheetListEl = document.getElementById('sheetList');
-  function closeSheet() { sheetEl.classList.remove('open'); }
-  document.getElementById('sheetCancel').addEventListener('click', closeSheet);
   function addYouTube(meta, button) {
     // Already in the library? Queue the library copy, no duplicate.
     var local = libraryMatchFor(meta.title, meta.channel);
     if (local) { addLibrarySong(local, button); return; }
-    if (!validCode()) return;
     postQueue({ youtube: meta }, button, meta.title || 'YouTube song');
   }
+  function addBilibili(meta, button) {
+    var local = libraryMatchFor(meta.title, meta.channel);
+    if (local) { addLibrarySong(local, button); return; }
+    postQueue({ bilibili: meta }, button, meta.title || 'Bilibili song');
+  }
+  function parseBilibiliId(input) {
+    var m = String(input || '').match(
+      /(?:bilibili\.com\/video\/|player\.bilibili\.com\/player\.html\?[^#]*bvid=)(BV[0-9A-Za-z]{10})/);
+    return m ? m[1] : '';
+  }
 
+  function libraryRow(song) {
+    var row = document.createElement('div'); row.className = 'song';
+    var meta = document.createElement('div'); meta.className = 'meta';
+    var title = document.createElement('div'); title.className = 'title';
+    title.textContent = songTitle(song); meta.appendChild(title);
+    if (songArtist(song)) {
+      var a = document.createElement('div'); a.className = 'artist';
+      a.textContent = songArtist(song); meta.appendChild(a);
+    }
+    var tag = document.createElement('span'); tag.className = 'tag';
+    tag.textContent = 'Library';
+    var button = document.createElement('button'); button.type = 'button';
+    button.textContent = 'Add';
+    button.addEventListener('click', function () { addLibrarySong(song, button); });
+    row.appendChild(meta); row.appendChild(tag); row.appendChild(button);
+    return row;
+  }
   function youtubeRow(r) {
     var row = document.createElement('div'); row.className = 'song';
     var img = document.createElement('img');
-    img.src = r.thumbnail ||
-      ('https://i.ytimg.com/vi/' + r.videoId + '/hqdefault.jpg');
+    img.src = r.thumbnail || (r.bilibiliId ? '' :
+      ('https://i.ytimg.com/vi/' + r.videoId + '/hqdefault.jpg'));
     img.alt = '';
     var meta = document.createElement('div'); meta.className = 'meta';
     var title = document.createElement('div'); title.className = 'title';
@@ -232,7 +243,10 @@
     meta.appendChild(sub);
     var button = document.createElement('button'); button.type = 'button';
     button.textContent = 'Add';
-    button.addEventListener('click', function () { addYouTube(r, button); });
+    button.addEventListener('click', function () {
+      if (r.source === 'bilibili' || r.bilibiliId) addBilibili(r, button);
+      else addYouTube(r, button);
+    });
     row.appendChild(img); row.appendChild(meta); row.appendChild(button);
     return row;
   }
@@ -258,6 +272,12 @@
     if (!q) { setStatus('Type a song or artist to search.', 'err'); return; }
     var code = validCode();
     if (!code) return;
+    var bvid = parseBilibiliId(q);
+    if (bvid) {
+      addBilibili({ bilibiliId: bvid, title: '', channel: '',
+                    duration: 0, thumbnail: '' }, searchBtn);
+      return;
+    }
     // Pasted YouTube link in the same search bar.
     var videoId = parseYouTubeId(q);
     if (videoId && /youtu/.test(q)) {
@@ -279,8 +299,9 @@
     var matches = libraryMatches(q);
     matches.forEach(function (s) { resultsEl.appendChild(libraryRow(s)); });
     searchBtn.disabled = true; searchBtn.textContent = 'Searching...';
-    setStatus(matches.length ? matches.length + ' in the library. Searching YouTube...' : 'Searching...', '');
+    setStatus(matches.length ? matches.length + ' in the library. Searching ' + (searchSource === 'bilibili' ? 'Bilibili' : 'YouTube') + '...' : 'Searching...', '');
     fetch('/api/ytsearch?code=' + encodeURIComponent(code) +
+          '&source=' + encodeURIComponent(searchSource) +
           '&q=' + encodeURIComponent(q))
       .then(function (res) {
         return res.json().catch(function () { return {}; }).then(function (data) {
@@ -295,7 +316,7 @@
             joinBox.classList.remove('hidden');
             setStatus('Wrong room code. Check the host screen and try again.', 'err');
           } else if (!matches.length) {
-            setStatus('No results. Try different words, or paste a YouTube link.', 'err');
+            setStatus('No results. Try different words, or paste a YouTube/Bilibili link.', 'err');
           } else {
             setStatus('Tap Add to queue a song.', 'ok');
           }
@@ -324,6 +345,25 @@
       resultsEl.appendChild(libraryRow(s));
     });
   });
+
+  fetch('/api/source')
+    .then(function (res) { return res.json(); })
+    .then(function (data) {
+      if (data && data.source === 'bilibili') searchSource = 'bilibili';
+    }).catch(function () {});
+  fetch('/api/songs')
+    .then(function (res) { return res.json(); })
+    .then(function (data) {
+      songs = Array.isArray(data) ? data
+        : (data && Array.isArray(data.songs) ? data.songs : []);
+      renderLibrary();
+      // Arrived via QR with the code: already joined, hide the box.
+      if (/^\d{4}$/.test(codeEl.value.trim())) markJoined();
+    })
+    .catch(function () {
+      setStatus('Cannot load songs. Check you are on the same Wi-Fi as the host.', 'err');
+      renderLibrary();
+    });
 
   /* ---- My songs: download progress and "which lyrics?" ---- */
   var mineEl = document.getElementById('mine');
@@ -363,7 +403,7 @@
     el.appendChild(h);
     var d = st.download;
     if (d) {
-      line(el, d.state === 'ready' ? 'Video downloaded'
+      line(el, d.state === 'ready' ? 'Audio saved'
         : d.state === 'downloading' ? 'Saving audio ' + (d.percent || 0) + '%'
         : d.state === 'queued' ? 'Waiting to download'
         : d.state === 'error' ? 'Download failed, the host can try again'
@@ -419,20 +459,6 @@
         .catch(function () {});
     });
   }, 3000);
-
-  fetch('/api/songs')
-    .then(function (res) { return res.json(); })
-    .then(function (data) {
-      songs = Array.isArray(data) ? data
-        : (data && Array.isArray(data.songs) ? data.songs : []);
-      renderLibrary();
-      // Arrived via QR with the code: already joined, hide the box.
-      if (/^\d{4}$/.test(codeEl.value.trim())) markJoined();
-    })
-    .catch(function () {
-      setStatus('Cannot load songs. Check you are on the same Wi-Fi as the host.', 'err');
-      renderLibrary();
-    });
 })();
 </script>
 </body>

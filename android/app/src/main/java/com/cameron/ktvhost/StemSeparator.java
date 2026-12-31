@@ -682,17 +682,23 @@ final class StemSeparator {
                 instOut = new WavWriter(instFile);
             }
             int chunks = (int) Math.ceil((double) total / GEN);
-            java.util.concurrent.Semaphore inFlight =
-                    new java.util.concurrent.Semaphore(workers);
+            /* 1.59 deadlock fix (stuck at ~6%): the old code acquired
+               an in-flight permit before submitting each chunk and
+               only released permits in the writer loop AFTER the
+               submit loop - so submission blocked forever once
+               `workers` chunks were in flight and the writer never
+               ran. Now submission and writing interleave with a
+               small window of outstanding futures. */
             java.util.concurrent.atomic.AtomicInteger doneChunks =
                     new java.util.concurrent.atomic.AtomicInteger();
-            List<Future<float[][]>> futs = new ArrayList<>();
+            java.util.ArrayDeque<Future<float[][]>> futs =
+                    new java.util.ArrayDeque<>();
+            int written = 0;
+            int submitted = 0;
             for (int c = 0; c < chunks; c++) {
                 checkCancelled(songId);
-                inFlight.acquire();
                 final int chunk = c;
                 futs.add(pool.submit(() -> {
-                    try {
                         checkCancelled(songId);
                         OrtSession session = sessions.get();
                         if (session == null) {
@@ -748,26 +754,25 @@ final class StemSeparator {
                             setProgress(songId, pct, "separating");
                         }
                         return out;
-                    } finally {
-                        // inFlight released by writer after writing
-                    }
                 }));
-            }
-            int written = 0;
-            for (int c = 0; c < chunks; c++) {
-                float[][] vocalChunk = futs.get(c).get();
-                int take = vocalChunk[0].length;
-                float[][] instChunk = new float[2][take];
-                for (int ch = 0; ch < 2; ch++) {
-                    for (int i = 0; i < take; i++) {
-                        instChunk[ch][i] =
-                                mix[ch][written + i] - vocalChunk[ch][i];
+                submitted++;
+                // Write oldest chunks while submitting, keeping at
+                // most workers*2 futures (and their buffers) alive.
+                while (futs.size() > workers * 2
+                        || (submitted == chunks && !futs.isEmpty())) {
+                    float[][] vocalChunk = futs.poll().get();
+                    int take = vocalChunk[0].length;
+                    float[][] instChunk = new float[2][take];
+                    for (int ch = 0; ch < 2; ch++) {
+                        for (int i = 0; i < take; i++) {
+                            instChunk[ch][i] =
+                                    mix[ch][written + i] - vocalChunk[ch][i];
+                        }
                     }
+                    vocalOut.write(vocalChunk, 0, take);
+                    instOut.write(instChunk, 0, take);
+                    written += take;
                 }
-                vocalOut.write(vocalChunk, 0, take);
-                instOut.write(instChunk, 0, take);
-                written += take;
-                inFlight.release();
             }
             checkCancelled(songId);
             setProgress(songId, 94, "finishing vocal");

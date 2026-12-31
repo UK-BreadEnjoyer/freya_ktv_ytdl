@@ -21,14 +21,14 @@ vm.runInNewContext(
   pure + "\n;Object.assign(this.__api, {parseLRC, parseFilename, detectLanguage," +
   "pickConfidentLyrics, spreadPlainLyrics, lyricsToLines, romanizeLine, romanizeKorean, fmtTime," +
   "isValidVideoId, parseYouTubeId, cleanYouTubeTitle, parseYouTubeTitle, isPlaceholderYtTitle, parseOEmbed, ytEmbedFallbackUrl," +
-  "normalizeYtResults, lyricsIndexAt, stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, audioRouting, centreCutGains, improvedCentreParams, echoGateGain, pairedYtId, pairedVideoTime, parseLinkSidecar, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, ktvLineState, sweepProgress, lineSweepProgress, stemWatchdogStuck, queueStemPriority, sepProviderChoice, tileTheme, tileIcon, nextFocusIndex, isTvMode, mediaKeyAction, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES, stemJobAction, HOME_TILES, homeNav, artistLanguageCode, ARTIST_LANG_CHIPS, artistsForLanguage, queueNowPlaying, watchExclusionKeys, isWatchExcluded, addWatchExclusions, removeWatchExclusionForName, deletePlan, searchResultOrder, lyricLayoutPlan, splitLyricHalves, plainSepError, centreCutPlan});",
+  "normalizeYtResults, lyricsIndexAt, stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, audioRouting, centreCutGains, improvedCentreParams, echoGateGain, pairedYtId, pairedVideoTime, parseLinkSidecar, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, ktvLineState, sweepProgress, lineSweepProgress, stemWatchdogStuck, queueStemPriority, sepProviderChoice, tileTheme, tileIcon, nextFocusIndex, isTvMode, mediaKeyAction, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES, stemJobAction, HOME_TILES, homeNav, artistLanguageCode, ARTIST_LANG_CHIPS, artistsForLanguage, queueNowPlaying, watchExclusionKeys, isWatchExcluded, addWatchExclusions, removeWatchExclusionForName, deletePlan, searchResultOrder, lyricLayoutPlan, splitLyricHalves, plainSepError, centreCutPlan, detectSongLanguage, providerLanguage, parseFetchedRoman, alignFetchedRoman, romanForLine, songCardPlan, highlightProgress, syllableSweepProgress, syllableTimingPlan, isValidBvid, parseBilibiliId, bilibiliEmbedUrl, parseBilibiliDuration, normalizeBilibiliResults, searchSourceChoice, embedClockTime, embedClockPause, embedClockPlay, embedClockSeek, aiSeparationAutoEnabled});",
   { __api: api, URL }
 );
 const { parseLRC, parseFilename, detectLanguage, pickConfidentLyrics,
         spreadPlainLyrics, romanizeLine, romanizeKorean, isValidVideoId,
         parseYouTubeId, cleanYouTubeTitle, parseYouTubeTitle, isPlaceholderYtTitle,
         parseOEmbed, ytEmbedFallbackUrl, normalizeYtResults, lyricsIndexAt,
-        stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, audioRouting, centreCutGains, improvedCentreParams, echoGateGain, pairedYtId, pairedVideoTime, parseLinkSidecar, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, ktvLineState, sweepProgress, lineSweepProgress, stemWatchdogStuck, queueStemPriority, sepProviderChoice, tileTheme, tileIcon, nextFocusIndex, isTvMode, mediaKeyAction, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES, stemJobAction, HOME_TILES, homeNav, artistLanguageCode, ARTIST_LANG_CHIPS, artistsForLanguage, queueNowPlaying, watchExclusionKeys, isWatchExcluded, addWatchExclusions, removeWatchExclusionForName, deletePlan, searchResultOrder, lyricLayoutPlan, splitLyricHalves, plainSepError, centreCutPlan } = api;
+        stemButtonLabel, lyricUnits, lineRomanLanguage, buttonVisibility, wordTimingPlan, countdownState, stemFileNames, orderStemQueue, stepPercent, vocalGainsFromPercent, audioRouting, centreCutGains, improvedCentreParams, echoGateGain, pairedYtId, pairedVideoTime, parseLinkSidecar, micTogglePercent, applyMetaEdit, lyricsSearchCombos, shouldRetryLyrics, recordHistory, historyList, mergeHistory, companionStatus, estimateLyricSync, stemCacheEvictions, popularArtists, stemKeyFor, ktvLineState, sweepProgress, lineSweepProgress, stemWatchdogStuck, queueStemPriority, sepProviderChoice, tileTheme, tileIcon, nextFocusIndex, isTvMode, mediaKeyAction, OFFSET_STEP_MS, STEM_CACHE_CAP_BYTES, stemJobAction, HOME_TILES, homeNav, artistLanguageCode, ARTIST_LANG_CHIPS, artistsForLanguage, queueNowPlaying, watchExclusionKeys, isWatchExcluded, addWatchExclusions, removeWatchExclusionForName, deletePlan, searchResultOrder, lyricLayoutPlan, splitLyricHalves, plainSepError, centreCutPlan, detectSongLanguage, providerLanguage, parseFetchedRoman, alignFetchedRoman, romanForLine, songCardPlan, highlightProgress, syllableSweepProgress, syllableTimingPlan, isValidBvid, parseBilibiliId, bilibiliEmbedUrl, parseBilibiliDuration, normalizeBilibiliResults, searchSourceChoice, embedClockTime, embedClockPause, embedClockPlay, embedClockSeek, aiSeparationAutoEnabled } = api;
 let n = 0;
 const eq = (a, b, msg) => { assert.deepStrictEqual(JSON.parse(JSON.stringify(a)), b, msg); n++; };
 
@@ -183,18 +183,18 @@ assert.ok(html.includes("https://api.piped.private.coffee"),
           "proven search instance present"); n++;
 assert.ok(html.includes('"https://com.cameron.ktvhost"'),
           "embed loads from app-ID origin"); n++;
-assert.ok(html.includes('APP_VERSION = "1.58"'), "version label current"); n++;
+assert.ok(html.includes('APP_VERSION = "1.59"'), "version label current"); n++;
 const embedPage = readFileSync(join(here, "yt-embed.html"), "utf8");
 assert.ok(embedPage.includes('APP_ORIGIN'), "embed sets origin identity"); n++;
 assert.ok(!/attempt === 2[\\s\\S]{0,80}plainFallback/.test(embedPage),
           "no plain-iframe guess after API error"); n++;
 
 // Cameron bugs 27 Dec (1.7): pinyin missing, guest add hung, controls stuck.
-assert.ok(html.includes('id="romanToggleBtn" type="button" aria-label="Toggle pinyin"'),
+assert.ok(html.includes('id="romanToggleBtn" type="button" aria-label="Romanisation"'),
           "pinyin toggle on bottom bar"); n++;
 assert.ok(html.includes("https://com.cameron.ktvhost/roman.json"),
           "roman data via intercepted origin"); n++;
-assert.ok(html.includes('"v5|"'), "roman cache invalidated for expanded pinyin (1.42)"); n++;
+assert.ok(html.includes('"v6|"'), "roman cache v6 fetched-first (1.59)"); n++;
 assert.ok(!html.includes("if(ytPlaying) showControls();"),
           "time updates do not reset auto-hide"); n++;
 const mainJava = readFileSync(join(here,
@@ -734,7 +734,7 @@ assert.ok(html.includes("#cueBar{display:none;position:fixed;left:50%;top:45%"),
   "cue at screen middle height, clear of lyrics"); n++;
 assert.ok(!html.includes("#cueBar.left"), "cue not side-anchored"); n++;
 assert.ok(html.includes('class="base"'), "sweep gradient on character span"); n++;
-assert.ok(html.includes("lineSweepProgress(singCount"), "line sweep fallback wired"); n++;
+assert.ok(html.includes("highlightProgress(wordMode"), "highlight modes wired, no constant sweep (1.59)"); n++;
 assert.ok(html.includes("normSongKey"), "host dedupe library vs YouTube"); n++;
 const stemJava150 = readFileSync(join(here,
   "../android/app/src/main/java/com/cameron/ktvhost/StemSeparator.java"), "utf8");
@@ -924,11 +924,11 @@ eq(ARTIST_LANG_CHIPS, ["All","CN","HK","KR","JP","EN","Other"]);
             html.includes("runYtSearch(q)"), "live search as typing"); n++;
 }
 // Version strings
-assert.ok(html.includes("v1.58") && html.includes('APP_VERSION = "1.58"') &&
-          html.includes("APP_VERSION_CODE = 59"), "1.58 version strings"); n++;
+assert.ok(html.includes("v1.59") && html.includes('APP_VERSION = "1.59"') &&
+          html.includes("APP_VERSION_CODE = 60"), "1.59 version strings"); n++;
 const gradle152 = readFileSync(join(here, "../android/app/build.gradle"), "utf8");
-assert.ok(gradle152.includes("versionCode 59") &&
-          gradle152.includes('versionName "1.58"'), "gradle 1.58 vc59"); n++;
+assert.ok(gradle152.includes("versionCode 60") &&
+          gradle152.includes('versionName "1.59"'), "gradle 1.59 vc60"); n++;
 console.log("1.53 batch: " + n + " assertions total");
 
 // 1.53 centre cut: p=1 identity, p=0 side only, routing modes.
@@ -1042,3 +1042,119 @@ assert.ok(stemJava158.includes("centreExtractDoc") &&
   stemJava158.includes('remove("lastSepError")'),
   "native centre extraction + stale error cleared"); n++;
 console.log("1.58 tests ok, " + n + " assertions total");
+// ---- 1.59 ----
+// Language: Cantonese characters are not Mandarin.
+eq(detectSongLanguage({lyrics:"我哋唔係咁樣嘅，佢哋嚟睇下啦"}).language, "Cantonese");
+eq(detectSongLanguage({lyrics:"我们没有什么喜欢的，这么爱听说"}).language, "Mandarin");
+eq(detectSongLanguage({lyrics:"桜の花が咲く さくら"}).language, "Japanese");
+eq(detectSongLanguage({lyrics:"사랑해요 그대"}).language, "Korean");
+eq(detectSongLanguage({title:"富士山下", folder:"粵語 Cantonese"}).language, "Cantonese");
+eq(detectSongLanguage({providerLanguage:"yue", lyrics:"你好世界"}).language, "Cantonese");
+eq(providerLanguage("zh-yue"), "Cantonese");
+eq(providerLanguage("cmn"), "Mandarin");
+assert.ok(detectSongLanguage({lyrics:"我哋唔係咁樣嘅 我们没有什么喜欢"}).mixed.length >= 0); n++;
+eq(lineRomanLanguage("我哋唔係咁", "Mandarin"), "Cantonese");
+eq(lineRomanLanguage("我们没有什么喜欢", "Cantonese"), "Mandarin");
+eq(lineRomanLanguage("桜の花", "Mandarin"), "Japanese");
+// Fetched romanisation wins; mixed lines keep their own system.
+const fetched = parseFetchedRoman("[00:01.00]nǐ hǎo shì jiè\n[00:05.00]wǒ ài nǐ");
+eq(fetched[0].syllables, ["nǐ","hǎo","shì","jiè"]);
+eq(alignFetchedRoman([{time:1.2,text:"你好世界"},{time:9,text:"x"}], fetched)[0],
+   ["nǐ","hǎo","shì","jiè"]);
+eq(alignFetchedRoman([{time:9,text:"x"}], fetched)[0], null);
+const romanStub = { pinyin:{"你":"ni-gen","好":"hao-gen"},
+                    jyutping:{"我":"ngo5","哋":"dei6","唔":"m4","係":"hai6"} };
+eq(romanForLine({text:"你好"}, "Mandarin", romanStub, ["nǐ","hǎo"]),
+   {source:"fetched", lang:"Mandarin", syllables:["nǐ","hǎo"]});
+eq(romanForLine({text:"你好"}, "Mandarin", romanStub, null).source, "generated");
+eq(romanForLine({text:"我哋唔係"}, "Cantonese", romanStub, ["wo","men"]).lang,
+   "Cantonese"); // fetched pinyin never forced onto Cantonese line
+// Cards: + bottom-left, pen bottom-right, no Play now.
+const card1 = songCardPlan({title:"T", artist:"A", language:"Mandarin",
+  source:"file", pairedYtId:"erjIy7CjLI0"});
+eq(card1.buttons, ["queue","edit"]); eq(card1.playNow, false);
+eq(card1.queueCorner, "bottom-left"); eq(card1.editCorner, "bottom-right");
+assert.ok(card1.image.includes("erjIy7CjLI0")); n++;
+eq(songCardPlan({title:"T", language:"Korean", artwork:"data:image/jpeg;base64,x"}).image,
+   "data:image/jpeg;base64,x");
+eq(songCardPlan({title:"T", language:"Korean"}).image, "");
+assert.ok(!/>Play now</.test(html), "no Play now button"); n++;
+assert.ok(html.includes('class="card-btn card-queue"') &&
+          html.includes('class="card-btn card-edit"'), "card corners wired"); n++;
+assert.ok(!html.includes('id="romanToggleBtn" type="button" aria-label="Romanisation" title="Romanisation" data-label'),
+  "A button has no text label"); n++;
+assert.ok(html.includes("#controls #romanToggleBtn::after{display:none"),
+  "A button label suppressed in CSS"); n++;
+// Highlight toggle both ways.
+eq(highlightProgress("line", [1,2,3], 3, 1, 4, 1.1), [1,1,1]);
+eq(highlightProgress("word", null, 3, 1, 4, 2), [1,1,1]); // no fake sweep
+const hp = highlightProgress("word", [1,2.2,2.45,2.7], 4, 1, 3.0, 1.9);
+eq(hp[0], 1); eq(hp[1], 0); // held note + gap: no advance
+eq(highlightProgress("word", [1,2.2,2.45,2.7], 4, 1, 3.0, 3.0), [1,1,1,1]);
+assert.ok(html.includes('localStorage.setItem("ktv-highlight-word"'),
+  "highlight mode persists"); n++;
+// Syllable timing on synthetic audio: held note, gap, fast syllables.
+const env = new Array(300).fill(0.01);
+const voice = (a,b) => { for(let i=Math.round(a/0.02); i<Math.round(b/0.02); i++) env[i]=1; };
+voice(1.0,1.8); voice(2.2,2.42); voice(2.45,2.67); voice(2.7,3.0);
+const sylPlan = syllableTimingPlan(env, 0.02,
+  [{time:1,text:"abcd"},{time:4.5,text:"efgh"}], [4,4], 0, 1);
+assert.ok(sylPlan[0].times, "syllable times found"); n++;
+assert.ok(Math.abs(sylPlan[0].times[0]-1.0) < 0.15, "first onset at line start"); n++;
+assert.ok(sylPlan[0].times[1] > 2.0, "second syllable after held note+gap, not equal-split"); n++;
+assert.ok(sylPlan[0].lineEnd > 2.8 && sylPlan[0].lineEnd < 3.2, "voice end detected"); n++;
+eq(sylPlan[1].times, null); // silence -> line-by-line, never guessed
+const flat = syllableTimingPlan(new Array(300).fill(0.5), 0.02,
+  [{time:1,text:"abcdefgh"}], [8], 0, 1);
+eq(flat[0].times, null); // low confidence -> null
+const sweep = syllableSweepProgress(sylPlan[0].times, 1.9, sylPlan[0].lineEnd);
+eq(sweep[0], 1); eq(sweep[1], 0);
+// Bilibili pure helpers + own clock.
+eq(isValidBvid("BV1xx411c7mD"), true); eq(isValidBvid("BV123"), false);
+eq(parseBilibiliId("https://www.bilibili.com/video/BV1xx411c7mD?spm=1"), "BV1xx411c7mD");
+eq(parseBilibiliId("https://youtu.be/erjIy7CjLI0"), "");
+assert.ok(bilibiliEmbedUrl("BV1xx411c7mD", 65, true)
+  .includes("player.bilibili.com/player.html?bvid=BV1xx411c7mD")); n++;
+assert.ok(bilibiliEmbedUrl("BV1xx411c7mD", 65, true).includes("muted=1")); n++;
+assert.ok(bilibiliEmbedUrl("BV1xx411c7mD", 65, true).includes("t=65")); n++;
+assert.ok(bilibiliEmbedUrl("BV1xx411c7mD", 0, false, false).includes("autoplay=0")); n++;
+eq(parseBilibiliDuration("3:45"), 225); eq(parseBilibiliDuration("1:02:03"), 3723);
+const biliRes = normalizeBilibiliResults({data:{result:[
+  {bvid:"BV1xx411c7mD", title:"<em class=\"keyword\">薛之谦</em> 演员",
+   author:"薛之谦", duration:"4:21", pic:"//i0.hdslb.com/x.jpg"},
+  {bvid:"bad", title:"nope"}]}});
+eq(biliRes.length, 1); eq(biliRes[0].title, "薛之谦 演员");
+eq(biliRes[0].duration, 261); eq(biliRes[0].thumbnail, "https://i0.hdslb.com/x.jpg");
+eq(normalizeBilibiliResults({data:{result:[
+  {result_type:"video", data:[{bvid:"BV1xx411c7mD", title:"T", author:"A", duration:"1:00"}]}]}}).length, 1);
+eq(searchSourceChoice("bilibili"), "bilibili");
+eq(searchSourceChoice(null), "youtube"); eq(searchSourceChoice("x"), "youtube");
+let clock = {baseSec:10, startedAtMs:1000, playing:true};
+eq(embedClockTime(clock, 6000), 15);
+clock = embedClockPause(clock, 6000); eq(embedClockTime(clock, 99999), 15);
+clock = embedClockPlay(clock, 100000); eq(embedClockTime(clock, 102000), 17);
+clock = embedClockSeek(clock, 3, 102000); eq(embedClockTime(clock, 103000), 4);
+assert.ok(html.includes('id="searchSource"'), "search source selector"); n++;
+assert.ok(html.includes('localStorage.setItem("ktv-search-source"'),
+  "search source remembered"); n++;
+// AI separation off by default; manual remains; deadlock gone.
+eq(aiSeparationAutoEnabled(null), false);
+eq(aiSeparationAutoEnabled("0"), false);
+eq(aiSeparationAutoEnabled("1"), true);
+assert.ok(html.includes("if(!aiSepAuto) return;"), "auto-separation gated"); n++;
+assert.ok(html.includes('id="aiSepToggle"'), "AI separation settings toggle"); n++;
+assert.ok(html.includes('id="editSeparate"'), "manual Separate in song settings"); n++;
+const stemJava159 = readFileSync(join(here,
+  "../android/app/src/main/java/com/cameron/ktvhost/StemSeparator.java"), "utf8");
+assert.ok(!stemJava159.includes("inFlight.acquire()"),
+  "separation submit/writer deadlock removed"); n++;
+const mainJava159 = readFileSync(join(here,
+  "../android/app/src/main/java/com/cameron/ktvhost/MainActivity.java"), "utf8");
+assert.ok(mainJava159.includes("fetchPage") &&
+          mainJava159.includes("zh.followlyrics.com") &&
+          mainJava159.includes("api.bilibili.com"),
+  "allowlisted native page fetch"); n++;
+assert.ok(html.includes("fetchRomanisation(song)"), "fetched romanisation wired"); n++;
+assert.ok(html.includes("syllableTimingPlan(syncEnv"), "centre-envelope timing wired"); n++;
+console.log("1.59 tests ok, " + n + " assertions total");
+
