@@ -681,6 +681,16 @@ button.step-box{font:inherit}
 #songList,#ytResults,body.tv-mode #songList{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
 @media(max-width:900px){#songList,#ytResults,body.tv-mode #songList{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){#songList,#ytResults,body.tv-mode #songList{grid-template-columns:1fr}}
+#filterRow{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:end}
+#filterRow .lang-chips,#filterRow .sort-chips{margin:0}
+#filterRow .pick-label{margin-bottom:14px}
+#artistGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+#artistGrid .artist-tile{flex-direction:column;justify-content:center;align-items:center;text-align:center;min-height:270px;padding:22px 16px;gap:14px}
+#artistGrid .artist-pic{width:150px;height:150px}
+#artistGrid .artist-text{align-items:center}
+#artistGrid .tile-label{max-width:100%;font-size:1.5rem}
+@media(max-width:900px){#artistGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){#artistGrid{grid-template-columns:1fr}#filterRow{grid-template-columns:1fr}}
 .song-card{min-height:210px}
 .song-card h3{font-size:1.35rem}
 .song-card .artist{font-size:1.05rem}
@@ -718,6 +728,8 @@ button.step-box{font:inherit}
     <section class="tab-panel" data-tab-panel="artists">
       <div class="lang-chips-slot"></div>
       <div id="artistGrid"></div>
+    </section>
+    <section class="tab-panel" data-tab-panel="artist-songs">
       <div class="library-slot"></div>
     </section>
     <section class="tab-panel" data-tab-panel="search" id="searchPanel">
@@ -778,7 +790,7 @@ button.step-box{font:inherit}
         <button class="btn big-action" id="queuePlayPauseBtn" type="button">Play</button>
         <button class="ghost big-action" id="queueSkipBtn" type="button">Next</button>
       </div>
-      <div class="ctl-steppers">
+      <div class="ctl-steppers hidden" aria-hidden="true" style="display:none">
         <div class="ctl-stepper" aria-label="Vocal volume">
           <button class="step-btn" id="queueVocalDownBtn" type="button" aria-label="Vocal volume down"></button>
           <button class="step-box" id="queueVocalBox" type="button" aria-label="Toggle vocals on or off"><span id="queueVocalIcon"></span><span class="step-val" id="queueVocalVal">100%</span></button>
@@ -862,7 +874,7 @@ button.step-box{font:inherit}
 <button class="btn" id="openPlayerBar" type="button">Open player</button>
 <!-- Shared library: moved into the open tab (All / Recent / Artists / Search) -->
 <div id="libraryPanel" style="display:none">
-  <div class="sort-chips" id="sortChips" aria-label="Sort"></div>
+  <div id="filterRow"><div class="sort-chips" id="sortChips" aria-label="Sort"></div></div>
   <div id="songList"></div>
 </div>
 <input id="fileInput" class="hidden" type="file" multiple
@@ -4773,15 +4785,30 @@ function renderArtists(){
       (a.plays ? " \u00b7 played " + a.plays : "") +
       "</small></span></button>"; }).join("");
   for(const b of ag.querySelectorAll("[data-artist]"))
-    b.onclick = () => { artistFilter = b.dataset.artist;
-      renderAll();
-      $("songList")?.scrollIntoView({ behavior:"smooth" }); };
+    b.onclick = () => showArtistSongs(b.dataset.artist);
+}
+/* An artist opens its own page with that artist's songs (Back returns to the artist grid). */
+function showArtistSongs(name){
+  if(!name) return;
+  artistFilter = name;
+  document.body.dataset.tab = "artist-songs";
+  $("tabTitle").textContent = name;
+  for(const panel of document.querySelectorAll("[data-tab-panel]"))
+    panel.classList.toggle("open", panel.dataset.tabPanel === "artist-songs");
+  const slot = document.querySelector('[data-tab-panel="artist-songs"] .library-slot');
+  if(slot) slot.appendChild($("libraryPanel"));
+  $("libraryPanel").style.display = "";
+  const row = $("filterRow"), chips = $("langChips");
+  if(row && chips){ row.insertBefore(chips, row.firstChild); chips.style.display = ""; }
+  $("tabBody").scrollTop = 0;
+  renderAll();
+  setTimeout(() => ($("songList").querySelector(".song-card") || $("tabBackBtn")).focus(), 30);
 }
 function openTab(tab){
   navState = homeNav(navState, { type:"open", tab });
   if(navState.view !== "tab") return;
   if(tab === "all"){ currentFolder = "All"; artistFilter = ""; }
-  if(tab === "artists"){ currentFolder = "All"; }
+  if(tab === "artists"){ currentFolder = "All"; artistFilter = ""; }
   if(tab === "search"){ currentFolder = "All"; artistFilter = ""; }
   document.body.dataset.tab = tab;
   const tile = HOME_TILES.find(t => t.tab === tab);
@@ -4791,7 +4818,10 @@ function openTab(tab){
   const chipSlot = document.querySelector(
     '[data-tab-panel="' + tab + '"] .lang-chips-slot');
   const chips = $("langChips");
-  if(chipSlot && chips){ chipSlot.appendChild(chips);
+  if(chips){
+    const row = $("filterRow");
+    if((tab === "all" || tab === "search") && row) row.insertBefore(chips, row.firstChild);
+    else if(chipSlot) chipSlot.appendChild(chips);
     chips.style.display = ""; }
   const slot = document.querySelector(
     '[data-tab-panel="' + tab + '"] .library-slot');
@@ -4807,6 +4837,8 @@ function openTab(tab){
   setTimeout(() => (focusEl || $("tabBackBtn")).focus(), 30);
 }
 function closeTab(){
+  if(document.body.dataset.tab === "artist-songs"){
+    artistFilter = ""; openTab("artists"); return; }
   navState = homeNav(navState, { type:"back" });
   document.body.dataset.tab = "";
   $("tabView").classList.remove("open");
