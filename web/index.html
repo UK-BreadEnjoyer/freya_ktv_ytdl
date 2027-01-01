@@ -673,6 +673,17 @@ button.step-box{font:inherit}
 #ytPickBanner button{margin-top:8px;display:flex;width:100%}
 #pickUseModal .modal-card{max-width:560px}
 .side-panel .row{display:flex;flex-direction:column;gap:10px}
+/* dropdown filters + song grid (2-3 across, Left/Right to move between songs) */
+.pick-label{display:flex;flex-direction:column;gap:6px;font-size:1.1rem;font-weight:800;margin-bottom:14px}
+.pick-label select{min-height:62px;font-size:1.25rem;padding:12px 16px;width:100%}
+#tabBody .lang-chips,#tabBody .sort-chips{display:block}
+.library-tools{display:block}
+#songList,#ytResults,body.tv-mode #songList{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+@media(max-width:900px){#songList,#ytResults,body.tv-mode #songList{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){#songList,#ytResults,body.tv-mode #songList{grid-template-columns:1fr}}
+.song-card{min-height:210px}
+.song-card h3{font-size:1.35rem}
+.song-card .artist{font-size:1.05rem}
 </style>
 </head>
 <body>
@@ -2402,7 +2413,8 @@ function openPlayerPlan(currentId, queueLength){
    No songs in it = empty list, never a fallback to everything. */
 function filterSongsByLanguage(songList, code, extras){
   if(!code || code === "All") return [...(songList || [])];
-  const ex = extras || extraLanguages(songList);
+  let ex = extras || extraLanguages(songList);
+  if(code === "Tagalog" && !ex.includes("Tagalog")) ex = [...ex, "Tagalog"];
   return (songList || []).filter(s =>
     songLanguageChip(s, ex) === code);
 }
@@ -2412,7 +2424,8 @@ function artistsForLanguage(songList, code){
     const artist = String((s && s.artist) || "").trim();
     if(!artist) continue;
     if(code && code !== "All" &&
-       songLanguageChip(s, extraLanguages(songList)) !== code) continue;
+       songLanguageChip(s, code === "Tagalog" ? [...extraLanguages(songList), "Tagalog"]
+         : extraLanguages(songList)) !== code) continue;
     const cur = map.get(artist) || { artist, count:0, plays:0 };
     cur.count++; cur.plays += (s.playCount || 0);
     map.set(artist, cur);
@@ -4162,31 +4175,37 @@ return true;
 }
 function renderSortChips(){
   const el = $("sortChips"); if(!el) return;
-  el.innerHTML = SORT_CHIPS.map(c => {
-    const active = sortState.mode === c.mode;
-    const label = active && sortState.dir === -1
-      ? c.label.replace("A-Z","Z-A") : c.label;
-    return '<button type="button" class="sort-chip' +
-      (active ? " active" : "") + '" data-sort-chip="' + c.mode +
-      '">' + label + "</button>";
-  }).join("");
-  for(const b of el.querySelectorAll("[data-sort-chip]"))
-    b.onclick = () => { sortState = nextSortState(sortState, b.dataset.sortChip);
-      try { localStorage.setItem("ktv-sort", JSON.stringify(sortState)); } catch(e){}
-      renderSortChips(); renderSongs(); };
+  const opts = [];
+  for(const c of SORT_CHIPS){
+    if(c.mode === "title" || c.mode === "artist"){
+      opts.push([c.mode + ":1", c.label]);
+      opts.push([c.mode + ":-1", c.label.replace("A-Z", "Z-A")]);
+    } else opts.push([c.mode + ":1", c.label]);
+  }
+  const cur = sortState.mode + ":" + (sortState.dir === -1 ? -1 : 1);
+  el.innerHTML = '<label class="pick-label">Sort by <select id="sortSelect" aria-label="Sort by">' +
+    opts.map(([v, l]) => '<option value="' + v + '"' + (v === cur ? " selected" : "") + ">" + l + "</option>").join("") +
+    "</select></label>";
+  $("sortSelect").onchange = () => {
+    const [mode, dir] = $("sortSelect").value.split(":");
+    sortState = { mode, dir: Number(dir) };
+    try { localStorage.setItem("ktv-sort", JSON.stringify(sortState)); } catch(e){}
+    renderSongs(); };
 }
 /* Language chips at the top of every song list (1.60): one shared
    chip row moved into the open tab. No language folder tiles. */
 function renderFolders(){
   const chips = $("langChips"); if(!chips) return;
-  const list = languageChips(songs);
+  const list = languageChips(songs).slice();
+  if(!list.includes("Tagalog")){
+    const oi = list.indexOf("Other");
+    if(oi >= 0) list.splice(oi, 0, "Tagalog"); else list.push("Tagalog");
+  }
   if(!list.includes(artistLang)) artistLang = "All";
-  chips.innerHTML = list.map(c =>
-    '<button type="button" class="lang-chip' +
-    (artistLang === c ? " active" : "") + '" data-lang-chip="' +
-    esc(c) + '">' + esc(c) + "</button>").join("");
-  for(const b of chips.querySelectorAll("[data-lang-chip]"))
-    b.onclick = () => { artistLang = b.dataset.langChip;
+  chips.innerHTML = '<label class="pick-label">Language <select id="langSelect" aria-label="Language">' +
+    list.map(c => '<option value="' + esc(c) + '"' + (artistLang === c ? " selected" : "") + ">" +
+      esc(c === "All" ? "All languages" : c) + "</option>").join("") + "</select></label>";
+  $("langSelect").onchange = () => { artistLang = $("langSelect").value;
       artistFilter = ""; renderFolders(); renderArtists();
       renderSongs(); renderYtResults(); };
 }
@@ -8002,7 +8021,8 @@ function renderYtResults(){
     artistLang === "All" ||
     songLanguageChip({ language:detectSongLanguage(
       { title:r.title, artist:r.channel }).language },
-      extraLanguages(songs)) === artistLang);
+      artistLang === "Tagalog" ? [...extraLanguages(songs), "Tagalog"]
+        : extraLanguages(songs)) === artistLang);
   el.innerHTML = shown.length ? shown.map(({r,i}) =>
     '<article class="song-card tile-' + tileTheme("", i) +
     '" tabindex="0" role="button" data-card-key="' + i +
