@@ -619,6 +619,60 @@ button.step-box{font:inherit}
 .settings-group .sep-method-btn.active,.settings-group .sep-method-btn[aria-pressed="true"]{background:var(--orange);color:#140a00}
 .side-panel .row{margin-bottom:14px}
 .side-panel button,.side-panel .icon-btn{min-height:48px}
+
+#player{overflow:clip}
+/* ===== 1.77 list layout: every menu except Home is a vertical, file-style list
+   (Up/Down only, no sideways moves), with big rows and big cards. ===== */
+#tabBody{max-width:1180px;margin:0 auto;width:100%}
+#tabBody .toolbar,.side-panel .toolbar,.modal-actions,.list-menu{display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:12px;justify-content:flex-start}
+#tabBody .toolbar > *,.side-panel .toolbar > *,.modal-actions > *,.list-menu > *{width:100%;max-width:none;min-width:0;flex:none}
+#tabBody button,#tabBody .btn,#tabBody .ghost,.modal-card button,.side-panel button.btn,.side-panel button.ghost{min-height:64px;font-size:1.2rem;text-align:left;justify-content:flex-start;padding:14px 22px;border-radius:16px}
+#tabBody label,.modal-card label,.side-panel label{display:flex;flex-direction:column;gap:6px;font-size:1.1rem;font-weight:800}
+#tabBody input:not([type=checkbox]):not([type=radio]),#tabBody select,#tabBody textarea,.modal-card input:not([type=checkbox]),.modal-card select{min-height:60px;font-size:1.2rem;padding:12px 16px;width:100%}
+#tabBody .settings-group label:has(input[type=checkbox]),#tabBody label:has(input[type=checkbox]){flex-direction:row;min-height:64px;align-items:center;width:100%}
+.settings-group{padding:20px 24px}
+.settings-group h3,#searchPanel h3,#tabBody h3{font-size:1.15rem}
+/* chips become stacked rows */
+.lang-chips,.sort-chips{flex-direction:column;flex-wrap:nowrap;gap:10px}
+.lang-chip,.sort-chip{width:100%;min-height:58px;text-align:left;border-radius:16px;font-size:1.2rem;padding:14px 22px}
+.kb-row{flex-wrap:wrap}
+/* cards: one big card per row */
+#songList,#ytResults,body.tv-mode #songList{grid-template-columns:1fr;gap:18px}
+.song-card{min-height:230px;border-radius:26px}
+.song-card h3{font-size:1.6rem}
+.song-card .artist{font-size:1.2rem}
+#artistGrid{display:flex;flex-direction:column;gap:16px;grid-auto-rows:auto}
+#artistGrid .artist-tile{flex-direction:row;align-items:center;justify-content:flex-start;gap:22px;min-height:150px;padding:16px 24px;text-align:left;border-radius:26px}
+#artistGrid .artist-pic{flex:none;width:118px;height:118px;border-radius:50%;background:rgba(0,0,0,.28) center/cover no-repeat;border:3px solid rgba(255,255,255,.85);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 22px rgba(0,0,0,.45)}
+#artistGrid .artist-pic svg{width:56px;height:56px;fill:none;stroke:#fff;stroke-width:1.7}
+#artistGrid .artist-text{display:flex;flex-direction:column;gap:6px;min-width:0}
+#artistGrid .tile-label{font-size:1.8rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#artistGrid small{font-size:1.1rem}
+.queue-item{padding:18px 12px;min-height:84px}
+.queue-item b{font-size:1.25rem}
+/* search: keyboard button inside the bar, keyboard hidden by default */
+.search-wrap{display:flex;align-items:center}
+.search-wrap #search{padding-right:84px}
+.kb-toggle{position:absolute;z-index:3;right:8px;top:50%;transform:translateY(-50%);min-height:0 !important;width:64px;height:56px;padding:0 !important;display:flex;align-items:center;justify-content:center !important;border-radius:14px !important;border:2px solid var(--line);background:rgba(255,255,255,.08);color:#fff}
+.kb-toggle[aria-expanded="true"]{background:var(--orange);color:#140a00}
+.kb-toggle:focus-visible{box-shadow:0 0 0 4px #fff,0 0 0 8px var(--orange);outline:none}
+#kbHideBtn{margin:0 0 10px;width:auto}
+.kb-key{min-height:60px !important;min-width:60px;text-align:center !important;justify-content:center !important;padding:10px 14px !important}
+.kb-chip{min-height:56px !important;text-align:center !important}
+#kbKeys .kb-row,#kbLangRow,#kbModeRow{display:flex;flex-wrap:wrap;gap:8px}
+/* search order: Library first until a search is made, then YouTube directly under the bar */
+#searchPanel.open{display:flex;flex-direction:column}
+#searchPanel .search-wrap{order:0}
+#searchPanel #initialsBox{order:1}
+#searchPanel #libSection{order:2}
+#searchPanel #ytSection{order:3}
+#searchPanel.searched #ytSection{order:2}
+#searchPanel.searched #libSection{order:3}
+#searchPanel:not(.searched) #ytSection{display:none}
+#ytPickBanner{padding:14px 18px;border:2px solid var(--orange);border-radius:16px;background:rgba(255,122,0,.12);margin:10px 0}
+#ytPickBanner button{margin-top:8px;display:flex;width:100%}
+#pickUseModal .modal-card{max-width:560px}
+.side-panel .row{display:flex;flex-direction:column;gap:10px}
 </style>
 </head>
 <body>
@@ -655,22 +709,28 @@ button.step-box{font:inherit}
       <div id="artistGrid"></div>
       <div class="library-slot"></div>
     </section>
-    <section class="tab-panel" data-tab-panel="search">
-      <div class="search-wrap"><input id="search" type="search" placeholder="Search songs" aria-label="Search songs" autocomplete="off"></div>
+    <section class="tab-panel" data-tab-panel="search" id="searchPanel">
+      <div class="search-wrap"><input id="search" type="search" placeholder="Search songs" aria-label="Search songs" autocomplete="off">
+        <button type="button" id="kbToggleBtn" class="kb-toggle" aria-label="Show keyboard" aria-expanded="false" title="Keyboard">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"/></svg></button></div>
       <div id="initialsBox" aria-label="Keyboard">
 <div class="kb-row" id="kbLangRow"></div>
 <div class="kb-row" id="kbModeRow"></div>
+<button type="button" class="kb-chip" id="kbHideBtn" aria-label="Hide keyboard" title="Hide keyboard">Hide keyboard</button>
 <div id="initialsQuery" aria-live="polite"></div>
 <div id="kbKeys"></div>
 </div>
-<div class="lang-chips-slot" style="margin-top:14px"></div>
-      <h3>Library</h3>
-      <div class="library-slot"></div>
-      <h3>YouTube</h3>
-      <div style="margin:6px 0"><button class="ghost" id="ytSepBtn" type="button">Pick audio separately</button></div>
-      <div id="ytPickBanner" style="display:none"></div>
-      <div id="ytStatus" role="status"></div>
-      <div id="ytResults"></div>
+      <div id="ytSection">
+        <h3>YouTube</h3>
+        <div id="ytPickBanner" style="display:none"></div>
+        <div id="ytStatus" role="status"></div>
+        <div id="ytResults"></div>
+      </div>
+      <div id="libSection">
+        <div class="lang-chips-slot" style="margin-top:14px"></div>
+        <h3>Library</h3>
+        <div class="library-slot"></div>
+      </div>
     </section>
     <section class="tab-panel" data-tab-panel="add" id="addPanel">
       <h3>Link</h3>
@@ -727,7 +787,6 @@ button.step-box{font:inherit}
       </div>
     </section>
     <section class="tab-panel" data-tab-panel="settings">
-      <p class="note" style="margin:0 0 12px">Remote: &#9650; &#9660; move between rows &middot; &#9664; &#9654; move along a row &middot; OK select &middot; Back return</p>
       <div class="settings-group">
         <h3>Room</h3>
         <div class="toolbar">
@@ -968,6 +1027,19 @@ button.step-box{font:inherit}
     <div class="modal-actions">
       <button class="ghost" id="typePromptCancelBtn" type="button">Cancel</button>
       <button class="btn big-action" id="typePromptSendBtn" type="button">Send</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="pickUseModal" role="dialog" aria-modal="true" aria-labelledby="pickUseTitle">
+  <div class="modal-card list-card">
+    <h2 id="pickUseTitle">Use this for&hellip;</h2>
+    <p id="pickUseName" class="note"></p>
+    <div class="list-menu">
+      <button class="btn big-action" id="pickUseBoth" type="button">Both video and audio</button>
+      <button class="ghost big-action" id="pickUseVideo" type="button">Video only (picture)</button>
+      <button class="ghost big-action" id="pickUseAudio" type="button">Audio only (karaoke track)</button>
+      <button class="ghost big-action" id="pickUseCancel" type="button">Cancel</button>
     </div>
   </div>
 </div>
@@ -2043,36 +2115,33 @@ function ktvLineState(lines, t, ends){
   const idx = lyricsIndexAt(lines, t);
   if(idx < 0){
     const first = lines[0];
-    /* First line ALWAYS gets its countdown preview, even when it
-       starts almost immediately (Bohemian Rhapsody 1.33s, 1.60):
-       the old first.time>=1.5 gate meant line 1 and the line-2
-       preview popped in together at 1.33s, line 2 sitting ABOVE
-       line 1, so it read as if line 2 was first. */
+    /* Intro: the timer runs from the start of the song up to the first line,
+       only when that wait is longer than 5 seconds. The first line's preview
+       still appears in the last 4 seconds. */
+    const introCue = first.time > 5 && t >= 0;
+    const cueP = introCue ? Math.min(1, Math.max(0, t / first.time)) : 0;
     if(first.time - t <= 4)
       return { mode:"countdown", curIdx:0, nextIdx:-1, prevIdx:-1,
-               curSide:side(0), cueIdx:first.time > 5 ? 0 : -1,
-               cueProgress:Math.min(1, Math.max(0,
-                 1 - (first.time - t) /
-                   Math.max(0.5, Math.min(4, first.time)))) };
-    return blank;
+               curSide:side(0), cueIdx:introCue ? 0 : -1, cueProgress:cueP };
+    return introCue ? Object.assign({}, blank, { cueIdx:0, cueProgress:cueP }) : blank;
   }
   const line = lines[idx], next = lines[idx+1] || null;
   const chars = String(line.text || "").replace(/\s/g, "").length;
   const estDur = Math.min(8, Math.max(3, chars * 0.32 + 1.2));
   const holdEnd = line.time + estDur + 1.2;
+  /* Gap timer: starts only once this line has FINISHED being sung (real end
+     when known, else the estimated end) and only when more than 5 seconds
+     remain until the next line. It fills over the whole gap. */
+  const endNow = ends && ends[idx] > line.time ? ends[idx] : line.time + estDur;
+  const gapLen = next ? next.time - endNow : 0;
+  const cueOn = !!next && gapLen > 5 && t >= endNow && t < next.time;
+  const cueIdx = cueOn ? idx + 1 : -1;
+  const cueProgress = cueOn ? Math.min(1, Math.max(0, (t - endNow) / gapLen)) : 0;
   if(next && t > holdEnd){
-    if(next.time - t <= 4) {
-      /* Timer only for real gaps: more than 5s between the end of this
-         line (real end when known) and the next one starting. */
-      const endNow = ends && ends[idx] > line.time ? ends[idx] : line.time + estDur;
-      const longGap = next.time - endNow > 5;
+    if(next.time - t <= 4)
       return { mode:"countdown", curIdx:idx+1, nextIdx:-1,
-               prevIdx:idx,
-               curSide:side(idx+1), cueIdx:longGap ? idx+1 : -1,
-               cueProgress:Math.min(1, Math.max(0,
-                 1 - (next.time - t) / 4)) };
-    }
-    return blank; // instrumental: no lyrics on screen
+               prevIdx:idx, curSide:side(idx+1), cueIdx, cueProgress };
+    return Object.assign({}, blank, { cueIdx, cueProgress }); // instrumental: no lyrics on screen
   }
   let prevIdx = idx > 0 && t - line.time < 1.4 ? idx - 1 : -1;
   /* Overlapping lines (duets, echoes, answer lines): the previous line
@@ -2100,12 +2169,8 @@ function ktvLineState(lines, t, ends){
      (Cameron 29 Dec): cue appearing must never finish/jump the
      highlight. Cue shows in the last 4s before the next line while
      mode stays "singing" and the sweep continues normally. */
-  const cueOn = next && next.time - t <= 4 && next.time > t;
   return { mode:"singing", curIdx:idx, nextIdx, prevIdx, prevHold,
-           curSide:side(idx),
-           cueIdx: cueOn ? idx + 1 : -1,
-           cueProgress: cueOn
-             ? Math.min(1, Math.max(0, 1 - (next.time - t) / 4)) : 0 };
+           curSide:side(idx), cueIdx, cueProgress };
 }
 /* Gradual highlighter sweep: each unit fills left-to-right between
    its real onset and the next unit's onset. */
@@ -4664,20 +4729,30 @@ function renderHome(){
   bindControlBox(grid);
   updateReturnButtons();
 }
+function artistPicture(name){
+  const list = songs.filter(x => String(x.artist || "").trim() === name);
+  for(const x of list){
+    const img = songCardPlan(x, null).image;
+    if(img) return img;
+  }
+  return "";
+}
 function renderArtists(){
   const ag = $("artistGrid"); if(!ag) return;
   const arts = artistsForLanguage(songs, artistLang).slice(0, 60);
   ag.innerHTML = (artistFilter
-    ? '<button type="button" class="browse-tile artist-tile tile-rose active" data-artist=""><span class="tile-icon">' + ICONS.users + '</span><span class="tile-label">All artists</span><small>clear</small></button>'
+    ? '<button type="button" class="browse-tile artist-tile tile-rose active" data-artist=""><span class="artist-pic">' + ICONS.users + '</span><span class="artist-text"><span class="tile-label">All artists</span><small>Clear the artist filter</small></span></button>'
     : "") +
-    arts.map((a,i) =>
-      '<button type="button" class="browse-tile artist-tile tile-' +
+    arts.map((a,i) => {
+      const pic = artistPicture(a.artist);
+      return '<button type="button" class="browse-tile artist-tile tile-' +
       tileTheme("", i+2) + (artistFilter === a.artist ? " active" : "") +
-      '" data-artist="' + esc(a.artist) + '"><span class="tile-icon">' +
-      ICONS.users + '</span><span class="tile-label">' + esc(a.artist) +
-      "</span><small>" + a.count + " songs" +
+      '" data-artist="' + esc(a.artist) + '"><span class="artist-pic"' +
+      (pic ? ' style="background-image:url(\'' + esc(pic) + '\')"' : "") + '>' +
+      (pic ? "" : ICONS.users) + '</span><span class="artist-text"><span class="tile-label">' + esc(a.artist) +
+      "</span><small>" + a.count + (a.count === 1 ? " song" : " songs") +
       (a.plays ? " \u00b7 played " + a.plays : "") +
-      "</small></button>").join("");
+      "</small></span></button>"; }).join("");
   for(const b of ag.querySelectorAll("[data-artist]"))
     b.onclick = () => { artistFilter = b.dataset.artist;
       renderAll();
@@ -4745,14 +4820,9 @@ lr.innerHTML = KB_LANGUAGES.map(x =>
 mr.innerHTML = KB_MODES.map(x =>
 '<button type="button" class="kb-chip' + (kbMode===x.id?" active":"") +
 '" data-kb-mode="' + x.id + '">' + x.label + "</button>").join("") +
-'<button type="button" class="kb-chip" id="kbHideBtn" aria-label="Hide keyboard" title="Hide keyboard">' +
-'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10M9 21l3-3 3 3"/></svg></button>';
-const kbHide = $("kbHideBtn");
-if(kbHide) kbHide.onclick = () => {
-  document.body.classList.toggle("kb-hidden");
-  if(document.activeElement) document.activeElement.blur();
-};
+"";
 $("initialsQuery").textContent = kbQuery;
+refreshSearchOrder();
 const rows = kbMode === "qwerty"
 ? ["QWERTYUIOP","ASDFGHJKL","ZXCVBNM"]
 : ["ABCDEFGHIJ","KLMNOPQRST","UVWXYZ"];
@@ -4790,7 +4860,23 @@ else searchDebounce = setTimeout(() => runYtSearch(q), 450);
 document.querySelector('[data-kb-key="' + k + '"]')?.focus();
 };
 }
+function setKeyboardOpen(open){
+  document.body.classList.toggle("kb-hidden", !open);
+  const t = $("kbToggleBtn"); if(t){ t.setAttribute("aria-expanded", String(open));
+    t.setAttribute("aria-label", open ? "Close keyboard" : "Show keyboard"); }
+  if(open) setTimeout(() => document.querySelector("#kbKeys .kb-key")?.focus(), 30);
+  else $("kbToggleBtn")?.focus();
+}
+document.body.classList.add("kb-hidden");
+$("kbToggleBtn").onclick = () => setKeyboardOpen(document.body.classList.contains("kb-hidden"));
+$("kbHideBtn").onclick = () => setKeyboardOpen(false);
+function refreshSearchOrder(){
+  const on = !!($("search").value.trim() || (typeof kbQuery === "string" && kbQuery) ||
+    (typeof ytResults !== "undefined" && ytResults.length));
+  $("searchPanel").classList.toggle("searched", on);
+}
 $("search").addEventListener("input", () => {
+  refreshSearchOrder();
   renderSongs();
   const q = $("search").value.trim();
   clearTimeout(searchDebounce);
@@ -7791,46 +7877,64 @@ async function queueYt(meta, audioMeta){
   ensureLyrics(song);
 }
 /* Search-result card + button: queue only, no Play now (1.59). */
-/* Pick video and audio separately: tap the music video, then the karaoke audio. */
-let ytSepAudio = false, ytPendingVideo = null;
+/* Pick video and audio separately: tap a result, then choose whether it is
+   used for the video, the audio, or both. Picking only one half waits for the
+   other half (or "use same"). */
+let ytPickVideo = null, ytPickAudio = null, ytPickResult = null;
 function updatePickUi(){
-  const btn = $("ytSepBtn"), ban = $("ytPickBanner");
-  if(!btn || !ban) return;
-  btn.classList.toggle("active", ytSepAudio);
-  btn.textContent = ytSepAudio ? "Separate audio: ON" : "Pick audio separately";
+  const ban = $("ytPickBanner");
+  if(!ban) return;
   ban.innerHTML = "";
-  if(!ytSepAudio){ ban.style.display = "none"; return; }
+  if(!ytPickVideo && !ytPickAudio){ ban.style.display = "none"; return; }
   ban.style.display = "";
   const msg = document.createElement("div");
-  msg.style.cssText = "font-weight:800;margin:6px 0";
-  if(!ytPendingVideo){ msg.textContent = "Step 1: tap the music VIDEO you want."; ban.appendChild(msg); return; }
-  msg.textContent = "Video: " + (ytPendingVideo.title || ytPendingVideo.videoId) +
-    "  \u2192  Step 2: tap the AUDIO (karaoke) version.";
+  msg.style.cssText = "font-weight:800;margin:6px 0;font-size:1.15rem";
+  const t = x => x ? (x.title || x.videoId) : "\u2014";
+  msg.textContent = "Video: " + t(ytPickVideo) + "   |   Audio: " + t(ytPickAudio) +
+    (ytPickVideo ? "  \u2192  now tap the AUDIO version." : "  \u2192  now tap the VIDEO version.");
   ban.appendChild(msg);
   const mk = (label, fn) => { const b = document.createElement("button");
-    b.type = "button"; b.className = "ghost"; b.textContent = label; b.onclick = fn;
-    b.style.marginRight = "8px"; ban.appendChild(b); };
+    b.type = "button"; b.className = "ghost big-action"; b.textContent = label; b.onclick = fn;
+    ban.appendChild(b); };
+  const have = ytPickVideo || ytPickAudio;
   mk("Search karaoke version", () => {
-    $("search").value = (ytPendingVideo.title || "") + " karaoke";
-    runYtSearch($("search").value);
+    $("search").value = (have.title || "") + (ytPickVideo ? " karaoke" : " official video");
+    $("search").dispatchEvent(new Event("input"));
   });
-  mk("Use the same video for audio", () => {
-    const v = ytPendingVideo; ytPendingVideo = null; updatePickUi(); queueYt(v);
+  mk(ytPickVideo ? "Use the same video for audio" : "Use the same for the video", () => {
+    const v = ytPickVideo || ytPickAudio; ytPickVideo = ytPickAudio = null; updatePickUi(); queueYt(v);
   });
-  mk("Cancel", () => { ytPendingVideo = null; updatePickUi(); });
+  mk("Cancel", () => { ytPickVideo = ytPickAudio = null; updatePickUi(); });
+}
+function finishPick(){
+  if(ytPickVideo && ytPickAudio){
+    const v = ytPickVideo, a = ytPickAudio; ytPickVideo = ytPickAudio = null; updatePickUi();
+    return queueYt(v, a.videoId === v.videoId ? null : a);
+  }
+  updatePickUi();
+}
+function closePickUse(){
+  $("pickUseModal").classList.remove("open");
+  ytPickResult = null;
 }
 async function queueStreamResult(result){
   if(!result) return;
-  if(ytSepAudio){
-    if(!ytPendingVideo){ ytPendingVideo = result; updatePickUi(); return; }
-    const v = ytPendingVideo; ytPendingVideo = null; updatePickUi();
-    return queueYt(v, result.videoId === v.videoId ? null : result);
-  }
-  return queueYt(result);
+  ytPickResult = result;
+  $("pickUseName").textContent = result.title || result.videoId;
+  $("pickUseModal").classList.add("open");
+  setTimeout(() => $("pickUseBoth").focus(), 30);
 }
-$("ytSepBtn").onclick = () => {
-  ytSepAudio = !ytSepAudio; ytPendingVideo = null; updatePickUi();
+$("pickUseBoth").onclick = () => {
+  const r = ytPickResult; closePickUse(); if(!r) return;
+  if(ytPickVideo && !ytPickAudio){ ytPickAudio = r; return finishPick(); }
+  if(ytPickAudio && !ytPickVideo){ ytPickVideo = r; return finishPick(); }
+  ytPickVideo = ytPickAudio = null; updatePickUi(); return queueYt(r);
 };
+$("pickUseVideo").onclick = () => { const r = ytPickResult; closePickUse(); if(!r) return;
+  ytPickVideo = r; finishPick(); };
+$("pickUseAudio").onclick = () => { const r = ytPickResult; closePickUse(); if(!r) return;
+  ytPickAudio = r; finishPick(); };
+$("pickUseCancel").onclick = closePickUse;
 
 /* Search: optional Data API key -> host LAN proxy (Invidious/Piped) ->
    direct public instances. Paste-a-link always works. */
@@ -7893,6 +7997,7 @@ async function searchYouTube(query){
 }
 function renderYtResults(){
   const el = $("ytResults"); if(!el) return;
+  setTimeout(refreshSearchOrder, 0);
   const shown = ytResults.map((r,i) => ({ r, i })).filter(({r}) =>
     artistLang === "All" ||
     songLanguageChip({ language:detectSongLanguage(
@@ -8856,7 +8961,7 @@ function moveFocus(dir){
 function rowNavScope(){
   if(document.querySelector(".modal.open") ||
      document.querySelector(".side-panel.open")) return true;
-  return navState.view === "tab" && document.body.dataset.tab === "settings" &&
+  return navState.view === "tab" && !!document.body.dataset.tab &&
     !$("player").classList.contains("open");
 }
 function rowNav(dir){
@@ -8892,6 +8997,15 @@ function rowNav(dir){
   target.el.scrollIntoView({ block:"center", inline:"nearest", behavior:"smooth" });
   return true;
 }
+/* The player must never scroll or shift (a focused control inside a sliding
+   side panel used to drag the whole picture sideways). */
+(function pinPlayer(){
+  const p = document.getElementById("player");
+  const reset = () => { if(p.scrollLeft || p.scrollTop){ p.scrollLeft = 0; p.scrollTop = 0; } };
+  p.addEventListener("scroll", reset, { passive:true });
+  document.addEventListener("focusin", () => { setTimeout(reset, 0); setTimeout(reset, 300); });
+  document.addEventListener("click", () => { setTimeout(reset, 0); setTimeout(reset, 300); });
+})();
 /* Dialogs / side panels: put the focus inside when they open (first real
    control, not the close button) and give it back to the opener on close. */
 (function watchOverlays(){
@@ -8910,13 +9024,13 @@ function rowNav(dir){
           const first = [...el.querySelectorAll("button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),summary")]
             .filter(x => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
           const pick = first.find(x => !x.classList.contains("panel-close")) || first[0];
-          if(pick) pick.focus();
+          if(pick) pick.focus({ preventScroll:true });
         }, 120);
       } else if(!isOpen && wasOpen){
         const back = openers.get(el); openers.delete(el);
         setTimeout(() => { if(back && document.contains(back) &&
           (!document.activeElement || document.activeElement === document.body ||
-           el.contains(document.activeElement))) back.focus(); }, 60);
+           el.contains(document.activeElement))) back.focus({ preventScroll:true }); }, 60);
       }
     }
   });
