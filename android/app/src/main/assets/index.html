@@ -222,7 +222,8 @@ details.import-options summary{color:var(--muted);cursor:pointer;padding:6px 0}
 .ktv-line .w .base::after{content:attr(data-t);position:absolute;left:0;top:0;width:calc(var(--p,0)*100%);overflow:hidden;white-space:nowrap;color:var(--orange2);-webkit-text-fill-color:var(--orange2);text-shadow:0 2px 3px #000,0 0 14px rgba(0,0,0,.9)}
 .ktv-line .w ruby rt{color:#ffd9a8;-webkit-text-fill-color:#ffd9a8;opacity:calc(.88 + .12*var(--p,0))}
 .ktv-line.next .w,.ktv-line.countdown .w{--p:0}
-.ktv-line.prev .w{--p:1}
+.ktv-line.prev .w,.ktv-line.prevhold .w{--p:1}
+.ktv-line.prevhold{color:#fff;opacity:.9}
 /* Intro countdown cue line sweeping toward the lyric */
 /* Countdown cue (1.58, Cameron: move timer more into the middle
    of the page): fixed at screen-centre height, clear of the
@@ -606,6 +607,18 @@ button.step-box{font:inherit}
 #qrBox img{width:clamp(80px,15vh,130px);height:clamp(80px,15vh,130px)}
 #qrBox .qr-code{font-size:clamp(1rem,2.6vh,1.5rem);margin-top:4px}
 #cueBar{top:calc(100vh - var(--lb-bottom) - var(--lb-h) - 12px);transform:translateX(-50%);font-size:clamp(1.3rem,min(3.4vw,6.2vh),2.9rem)}
+
+/* TV: settings are grouped into clear cards with big, obvious targets. */
+.settings-group{background:rgba(255,255,255,.045);border-radius:20px;padding:18px 22px;margin-bottom:18px}
+.settings-group .toolbar{gap:12px;flex-wrap:wrap}
+.settings-group .big-action{min-height:56px;font-size:1.08rem}
+.settings-group label:has(input[type=checkbox]){display:inline-flex;flex-direction:row;align-items:center;gap:14px;
+  font-size:1.1rem;padding:12px 18px;border-radius:14px;background:rgba(255,255,255,.08);cursor:pointer}
+.settings-group input[type=checkbox]{width:26px;height:26px;accent-color:var(--orange)}
+.settings-group label:has(input:focus-visible){box-shadow:0 0 0 3px #fff,0 0 0 6px rgba(255,122,0,.85);transform:scale(1.03)}
+.settings-group .sep-method-btn.active,.settings-group .sep-method-btn[aria-pressed="true"]{background:var(--orange);color:#140a00}
+.side-panel .row{margin-bottom:14px}
+.side-panel button,.side-panel .icon-btn{min-height:48px}
 </style>
 </head>
 <body>
@@ -714,6 +727,7 @@ button.step-box{font:inherit}
       </div>
     </section>
     <section class="tab-panel" data-tab-panel="settings">
+      <p class="note" style="margin:0 0 12px">Remote: &#9650; &#9660; move between rows &middot; &#9664; &#9654; move along a row &middot; OK select &middot; Back return</p>
       <div class="settings-group">
         <h3>Room</h3>
         <div class="toolbar">
@@ -1716,15 +1730,35 @@ const SIMPLIFIED_LINE_CHARS = /[国爱听说读写买卖车马龙云风飞这们
    Mandarin line and vice versa. Kana/hangul/Cantonese markers
    decide first, then Mandarin markers / simplified script;
    otherwise the song language stands. */
-function lineRomanLanguage(text, songLanguage){
+/* Whole-song script evidence, so a Han-only line takes its system from what
+   the REST of the lyrics are (kana -> Japanese, Cantonese markers ->
+   Jyutping, else pinyin) instead of the song's language tag. The tag is
+   only a last-resort tie-break when the lyrics carry no evidence at all. */
+function lyricsScriptContext(lyricsText, hintLanguage){
+  let kana = false, cant = 0, mand = 0, simp = false;
+  for(const raw of String(lyricsText || "").split(/\n/)){
+    const l = raw.replace(/\[[^\]]*\]/g, "");
+    if(/[\u3040-\u30ff\u31f0-\u31ff]/.test(l)) kana = true;
+    if(CANTONESE_CHARS.test(l) || CANTONESE_LINE_WORDS.test(l)) cant++;
+    else if(MANDARIN_LINE_WORDS.test(l) || SIMPLIFIED_LINE_CHARS.test(l)) mand++;
+    if(SIMPLIFIED_LINE_CHARS.test(l)) simp = true;
+  }
+  const cantonese = cant > mand || (cant === 0 && mand === 0 && !simp &&
+                                    hintLanguage === "Cantonese");
+  return { kana, cantonese };
+}
+function lineRomanLanguage(text, songLanguage, ctx){
   const s = String(text || "");
   if(/[\u3040-\u30ff\u31f0-\u31ff]/.test(s)) return "Japanese";
   if(/[\uac00-\ud7a3\u1100-\u11ff]/.test(s)) return "Korean";
   if(CANTONESE_CHARS.test(s) || CANTONESE_LINE_WORDS.test(s))
     return "Cantonese";
   if(MANDARIN_LINE_WORDS.test(s)) return "Mandarin";
-  if(songLanguage === "Cantonese" && SIMPLIFIED_LINE_CHARS.test(s))
-    return "Mandarin";
+  if(SIMPLIFIED_LINE_CHARS.test(s)) return "Mandarin";
+  if(ctx){
+    if(!/[\u3400-\u9fff\uf900-\ufaff]/.test(s)) return "English";
+    return ctx.kana ? "Japanese" : ctx.cantonese ? "Cantonese" : "Mandarin";
+  }
   if(["Mandarin","Cantonese","Japanese","Korean"].includes(songLanguage))
     return songLanguage;
   if(/[\u3400-\u9fff\uf900-\ufaff]/.test(s)) return "Mandarin";
@@ -1741,9 +1775,11 @@ function buttonVisibility(song, lyricsText){
   const kana = /[\u3040-\u30ff]/.test(text);
   const hangul = /[\uac00-\ud7a3]/.test(text);
   return {
-    script: lang === "Mandarin" || lang === "Cantonese" || han,
-    roman: ["Mandarin","Cantonese","Japanese","Korean"].includes(lang) ||
-           han || kana || hangul,
+    // Decided by what is actually sung, not the language tag (mixed-language
+    // songs); the tag is only used while no lyrics are loaded yet.
+    script: text.trim() ? han : (lang === "Mandarin" || lang === "Cantonese"),
+    roman: text.trim() ? (han || kana || hangul)
+      : ["Mandarin","Cantonese","Japanese","Korean"].includes(lang),
     restart: true,
     qrInSettings: true,
     qrInBottomBar: false
@@ -1999,7 +2035,7 @@ function micTogglePercent(percent, lastNonZero){
    appears after that, animating in slowly. During a long instrumental
    gap no lyrics show at all; the upcoming line appears with the
    countdown cue in the last 4 seconds. */
-function ktvLineState(lines, t){
+function ktvLineState(lines, t, ends){
   const blank = { mode:"blank", curIdx:-1, nextIdx:-1, prevIdx:-1,
                   curSide:"left", cueIdx:-1, cueProgress:0 };
   if(!lines || !lines.length) return blank;
@@ -2033,7 +2069,23 @@ function ktvLineState(lines, t){
                  1 - (next.time - t) / 4)) };
     return blank; // instrumental: no lyrics on screen
   }
-  const prevIdx = idx > 0 && t - line.time < 1.4 ? idx - 1 : -1;
+  let prevIdx = idx > 0 && t - line.time < 1.4 ? idx - 1 : -1;
+  /* Overlapping lines (duets, echoes, answer lines): the previous line
+     stays on screen until it has actually finished being sung, not just
+     1.4s after the next one starts. Real vocal line ends are used when
+     known; otherwise only when the next line clearly starts before the
+     previous line's text could have been sung. */
+  let prevHold = false;
+  if(prevIdx < 0 && idx > 0){
+    const p = lines[idx-1];
+    const pChars = String(p.text || "").replace(/\s/g, "").length;
+    const pDur = Math.min(8, Math.max(2.5, pChars * 0.26 + 0.8));
+    const realEnd = ends && ends[idx-1] > p.time ? ends[idx-1] : 0;
+    const overlaps = realEnd ? realEnd > line.time + 0.3
+                             : line.time - p.time < pDur * 0.6;
+    const pEnd = (realEnd || p.time + pDur) + 0.3;
+    if(overlaps && t < pEnd && t - p.time < 20){ prevIdx = idx - 1; prevHold = true; }
+  }
   /* Next preview waits 1.4s into EVERY line, first included
      (1.60): idx 0 has no previous line to linger, so the preview
      used to appear instantly above line 1. */
@@ -2044,7 +2096,7 @@ function ktvLineState(lines, t){
      highlight. Cue shows in the last 4s before the next line while
      mode stays "singing" and the sweep continues normally. */
   const cueOn = next && next.time - t <= 4 && next.time > t;
-  return { mode:"singing", curIdx:idx, nextIdx, prevIdx,
+  return { mode:"singing", curIdx:idx, nextIdx, prevIdx, prevHold,
            curSide:side(idx),
            cueIdx: cueOn ? idx + 1 : -1,
            cueProgress: cueOn
@@ -2482,8 +2534,8 @@ function alignFetchedRoman(lines, fetched){
    with the sung units, else generated. Mixed songs: the line's
    own language decides the system (pinyin vs Jyutping vs romaji),
    fetched pinyin only applies to Mandarin lines. */
-function romanForLine(line, songLanguage, roman, fetchedSyllables){
-  const lang = lineRomanLanguage(line && line.text, songLanguage);
+function romanForLine(line, songLanguage, roman, fetchedSyllables, ctx){
+  const lang = lineRomanLanguage(line && line.text, songLanguage, ctx);
   const units = lyricUnits(line && line.text, lang, roman)
     .filter(u => /[\p{L}\p{N}]/u.test(u.unit));
   if(fetchedSyllables && fetchedSyllables.length &&
@@ -3461,6 +3513,7 @@ function pollRequests(){
         if(!song) return;
         trackRequest(r.requestId, song);
         guestDownload(song);
+        if(dupQueued(song.id)) return;
         queue.push(song.id); saveQueue(); renderQueue(); maybeAutoPlay();
         toast((r.name ? r.name + " added: " : "Guest added: ") + song.title);
         ensureLyrics(song); autoSeparate(song);
@@ -3471,6 +3524,7 @@ function pollRequests(){
     if(!song) continue;
     trackRequest(r.requestId, song);
     if(isYt(song)) guestDownload(song);
+    if(dupQueued(song.id)) continue;
     queue.push(song.id);
     toast((r.name ? r.name + " added: " : "Guest added: ") + song.title);
     ensureLyrics(song);   // deferred fetch starts on first queue
@@ -4179,9 +4233,18 @@ function renderSongs(){
     id => songAction("edit", id));
 }
 function byId(id){ return songs.find(s=>s.id===id); }
+/* One copy of a song in the waiting queue: a second tap (or a guest and a
+   controller adding the same song) gets a message instead of a duplicate. */
+function dupQueued(id){
+  if(!queue.includes(id)) return false;
+  const s = byId(id);
+  toast("Already in the queue: " + (s ? s.title : "that song"));
+  return true;
+}
 async function songAction(act, id){
   const s = byId(id); if(!s) return;
   if(act === "queue"){
+    if(dupQueued(id)) return;
     if(window.__ctlJoined){ queue.push(id); renderQueue();
       sendCtlCmd({ cmd:"queue-add", songId:id }); }
     else { hostDownload(s); queue.push(id); saveQueue(); renderQueue(); maybeAutoPlay(); ensureLyrics(s); autoSeparate(s); }
@@ -4954,8 +5017,9 @@ function fetchPageNative(url){
    romaji/RR unless a fetched source exists for them. */
 async function fetchRomanisation(song){
   if(!song || !song.lyrics) return;
-  if(!["Mandarin","Cantonese"].includes(song.language) &&
-     !/[一-鿿]/.test(song.lyrics)) return;
+  // Decided by the lyrics, not the language tag (mixed-language songs).
+  if(!/[\u4e00-\u9fff]/.test(song.lyrics) ||
+     /[\u3040-\u30ff]/.test(song.lyrics)) return;
   const title = (song.title || "").trim();
   if(!title) return;
   /* Cache invalidation: fetched romanisation is keyed to the
@@ -5409,20 +5473,22 @@ async function loadRoman(){
   const s = byId(currentId); if(s) buildLyricsLines(s);
  renderSongs();
 }
+let lyricsCtx = null;
 function buildLyricsLines(song){
   lyricsSongId = song.id;
   const lines = lyricsToLines(song.lyrics || "", song.duration || currentDurationSec());
   // Per-line language: Cantonese songs can contain Mandarin lines
   // (Jyutping vs pinyin), Japanese lines get romaji, etc.
+  lyricsCtx = lyricsScriptContext(song.lyrics || "", song.language);
   const withLang = lines.map(l => ({
-    ...l, lang: lineRomanLanguage(l.text, song.language) }));
+    ...l, lang: lineRomanLanguage(l.text, song.language, lyricsCtx) }));
   const fetched = alignFetchedRoman(lines,
     parseFetchedRoman(song.fetchedRoman || ""));
   // v7: per-line Mandarin/Cantonese detection broadened
   // (根本你不懂得愛我 lines were cached as Jyutping); the key
   // carries the per-line language signature + fetched length so
   // any detection/fetch change invalidates the cached roman.
-  const cacheKey = "v7|" +
+  const cacheKey = "v7|" + "s2|" +
     (song.fetchedRoman ? "f" + song.fetchedRoman.length : "g") +
     "|" + song.language + "|" + (song.lyrics || "").length +
     "|" + lines.length + "|" +
@@ -5436,7 +5502,7 @@ function buildLyricsLines(song){
       fetchedSyllables: fetched[i] }));
   } else {
     lyricsLines = withLang.map((l,i) => ({ ...l,
-      roman: romanForLine(l, song.language, roman, fetched[i])
+      roman: romanForLine(l, song.language, roman, fetched[i], lyricsCtx)
                .syllables.join(" "),
       fetchedSyllables: fetched[i] }));
     if(roman || !needsRomanData){
@@ -5547,7 +5613,9 @@ function updateLyrics(force){
   const trimStart = trimRange(song, rawDurationSec()).start;
   const t = trimLyricTime(song, currentTimeSec(), rawDurationSec()) *
     (song.lyricsScale || 1) + (song.lyricsOffset || 0)/1000;
-  const st = ktvLineState(lyricsLines, t);
+  const lineEndsNow = song.lineEnds
+    ? lyricsLines.map((_, i) => song.lineEnds[i] ? song.lineEnds[i] - trimStart : 0) : null;
+  const st = ktvLineState(lyricsLines, t, lineEndsNow);
   lastLineIdx = st.mode === "singing" ? st.curIdx
     : st.mode === "countdown" ? st.curIdx - 1 : lyricsIndexAt(lyricsLines, t);
   // Word-by-word only where real vocal-stem timings exist for this
@@ -5561,7 +5629,7 @@ function updateLyrics(force){
     ? rawMarkers.map(m => m - trimStart) : null;
   const wordOk = !!(wordMode && markers && markers.length);
   const sweeping = sweepIdx >= 0;
-  const sig = [st.mode, st.curIdx, st.nextIdx, st.prevIdx, sweeping,
+  const sig = [st.mode, st.curIdx, st.nextIdx, st.prevIdx, !!st.prevHold, sweeping,
                lyricsScript, showRoman].join("|");
   if(sig !== lastLyricSig || force){
     lastLyricSig = sig;
@@ -5590,7 +5658,7 @@ function updateLyrics(force){
     // Previous line lingers on its side; next preview takes that
     // side only after the previous line has faded (state machine
     // guarantees they never share the slot at the same time).
-    put(st.prevIdx, "prev");
+    put(st.prevIdx, st.prevHold ? "prevhold" : "prev");
     put(st.nextIdx, "next");
     put(st.curIdx, st.mode === "countdown" ? "countdown"
         : "cur");
@@ -5800,7 +5868,7 @@ async function analyseLocalAudio(song){
        syllableTimingPlan: low confidence lines stay line-by-line,
        never equal-split. */
     const unitCounts = lines.map(l =>
-      lyricUnits(l.text, lineRomanLanguage(l.text, song.language),
+      lyricUnits(l.text, lineRomanLanguage(l.text, song.language, lyricsScriptContext(song.lyrics || "", song.language)),
                  roman).filter(u => /[\p{L}\p{N}]/u.test(u.unit)).length);
     const plan = syllableTimingPlan(syncEnv, .02, lines, unitCounts,
       (song.lyricsOffset || 0) / 1000, song.lyricsScale || 1);
@@ -6187,7 +6255,7 @@ $("lyricsSyncBtn").onclick = () => {
   $("lyricsSyncList").innerHTML = lyricsLines.map((l,i) =>
     '<button type="button" class="sync-line" data-sync-line="' + i + '">' +
     "<small>" + fmtTime(l.time) + "</small>" +
-    renderLyricLine(l.text, song.language) + "</button>").join("");
+    renderLyricLine(l.text, l.lang || lineRomanLanguage(l.text, song.language, lyricsCtx)) + "</button>").join("");
   for(const b of $("lyricsSyncList").querySelectorAll("[data-sync-line]"))
     b.onclick = async () => {
       const line = lyricsLines[Number(b.dataset.syncLine)];
@@ -7683,6 +7751,7 @@ async function queueYt(meta, audioMeta){
   if(window.__ctlJoined){
     if(!meta || !isValidVideoId(meta.videoId)){
       setYtStatus("Not a YouTube link"); return; }
+    if(dupQueued("yt-" + meta.videoId)){ setYtStatus("Already in the queue."); return; }
     sendCtlCmd({ cmd:"queue-stream", youtube:meta,
       audioVideoId:audioMeta && audioMeta.videoId || "" });
     toast("Queued: " + (meta.title || "YouTube song"));
@@ -7691,6 +7760,7 @@ async function queueYt(meta, audioMeta){
   if(!song){ setYtStatus("Not a YouTube link"); return; }
   if(audioMeta && isValidVideoId(audioMeta.videoId))
     setSongYtIds(song, song.youtubeId, audioMeta.videoId);
+  if(dupQueued(song.id)){ setYtStatus("Already in the queue."); return; }
   {
     queue.push(song.id); saveQueue(); renderQueue(); maybeAutoPlay();
     toast("Queued: " + song.title);
@@ -8403,7 +8473,7 @@ function applyCtlCmd(raw){
   if(!cmd) return;
   if(cmd.cmd === "queue-add"){
     const song = byId(cmd.songId);
-    if(song){
+    if(song && !dupQueued(song.id)){
       queue.push(song.id); saveQueue(); renderQueue(); maybeAutoPlay();
       toast("Controller added: " + song.title);
       ensureLyrics(song); autoSeparate(song, queue.length - 1);
@@ -8412,6 +8482,7 @@ function applyCtlCmd(raw){
     ensureYtSong(cmd.youtube).then(song => {
       if(!song) return;
       if(cmd.audioVideoId) setSongYtIds(song, song.youtubeId, cmd.audioVideoId);
+      if(dupQueued(song.id)) return;
       queue.push(song.id); saveQueue(); renderQueue(); maybeAutoPlay();
       toast("Controller added: " + song.title);
       ensureLyrics(song);
@@ -8754,6 +8825,84 @@ function moveFocus(dir){
       behavior:"smooth" });
   }
 }
+/* Row-based D-pad navigation for settings-style screens (settings tab,
+   side panels, dialogs): controls are grouped into visual rows, Left/Right
+   walk along the row, Up/Down jump to the neighbouring row and land on the
+   control nearest in horizontal position. Predictable, never skips a row and
+   never wanders off into another panel. Returns false to fall back to the
+   spatial search (e.g. Up from the first row leaves towards the tab header). */
+function rowNavScope(){
+  if(document.querySelector(".modal.open") ||
+     document.querySelector(".side-panel.open")) return true;
+  return navState.view === "tab" && document.body.dataset.tab === "settings" &&
+    !$("player").classList.contains("open");
+}
+function rowNav(dir){
+  if(!rowNavScope()) return false;
+  const els = focusables();
+  const cur = els.indexOf(document.activeElement);
+  if(cur < 0 || els.length < 2) return false;
+  const boxes = els.map(el => { const r = el.getBoundingClientRect();
+    return { el, x:r.left + r.width/2, y:r.top + r.height/2, h:r.height }; });
+  boxes.sort((a, b) => a.y - b.y);
+  const rows = [];
+  for(const b of boxes){
+    const row = rows.find(r => Math.abs(r.y - b.y) <= Math.max(r.h, b.h) * 0.5);
+    if(row){ row.items.push(b); row.y = (row.y * (row.items.length - 1) + b.y) / row.items.length;
+             row.h = Math.max(row.h, b.h); }
+    else rows.push({ y:b.y, h:b.h, items:[b] });
+  }
+  rows.forEach(r => r.items.sort((a, b) => a.x - b.x));
+  const ri = rows.findIndex(r => r.items.some(b => b.el === document.activeElement));
+  const row = rows[ri], ci = row.items.findIndex(b => b.el === document.activeElement);
+  let target = null;
+  if(dir === "left" || dir === "right"){
+    target = row.items[ci + (dir === "left" ? -1 : 1)];
+    if(!target) return true;           // row end: stay put
+  } else {
+    const nr = rows[ri + (dir === "up" ? -1 : 1)];
+    if(!nr) return dir === "up" ? false : true;
+    const me = row.items[ci].x;
+    target = nr.items.reduce((best, b) =>
+      Math.abs(b.x - me) < Math.abs(best.x - me) ? b : best, nr.items[0]);
+  }
+  target.el.focus();
+  target.el.scrollIntoView({ block:"center", inline:"nearest", behavior:"smooth" });
+  return true;
+}
+/* Dialogs / side panels: put the focus inside when they open (first real
+   control, not the close button) and give it back to the opener on close. */
+(function watchOverlays(){
+  const openers = new Map();
+  const obs = new MutationObserver(muts => {
+    for(const m of muts){
+      const el = m.target;
+      if(!el.classList || !(el.classList.contains("modal") ||
+         el.classList.contains("side-panel"))) continue;
+      const wasOpen = /\bopen\b/.test(m.oldValue || "");
+      const isOpen = el.classList.contains("open");
+      if(isOpen && !wasOpen){
+        openers.set(el, document.activeElement);
+        setTimeout(() => {
+          if(el.contains(document.activeElement) && document.activeElement !== el) return;
+          const first = [...el.querySelectorAll("button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),summary")]
+            .filter(x => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
+          const pick = first.find(x => !x.classList.contains("panel-close")) || first[0];
+          if(pick) pick.focus();
+        }, 120);
+      } else if(!isOpen && wasOpen){
+        const back = openers.get(el); openers.delete(el);
+        setTimeout(() => { if(back && document.contains(back) &&
+          (!document.activeElement || document.activeElement === document.body ||
+           el.contains(document.activeElement))) back.focus(); }, 60);
+      }
+    }
+  });
+  const start = () => document.querySelectorAll(".modal,.side-panel").forEach(el =>
+    obs.observe(el, { attributes:true, attributeFilter:["class"], attributeOldValue:true }));
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+})();
 window.__ktvRemoteKey = key => {
   const dir = { ArrowLeft:"left", ArrowRight:"right",
                 ArrowUp:"up", ArrowDown:"down" }[key];
@@ -8828,10 +8977,17 @@ window.__ktvRemoteKey = key => {
       if(at > 0) actions[at - 1].focus(); else qRow.focus();
       return true;
     }
-    moveFocus(dir); return true;
+    if(!rowNav(dir)) moveFocus(dir);
+    return true;
   }
   if(key === "Enter" || key === " "){
     const el = document.activeElement;
+    // Checkboxes / radios / button-type inputs toggle on Enter (they were
+    // skipped with the text fields, so the remote could not flip a setting).
+    if(el && el.tagName === "INPUT" && /^(checkbox|radio|button)$/.test(el.type)){
+      el.click(); return true; }
+    if(el && el.tagName === "SELECT" && el.showPicker){
+      try { el.showPicker(); return true; } catch(e){} }
     if(el && el !== document.body && el.click &&
        !el.closest("input,textarea,select")){ el.click(); return true; }
     if($("player").classList.contains("open")){ togglePlay(); return true; }
