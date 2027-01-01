@@ -3621,6 +3621,7 @@ function resumeWaiting(songId){
   if(saved.state !== "ready") return;
   const t = currentTimeSec(), wasPlaying = ytPlaying || ytFallback;
   playingLocal = true; localUri = saved.uri;
+  ensureLyrics(song).then(() => analyseLocalAudio(song));
   if(objectUrl){ URL.revokeObjectURL(objectUrl); objectUrl = null; }
   media.crossOrigin = "anonymous";
   media.src = localVideoUrl(audioIdOf(song));
@@ -5340,6 +5341,7 @@ function setSongYtIds(s, videoId, audioId){
     if(!songs.some(x => x.id !== s.id && isYt(x) && audioIdOf(x) === beforeAudio))
       bridge()?.deleteVideo?.(beforeAudio);
     delete videoStates[beforeAudio]; delete videoStates[afterAudio];
+    s.wordTimes = null; s.lineEnds = null; s.analysed = false;
   }
   if(s.id === currentId){
     if(audioChanged){
@@ -5766,7 +5768,8 @@ function wordTimesInvalidate(song){
   setTimeout(() => analyseLocalAudio(song), 300);
 }
 async function analyseLocalAudio(song){
-  if(!song || isStreamSong(song) || !song.lyrics) return;
+  if(!song || !song.lyrics) return;
+  if(isStreamSong(song) && !(isYt(song) && videoStatus(audioIdOf(song)).state === "ready")) return;
   if(song.analysed && song.syncVersion >= 6) return;
   try {
     const lines = lyricsToLines(song.lyrics, song.duration || 0);
@@ -5787,8 +5790,22 @@ async function analyseLocalAudio(song){
     } catch(e){}
     // 2) Mix envelope for line sync when there are no stems yet.
     let mixEnv = null, singStart = -1;
-    if(!stemEnv && song.blob){
-      const buf = await song.blob.arrayBuffer();
+    let srcBuf = null;
+    if(!stemEnv){
+      if(song.blob) srcBuf = await song.blob.arrayBuffer();
+      else if(isYt(song)){
+        // YouTube song whose audio is saved on the device: analyse that file.
+        const saved = videoStatus(audioIdOf(song));
+        if(saved && saved.state === "ready"){
+          try {
+            const r = await fetch(localVideoUrl(audioIdOf(song)));
+            if(r.ok) srcBuf = await r.arrayBuffer();
+          } catch(e){}
+        }
+      }
+    }
+    if(!stemEnv && srcBuf){
+      const buf = srcBuf;
       const AC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
       if(!AC) return;
       const probe = new (window.AudioContext || window.webkitAudioContext)();
