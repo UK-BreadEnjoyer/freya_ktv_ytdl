@@ -2050,7 +2050,7 @@ function ktvLineState(lines, t, ends){
        line 1, so it read as if line 2 was first. */
     if(first.time - t <= 4)
       return { mode:"countdown", curIdx:0, nextIdx:-1, prevIdx:-1,
-               curSide:side(0), cueIdx:0,
+               curSide:side(0), cueIdx:first.time > 5 ? 0 : -1,
                cueProgress:Math.min(1, Math.max(0,
                  1 - (first.time - t) /
                    Math.max(0.5, Math.min(4, first.time)))) };
@@ -2061,12 +2061,17 @@ function ktvLineState(lines, t, ends){
   const estDur = Math.min(8, Math.max(3, chars * 0.32 + 1.2));
   const holdEnd = line.time + estDur + 1.2;
   if(next && t > holdEnd){
-    if(next.time - t <= 4)
+    if(next.time - t <= 4) {
+      /* Timer only for real gaps: more than 5s between the end of this
+         line (real end when known) and the next one starting. */
+      const endNow = ends && ends[idx] > line.time ? ends[idx] : line.time + estDur;
+      const longGap = next.time - endNow > 5;
       return { mode:"countdown", curIdx:idx+1, nextIdx:-1,
                prevIdx:idx,
-               curSide:side(idx+1), cueIdx:idx+1,
+               curSide:side(idx+1), cueIdx:longGap ? idx+1 : -1,
                cueProgress:Math.min(1, Math.max(0,
                  1 - (next.time - t) / 4)) };
+    }
     return blank; // instrumental: no lyrics on screen
   }
   let prevIdx = idx > 0 && t - line.time < 1.4 ? idx - 1 : -1;
