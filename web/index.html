@@ -6440,12 +6440,117 @@ $("barVolumeDownBtn").onclick = () => setVolumePercent(stepPercent(volumePercent
 $("barVolumeUpBtn").onclick = () => setVolumePercent(stepPercent(volumePercent, 5));
 media.volume = .9;
 
-/* Key only (playback speed removed: it messed up lyric sync).
-   Tempo follows pitch when key != 0. */
-function applyRate(){
-  media.playbackRate = Math.pow(2, keySemis/12);
-  try { media.preservesPitch = keySemis === 0; } catch(e){}
+/* Key change (1.77): pitch shifts, speed stays the same.
+   A small AudioWorklet pitch shifter (two crossfading delay taps)
+   sits between every audio path and the speakers. If the device
+   cannot run it, we fall back to the old speed+pitch behaviour. */
+const PITCH_WORKLET_SRC = `
+class KtvPitch extends AudioWorkletProcessor {
+  static get parameterDescriptors(){
+    return [{ name:"ratio", defaultValue:1, minValue:0.25, maxValue:4 }];
+  }
+  constructor(){
+    super();
+    this.N = 16384; this.buf = [new Float32Array(this.N), new Float32Array(this.N)];
+    this.w = 0; this.phase = 0; this.win = Math.round(sampleRate * 0.05);
+  }
+  process(inputs, outputs, params){
+    const inp = inputs[0], out = outputs[0];
+    if(!out || !out.length) return true;
+    const ratio = params.ratio;
+    const N = this.N, mask = N - 1, win = this.win;
+    const len = out[0].length;
+    for(let i = 0; i < len; i++){
+      const r = ratio.length > 1 ? ratio[i] : ratio[0];
+      this.phase += (1 - r) / win;
+      this.phase -= Math.floor(this.phase);
+      const p2 = (this.phase + 0.5) % 1;
+      const d1 = this.phase * win + 2, d2 = p2 * win + 2;
+      const g1 = 0.5 - 0.5 * Math.cos(2 * Math.PI * this.phase);
+      const g2 = 0.5 - 0.5 * Math.cos(2 * Math.PI * p2);
+      for(let c = 0; c < out.length; c++){
+        const b = this.buf[c < 2 ? c : 1];
+        const src = inp.length ? inp[c < inp.length ? c : inp.length - 1] : null;
+        b[this.w] = src ? src[i] : 0;
+        const rd = (d) => {
+          const pos = this.w - d, i0 = Math.floor(pos), fr = pos - i0;
+          return b[i0 & mask] * (1 - fr) + b[(i0 + 1) & mask] * fr;
+        };
+        out[c][i] = g1 * rd(d1) + g2 * rd(d2);
+      }
+      this.w = (this.w + 1) & mask;
+    }
+    return true;
+  }
+}
+registerProcessor("ktv-pitch", KtvPitch);`;
+let pitchIn = null, pitchNode = null, pitchWet = null, pitchDry = null,
+    pitchState = "none", pitchCtx = null, mediaTap = null;
+async function ensurePitchGraph(){
+  if(pitchState === "ready" && pitchCtx === audioCtx) return true;
+  if(pitchState === "failed" && pitchCtx === audioCtx) return false;
+  try {
+    if(!audioCtx || !audioCtx.audioWorklet) throw new Error("no worklet");
+    const url = URL.createObjectURL(new Blob([PITCH_WORKLET_SRC],
+      { type:"application/javascript" }));
+    await audioCtx.audioWorklet.addModule(url);
+    URL.revokeObjectURL(url);
+    pitchCtx = audioCtx;
+    pitchIn = audioCtx.createGain();
+    pitchDry = audioCtx.createGain(); pitchWet = audioCtx.createGain();
+    pitchNode = new AudioWorkletNode(audioCtx, "ktv-pitch",
+      { outputChannelCount:[2] });
+    pitchIn.connect(pitchDry); pitchDry.connect(audioCtx.destination);
+    pitchIn.connect(pitchNode); pitchNode.connect(pitchWet);
+    pitchWet.connect(audioCtx.destination);
+    pitchState = "ready"; applyPitchMix();
+    return true;
+  } catch(e){
+    pitchState = "failed"; pitchCtx = audioCtx; return false;
+  }
+}
+function applyPitchMix(){
+  if(pitchState !== "ready" || !pitchNode) return;
+  const on = keySemis !== 0;
+  pitchDry.gain.value = on ? 0 : 1;
+  pitchWet.gain.value = on ? 1 : 0;
+  pitchNode.parameters.get("ratio").value = Math.pow(2, keySemis/12);
+}
+/* Where audio paths connect their final gain: through the pitch
+   shifter when it is ready, straight to the speakers otherwise. */
+/* Vocal level the audio engine should act on. With a key change the
+   song must play through the audio graph (the shifter lives there),
+   so a 100% singer is treated as 99%: inaudible, but it engages the
+   same buffer path the singer cut uses. */
+function effVocal(){
+  if(vocalPercent === 100 && keySemis !== 0 && pitchState === "ready" &&
+     pitchCtx === audioCtx && byId(currentId) && !isStreamSong(byId(currentId)))
+    return 99;
+  return vocalPercent;
+}
+function audioOut(){
+  return (pitchState === "ready" && pitchCtx === audioCtx && pitchIn)
+    ? pitchIn : audioCtx.destination;
+}
+async function applyRate(){
   $("keyVal").textContent = "Key " + (keySemis > 0 ? "+" : "") + keySemis;
+  const song = byId(currentId);
+  let ok = false;
+  if(keySemis !== 0 || pitchState === "ready"){
+    try { await initAudioGraph(); } catch(e){}
+    ok = !!audioCtx && audioCtx.state === "running" && await ensurePitchGraph();
+  }
+  if(ok){
+    media.playbackRate = 1;
+    try { media.preservesPitch = true; } catch(e){}
+    applyPitchMix();
+    // Rebuild cut/stem nodes so they connect through the shifter.
+    try { if(centreNodes || stemNodes){ stopCentreNodes?.(); stopStemNodes?.(true); } } catch(e){}
+    try { applyVocal(); syncStemPlayback(); syncCentrePlayback?.(); } catch(e){}
+  } else {
+    media.playbackRate = Math.pow(2, keySemis/12);
+    try { media.preservesPitch = keySemis === 0; } catch(e){}
+  }
 }
 $("keyDownBtn").onclick = () => { keySemis = Math.max(-6, keySemis-1); applyRate(); };
 $("keyUpBtn").onclick = () => { keySemis = Math.min(6, keySemis+1); applyRate(); };
@@ -6702,7 +6807,7 @@ for(const ev of ["pointerdown","keydown","touchstart"])
     /* Centre cut needs the unlock too (1.58): it only checked
        stems, so a context created suspended by autoplay stayed
        suspended and the instant cut never sounded. */
-    if((hasStemsForCurrent() || vocalPercent < 100 ||
+    if((hasStemsForCurrent() || effVocal() < 100 ||
         centreBuffer || centreLoadingFor) && audioCtx &&
        audioCtx.state !== "running") initAudioGraph();
   }, { passive:true });
@@ -6716,7 +6821,7 @@ function stemsAudibleConfirmed(){
 function centreAudibleConfirmed(){
   return !!(centreBuffer && centreBuffer.songId === currentId &&
     centreConfirmed && centreNodes && graphReady && audioCtx &&
-    audioCtx.state === "running" && vocalPercent < 100 &&
+    audioCtx.state === "running" && effVocal() < 100 &&
     !stemsAudibleConfirmed());
 }
 /* Two-stem split of the decoded audio (no AI, seconds): bins that sit in
@@ -6843,14 +6948,14 @@ function stopCentreNodes(){
 }
 function startCentreNodes(){
   if(!centreBuffer || centreBuffer.songId !== currentId ||
-     media.paused || vocalPercent === 100 ||
+     media.paused || effVocal() === 100 ||
      stemsAudibleConfirmed()) return;
   if(!graphReady || !audioCtx || audioCtx.state !== "running"){
     centreConfirmed = false; initAudioGraph();
     enforceMediaRouting(); return;
   }
   stopCentreNodes();
-  const prm = improvedCentreParams(vocalPercent);
+  const prm = improvedCentreParams(effVocal());
   if(centreBuffer.split){ startSplitNodes(prm); return; }
   const src = audioCtx.createBufferSource();
   src.buffer = centreBuffer.buffer;
@@ -6909,13 +7014,13 @@ restGain.connect(restToR); restToR.connect(merger, 0, 1);
 /* Makeup gain (measured instrument drop) + limiter so the
 boost cannot clip. Master stays the volume control. */
 const makeupGain = mkGain(centreMakeupGain(
-centreBuffer.makeup || 1, vocalPercent));
+centreBuffer.makeup || 1, effVocal()));
 const limiter = audioCtx.createDynamicsCompressor();
 limiter.threshold.value = -3; limiter.knee.value = 0;
 limiter.ratio.value = 12; limiter.attack.value = 0.003;
 limiter.release.value = 0.25; all.push(limiter);
 merger.connect(makeupGain); makeupGain.connect(limiter);
-limiter.connect(master); master.connect(audioCtx.destination);
+limiter.connect(master); master.connect(audioOut());
 centreNodes = {src, master, centreGain, sideGain, makeupGain,
 analyser, all, gateTimer:null, lastVocalAt:Date.now()};
   const offset = Math.max(0, Math.min(media.currentTime || 0,
@@ -6940,7 +7045,7 @@ analyser, all, gateTimer:null, lastVocalAt:Date.now()};
     const rms = Math.sqrt(sum / buf.length);
     if(rms > 0.02) centreNodes.lastVocalAt = Date.now();
     const target = echoGateGain(rms,
-      Date.now() - centreNodes.lastVocalAt, vocalPercent);
+      Date.now() - centreNodes.lastVocalAt, effVocal());
     sideGain.gain.setTargetAtTime(target, audioCtx.currentTime, 0.08);
   }, 60);
   enforceMediaRouting();
@@ -6999,7 +7104,7 @@ function startSplitNodes(prm){
   sM.playbackRate.value = sV.playbackRate.value = media.playbackRate || 1;
   sM.connect(gMusic); sV.connect(gVoice);
   gMusic.connect(master); gVoice.connect(master);
-  master.connect(audioCtx.destination);
+  master.connect(audioOut());
   centreNodes = {src:sM, master, centreGain:gVoice,
                  sideGain:{gain:{setTargetAtTime(){}}}, analyser:null,
                  all:[sM, sV, gMusic, gVoice, master], gateTimer:null,
@@ -7033,7 +7138,7 @@ async function buildCentreSplit(song, buffer){
     for(let i = 0; i < len; i++){ mL[i] = xL[i] - out.VL[i]; mR[i] = xR[i] - out.VR[i]; }
     centreBuffer = {songId: song.id, buffer: null, split: {music, voice}};
     if(centreNodes && !centreNodes.split) startCentreNodes();
-    else if(!centreNodes && vocalPercent < 100 && !media.paused) startCentreNodes();
+    else if(!centreNodes && effVocal() < 100 && !media.paused) startCentreNodes();
   } catch(e){ /* keep the instant filter */ }
   finally { if(centreSplitFor === song.id) centreSplitFor = null; }
 }
@@ -7042,8 +7147,8 @@ async function loadCentreBuffer(song){
      centreLoadingFor === song.id ||
      centreFailedFor === song.id) return;
   const plan = isYt(song)
-    ? { engage: vocalPercent < 100 && !stemsAudibleConfirmed(), route: "decode-url" }
-    : centreCutPlan(song, vocalPercent, stemsAudibleConfirmed());
+    ? { engage: effVocal() < 100 && !stemsAudibleConfirmed(), route: "decode-url" }
+    : centreCutPlan(song, effVocal(), stemsAudibleConfirmed());
   if(!plan.engage) return;
   if(centreBuffer && centreBuffer.songId === song.id){
     startCentreNodes(); return;
@@ -7079,7 +7184,7 @@ makeup = stats.makeup;
 }
 } catch(e){ makeup = 1;}
 centreBuffer = {songId: song.id, buffer, makeup};
-    if(vocalPercent < 100 && !stemsAudibleConfirmed())
+    if(effVocal() < 100 && !stemsAudibleConfirmed())
       startCentreNodes();
     buildCentreSplit(song, buffer);
   } catch(e){
@@ -7093,7 +7198,7 @@ centreBuffer = {songId: song.id, buffer, makeup};
   }
 }
 function syncCentrePlayback(){
-  if(stemsAudibleConfirmed() || vocalPercent === 100 ||
+  if(stemsAudibleConfirmed() || effVocal() === 100 ||
      !currentId || isStreamSong(byId(currentId))){
     if(centreNodes) stopCentreNodes();
     return;
@@ -7120,7 +7225,7 @@ function syncCentrePlayback(){
    syncStemPlayback, so nothing can quietly unmute it. */
 function enforceMediaRouting(){
   const song = byId(currentId);
-  const r = audioRouting(vocalPercent, hasStemsForCurrent(),
+  const r = audioRouting(effVocal(), hasStemsForCurrent(),
                          volumePercent, isStreamSong(song),
                          stemsAudibleConfirmed(),
                          centreAudibleConfirmed());
@@ -7131,15 +7236,15 @@ function enforceMediaRouting(){
   if(note){
     note.textContent = !song ? "" :
       r.mode === "stems"
-        ? "Stems \u00b7 Singer " + vocalPercent + "% \u00b7 " +
+        ? "Stems \u00b7 Singer " + effVocal() + "% \u00b7 " +
           stemDiagText(song)
         : r.mode === "centre"
-          ? "Centre cut \u00b7 Singer " + vocalPercent + "%"
-          : centreLoadingFor === currentId && vocalPercent < 100
-          ? "Preparing centre cut \u00b7 Singer " + vocalPercent + "%"
+          ? "Centre cut \u00b7 Singer " + effVocal() + "%"
+          : centreLoadingFor === currentId && effVocal() < 100
+          ? "Preparing centre cut \u00b7 Singer " + effVocal() + "%"
           : r.mode === "original"
-          ? "Original \u00b7 Singer " + vocalPercent + "%" +
-            (vocalPercent < 100 && centreFailedFor === currentId
+          ? "Original \u00b7 Singer " + effVocal() + "%" +
+            (effVocal() < 100 && centreFailedFor === currentId
               ? " (centre cut unavailable for this file)" : "")
           : (streamLabel(song) || "Stream");
   }
@@ -7183,10 +7288,10 @@ function startStemNodes(){
   }
   stopStemNodes(true);
   const gen = stemGeneration;
-  const g = vocalGainsFromPercent(vocalPercent, true);
+  const g = vocalGainsFromPercent(effVocal(), true);
   const master = audioCtx.createGain();
   master.gain.value = volumePercent/100;
-  master.connect(audioCtx.destination);
+  master.connect(audioOut());
   const mk = (buffer, gainValue) => {
     const src = audioCtx.createBufferSource();
     src.buffer = buffer;
@@ -7447,8 +7552,8 @@ function requestSeparation(song){
        playing song; other songs engage instantly at play. */
     if(song.id === currentId){
       centreFailedFor = null;
-      if(vocalPercent < 100){ initAudioGraph(); syncCentrePlayback(); }
-      toast(vocalPercent < 100
+      if(effVocal() < 100){ initAudioGraph(); syncCentrePlayback(); }
+      toast(effVocal() < 100
         ? "Centre cut: " + song.title
         : "Centre cut ready - lower Vocal volume");
     } else toast("Centre cut ready: " + song.title);
@@ -7823,7 +7928,7 @@ $("stemCancelBtn").onclick = () => {
 function applyVocal(){
   enforceMediaRouting();
   if(stemsAudibleConfirmed()){
-    const g = vocalGainsFromPercent(vocalPercent, true);
+    const g = vocalGainsFromPercent(effVocal(), true);
     if(stemNodes){
       stemNodes.vocalGain.gain.value = g.vocalGain;
       stemNodes.instGain.gain.value = g.instGain;
@@ -7836,16 +7941,16 @@ function applyVocal(){
      sources confirm, then startStemNodes hard-mutes it. */
   if(hasStemsForCurrent() && !media.paused) syncStemPlayback();
   else if(stemNodes) stopStemNodes();
-  if(vocalPercent < 100 && currentId && !isStreamSong(byId(currentId)) &&
+  if(effVocal() < 100 && currentId && !isStreamSong(byId(currentId)) &&
      !stemsAudibleConfirmed()){
     if(centreNodes && centreAudibleConfirmed()){
       centreNodes.centreGain.gain.setTargetAtTime(
-improvedCentreParams(vocalPercent).centre,
+improvedCentreParams(effVocal()).centre,
 audioCtx.currentTime, 0.03);
 if(centreNodes.makeupGain)
 centreNodes.makeupGain.gain.setTargetAtTime(
 centreMakeupGain(centreBuffer && centreBuffer.makeup || 1,
-vocalPercent), audioCtx.currentTime, 0.03);
+effVocal()), audioCtx.currentTime, 0.03);
       centreNodes.master.gain.value = volumePercent/100;
     } else if(!media.paused) syncCentrePlayback();
   } else if(centreNodes) stopCentreNodes();
