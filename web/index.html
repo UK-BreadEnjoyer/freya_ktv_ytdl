@@ -3443,7 +3443,16 @@ try { lyricsScript = localStorage.getItem("ktv-lyrics-script") || "original"; } 
 /* Single source of truth for vocals: vocalPercent (singer volume).
    Bottom-bar mic and settings stepper both use it - mic off = 0%,
    mic on = restore lastNonZeroVocal. They cannot disagree. */
-let vocalPercent = 100, lastNonZeroVocal = 100;
+let vocalPercent = 100, lastNonZeroVocal = 100, lastCutVocal = 40;
+/* Singer cut switch: OFF = singer at 100%, ON = the level you
+   last chose (40% the first time). */
+function singerToggle(cur, lastCut){
+  const c = stepPercent(cur, 0);
+  if(c < 100) return { percent:100, lastCut:c };
+  const cut = stepPercent(lastCut, 0);
+  const on = cut < 100 ? cut : 40;
+  return { percent:on, lastCut:on };
+}
 let volumePercent = 90, keySemis = 0;
 let hideTimer = null, objectUrl = null;
 let chooserResolve = null, editingSongId = null, editMetaSongId = null, chooserSong = null;
@@ -5087,8 +5096,8 @@ $("queueVolumeUpBtn").onclick = () => queuePercent("volume", 5);
 let lastNonZeroVolume = 90;
 function togglePercent(which){
   if(which === "vocal"){
-    const t = percentToggle(vocalPercent, lastNonZeroVocal);
-    lastNonZeroVocal = t.last;
+    const t = singerToggle(vocalPercent, lastCutVocal);
+    lastCutVocal = t.lastCut;
     if(window.__ctlJoined) sendCtlCmd({ cmd:"vocal", percent:t.percent });
     else setVocalPercent(t.percent);
   } else {
@@ -7851,6 +7860,7 @@ function setVocalPercent(p){
   if(vocalPercent < 100 && centreFailedFor === currentId)
     centreFailedFor = null;
   if(vocalPercent > 0) lastNonZeroVocal = vocalPercent;
+  if(vocalPercent < 100) lastCutVocal = vocalPercent;
   $("vocalVal").textContent = vocalPercent + "%";
   $("barVocalVal").textContent = vocalPercent + "%";
   $("vocalBoxIcon").innerHTML =
@@ -7872,7 +7882,7 @@ $("barVocalUpBtn").onclick = () =>
 function refreshVocalsBtn(){
   const box = $("barVocalBox"), song = byId(currentId);
   const usable = !!song && !isStreamSong(song);
-  const on = vocalPercent > 0;
+  const on = vocalPercent < 100;
   // A YouTube song still waiting for its audio keeps the box tappable: the tap tells why.
   box.disabled = !usable && !isYt(song);
   box.classList.toggle("waiting", !usable && isYt(song));
@@ -8585,6 +8595,7 @@ function applyCtlState(){
   queue = (st.queue || []).map(x => x.id);
   currentId = st.nowPlaying ? st.nowPlaying.id : null;
   vocalPercent = ctlPercent(st.vocalPercent, 100);
+  if(vocalPercent < 100) lastCutVocal = vocalPercent;
   volumePercent = ctlPercent(st.volumePercent, 90);
   if(st.sepMethod){ sepMethod = sepMethodChoice(st.sepMethod);
     refreshSepMethodUi(); }
@@ -8819,7 +8830,7 @@ async function sendCtlCmd(cmd){
     if(ctl.state.nowPlaying)
       ctl.state.nowPlaying.playing = ctl.state.playing;
   }
-  if(cmd.cmd === "vocal"){ vocalPercent = cmd.percent; }
+  if(cmd.cmd === "vocal"){ vocalPercent = cmd.percent; if(cmd.percent < 100) lastCutVocal = cmd.percent; }
   if(cmd.cmd === "volume"){ volumePercent = cmd.percent; }
   refreshQueueTransport();
   try {
