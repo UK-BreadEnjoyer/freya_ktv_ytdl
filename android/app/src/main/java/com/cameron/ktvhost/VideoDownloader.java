@@ -515,6 +515,19 @@ final class VideoDownloader {
             deleteRef(doc.toString());
             throw e;
         }
+        // Keep the YouTube link next to the audio, so the picture travels with the
+        // song when it is imported or sent to the TV (same base name, .url).
+        try {
+            String base = name.substring(0, name.length() - ext.length() - 1);
+            Uri link = DocumentsContract.createDocument(resolver, parent,
+                    "application/octet-stream", base + ".url");
+            if (link != null) {
+                try (OutputStream os = resolver.openOutputStream(link)) {
+                    if (os != null) os.write(("[InternetShortcut]\r\nURL=https://www.youtube.com/watch?v="
+                            + id + "\r\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                }
+            }
+        } catch (Exception ignored) { }
         return doc.toString();
     }
 

@@ -317,6 +317,122 @@ final class StemSeparator {
                 null, method);
     }
 
+    // ---- separation on the controller (1.77): the host never runs the AI ----
+    private File stageFile;
+    private OutputStream stageOut;
+
+    /** Host: copy a song's audio here so the controller can fetch it. */
+    synchronized void stageBegin(String key) throws IOException {
+        stageClose();
+        File dir = new File(ctx.getCacheDir(), "stem-stage");
+        dir.mkdirs();
+        stageFile = new File(dir, sanitize(key) + ".src");
+        stageOut = new BufferedOutputStream(new FileOutputStream(stageFile));
+    }
+
+    synchronized void stageChunk(String base64) throws IOException {
+        if (stageOut == null) throw new IOException("stage not started");
+        stageOut.write(Base64.decode(base64, Base64.DEFAULT));
+    }
+
+    synchronized void stageClose() throws IOException {
+        if (stageOut != null) { stageOut.close(); stageOut = null; }
+    }
+
+    File stagedFile(String key) {
+        File f = new File(new File(ctx.getCacheDir(), "stem-stage"),
+                sanitize(key) + ".src");
+        return f.isFile() ? f : null;
+    }
+
+    void deleteStaged(String key) {
+        File f = new File(new File(ctx.getCacheDir(), "stem-stage"),
+                sanitize(key) + ".src");
+        if (f.exists()) f.delete();
+    }
+
+    /** Controller: fetch the host's audio over HTTP and separate it here. */
+    boolean separateUrl(String songId, String url, String method) {
+        return start(songId, () -> {
+            java.net.HttpURLConnection c =
+                    (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(30000);
+            if (c.getResponseCode() != 200)
+                throw new IOException("host audio HTTP " + c.getResponseCode());
+            return c.getInputStream();
+        }, null, method);
+    }
+
+    /** Controller: send the finished stems to the host. */
+    boolean pushStems(String songId, String baseUrl, String code) {
+        try {
+            for (String which : new String[]{"vocal", "inst"}) {
+                File f = stemFile(songId, which);
+                if (!f.isFile()) return false;
+                String ext = f.getName().endsWith(".wav") ? "wav" : "m4a";
+                java.net.URL u = new java.net.URL(baseUrl + "/ctl/stem?code="
+                        + java.net.URLEncoder.encode(code, "UTF-8")
+                        + "&key=" + java.net.URLEncoder.encode(songId, "UTF-8")
+                        + "&which=" + which + "&ext=" + ext);
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) u.openConnection();
+                c.setRequestMethod("POST");
+                c.setDoOutput(true);
+                c.setFixedLengthStreamingMode(f.length());
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(60000);
+                try (InputStream in = new java.io.FileInputStream(f);
+                     OutputStream out = c.getOutputStream()) {
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                }
+                if (c.getResponseCode() != 200) return false;
+            }
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Host: one stem arrived from the controller; true once both are in. */
+    synchronized boolean acceptRemoteStem(String songId, String which, String ext,
+                                          InputStream in, long length) throws IOException {
+        stemsDir().mkdirs();
+        String e = "wav".equals(ext) ? "wav" : "m4a";
+        File tmp = new File(stemsDir(), sanitize(songId) + "-" + which + "2." + e + ".tmp");
+        long remaining = length;
+        byte[] buf = new byte[65536];
+        try (OutputStream out = new BufferedOutputStream(new FileOutputStream(tmp))) {
+            while (remaining > 0) {
+                int n = in.read(buf, 0, (int) Math.min(buf.length, remaining));
+                if (n < 0) break;
+                out.write(buf, 0, n);
+                remaining -= n;
+            }
+        }
+        if (remaining > 0) { tmp.delete(); throw new IOException("incomplete stem"); }
+        File[] tmps = new File[2];
+        String[] names = {"vocal", "inst"};
+        for (int i = 0; i < 2; i++) {
+            for (String x : new String[]{"m4a", "wav"}) {
+                File t = new File(stemsDir(), sanitize(songId) + "-" + names[i] + "2." + x + ".tmp");
+                if (t.exists()) tmps[i] = t;
+            }
+        }
+        if (tmps[0] == null || tmps[1] == null) return false;
+        for (String w : names) {
+            new File(stemsDir(), sanitize(songId) + "-" + w + "2.m4a").delete();
+            new File(stemsDir(), sanitize(songId) + "-" + w + "2.wav").delete();
+        }
+        for (int i = 0; i < 2; i++) {
+            String name = tmps[i].getName();
+            tmps[i].renameTo(new File(stemsDir(), name.substring(0, name.length() - 4)));
+        }
+        deleteStaged(songId);
+        return true;
+    }
+
     // ---- instant centre-cut audio extraction (1.58) ----
     // WebView decodeAudioData fails on video containers, so vocal
     // cut never engaged before AI separation on watched MP4s.

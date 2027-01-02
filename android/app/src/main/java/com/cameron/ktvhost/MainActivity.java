@@ -127,6 +127,7 @@ public class MainActivity extends Activity {
     private static final int FILE_CHOOSER_REQUEST = 1001;
     private static final int WATCH_FOLDER_REQUEST = 1002;
     private static final int DOWNLOAD_FOLDER_REQUEST = 1003;
+    private static final int IMPORT_FOLDER_REQUEST = 1004;
     // YouTube embed identity: https:// + Android application ID, per
     // YouTube's Required Minimum Functionality (Referer identification).
     private static final String EMBED_HOST = "com.cameron.ktvhost";
@@ -445,6 +446,34 @@ public class MainActivity extends Activity {
             }
             return;
         }
+        if (requestCode == IMPORT_FOLDER_REQUEST) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                final Uri tree = data.getData();
+                new Thread(() -> {
+                    JSONArray array = new JSONArray();
+                    String folder = "Imported";
+                    try {
+                        String rootId = DocumentsContract.getTreeDocumentId(tree);
+                        int slash = Math.max(rootId.lastIndexOf('/'), rootId.lastIndexOf(':'));
+                        if (slash >= 0 && slash + 1 < rootId.length())
+                            folder = rootId.substring(slash + 1);
+                        getContentResolver().takePersistableUriPermission(tree,
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    } catch (Exception ignored) { }
+                    try {
+                        scanDocs(tree, DocumentsContract.getTreeDocumentId(tree),
+                                array, 0, true);
+                    } catch (Exception ignored) { }
+                    final String js = "window.__ktvImportFolderPicked && window.__ktvImportFolderPicked("
+                            + JSONObject.quote(folder) + ","
+                            + JSONObject.quote(array.toString()) + ")";
+                    runOnUiThread(() -> {
+                        if (webView != null) webView.evaluateJavascript(js, null);
+                    });
+                }).start();
+            }
+            return;
+        }
         if (requestCode == DOWNLOAD_FOLDER_REQUEST) {
             if (resultCode == RESULT_OK && data != null && data.getData() != null) {
                 Uri tree = data.getData();
@@ -551,6 +580,11 @@ public class MainActivity extends Activity {
 
     private void scanDocs(Uri treeUri, String docId, JSONArray out,
                           int depth) {
+        scanDocs(treeUri, docId, out, depth, false);
+    }
+
+    private void scanDocs(Uri treeUri, String docId, JSONArray out,
+                          int depth, boolean withSidecars) {
         if (depth > 4 || out.length() > 2000) return;
         Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(
                 treeUri, docId);
@@ -565,9 +599,10 @@ public class MainActivity extends Activity {
                 String name = c.getString(1);
                 String mime = c.getString(2);
                 if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
-                    scanDocs(treeUri, id, out, depth + 1);
+                    scanDocs(treeUri, id, out, depth + 1, withSidecars);
                 } else if (mime != null && (mime.startsWith("audio/")
-                        || mime.startsWith("video/"))) {
+                        || mime.startsWith("video/")
+                        || (withSidecars && name != null && name.toLowerCase().matches(".*\\.(url|lrc|txt)$")))) {
                     JSONObject o = new JSONObject();
                     o.put("name", name);
                     o.put("uri", DocumentsContract
@@ -832,6 +867,63 @@ public class MainActivity extends Activity {
                         | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                         | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
                 startActivityForResult(intent, WATCH_FOLDER_REQUEST);
+            });
+        }
+
+        /** Host: stage a song's audio for the controller (chunks, like stemUpload). */
+        @JavascriptInterface
+        public void stemStageBegin(String key) {
+            try { stemSeparator.stageBegin(key); } catch (Exception ignored) { }
+        }
+
+        @JavascriptInterface
+        public void stemStageChunk(String base64) {
+            try { stemSeparator.stageChunk(base64); } catch (Exception ignored) { }
+        }
+
+        @JavascriptInterface
+        public void stemStageEnd() {
+            try { stemSeparator.stageClose(); } catch (Exception ignored) { }
+        }
+
+        /** Controller: separate the host's audio on this device (url = host-relative path). */
+        @JavascriptInterface
+        public boolean ctlSeparate(String key, String baseUrl, String path,
+                                   String code, String method) {
+            try {
+                String url = baseUrl + path + (path.contains("?") ? "&" : "?")
+                        + "code=" + java.net.URLEncoder.encode(code, "UTF-8");
+                return stemSeparator.separateUrl(key, url, method);
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        /** Controller: upload the finished stems to the host; reports via __ktvCtlPushed. */
+        @JavascriptInterface
+        public void ctlPushStems(String key, String baseUrl, String code) {
+            new Thread(() -> {
+                boolean ok = stemSeparator.pushStems(key, baseUrl, code);
+                runOnUiThread(() -> {
+                    if (webView != null) webView.evaluateJavascript(
+                        "window.__ktvCtlPushed && window.__ktvCtlPushed("
+                        + JSONObject.quote(key) + "," + ok + ")", null);
+                });
+            }).start();
+        }
+
+        /** Pick a folder whose songs (and .url/.lrc sidecars) are imported or uploaded. */
+        @JavascriptInterface
+        public void pickImportFolder() {
+            runOnUiThread(() -> {
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                try {
+                    startActivityForResult(intent, IMPORT_FOLDER_REQUEST);
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "No folder picker available",
+                            Toast.LENGTH_SHORT).show();
+                }
             });
         }
 
@@ -1546,10 +1638,11 @@ public class MainActivity extends Activity {
                     }
                 }
             }
+            boolean ctlStem = "POST".equals(method) && "/ctl/stem".equals(path);
             boolean ctlUpload = "POST".equals(method)
                     && "/ctl/upload".equals(path);
             int bodyLimit = "/ctl/cmd".equals(path) ? 262144 : 65536;
-            if (contentLength < 0 || (!ctlUpload
+            if (contentLength < 0 || (!ctlUpload && !ctlStem
                     && contentLength > bodyLimit)) {
                 send(client, 413, "application/json",
                         "{\"ok\":false,\"error\":\"too large\"}");
@@ -1557,6 +1650,10 @@ public class MainActivity extends Activity {
             }
             if (ctlUpload) {
                 handleCtlUpload(client, in, query, contentLength);
+                return;
+            }
+            if (ctlStem) {
+                handleCtlStem(client, in, query, contentLength);
                 return;
             }
             String body = "";
@@ -1573,7 +1670,9 @@ public class MainActivity extends Activity {
                 body = new String(buffer, 0, read, StandardCharsets.UTF_8);
             }
 
-            if (("GET".equals(method) || "HEAD".equals(method))
+            if ("GET".equals(method) && "/ctl/audio".equals(path)) {
+                serveStaged(client, query);
+            } else if (("GET".equals(method) || "HEAD".equals(method))
                     && path.startsWith("/video/")) {
                 serveVideo(client, path.substring("/video/".length()), query,
                         header(headerLines, "Range"), "HEAD".equals(method));
@@ -1866,6 +1965,65 @@ public class MainActivity extends Activity {
     /** Controller file upload: raw body streamed to the imports
      *  cache; host web imports it like an Open-with file. Room
      *  code gates it; name is sanitised; 500MB cap. */
+    /** Controller -> host: one separated stem. Both in = stems ready. */
+    private void handleCtlStem(Socket client, InputStream in, String query,
+                               int contentLength) throws IOException {
+        Map<String, String> params = parseQuery(query);
+        if (!roomCode.equals(params.getOrDefault("code", "").trim())) {
+            send(client, 403, "application/json", "{\"ok\":false}");
+            return;
+        }
+        String key = params.getOrDefault("key", "");
+        String which = params.getOrDefault("which", "");
+        if (key.isEmpty() || key.length() > 200
+                || !("vocal".equals(which) || "inst".equals(which))
+                || contentLength <= 0 || contentLength > 200L * 1024 * 1024) {
+            send(client, 400, "application/json", "{\"ok\":false}");
+            return;
+        }
+        boolean complete;
+        try {
+            complete = stemSeparator.acceptRemoteStem(key, which,
+                    params.getOrDefault("ext", "m4a"), in, contentLength);
+        } catch (IOException e) {
+            send(client, 400, "application/json", "{\"ok\":false}");
+            return;
+        }
+        send(client, 200, "application/json", "{\"ok\":true}");
+        if (complete) {
+            final String json = "{\"kind\":\"stem\",\"songId\":"
+                    + JSONObject.quote(key) + ",\"percent\":100,\"state\":\"ready\"}";
+            runOnUiThread(() -> {
+                if (webView != null) webView.evaluateJavascript(
+                        "window.__ktvStemProgress && window.__ktvStemProgress(" + json + ")", null);
+            });
+        }
+    }
+
+    /** Host -> controller: a song's audio staged by the page. */
+    private void serveStaged(Socket client, String query) throws IOException {
+        Map<String, String> params = parseQuery(query);
+        if (!roomCode.equals(params.getOrDefault("code", "").trim())) {
+            send(client, 403, "application/json", "{\"ok\":false}");
+            return;
+        }
+        File f = stemSeparator.stagedFile(params.getOrDefault("key", ""));
+        if (f == null) {
+            send(client, 404, "application/json", "{\"ok\":false}");
+            return;
+        }
+        OutputStream out = client.getOutputStream();
+        out.write(("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n"
+                + "Content-Length: " + f.length() + "\r\nConnection: close\r\n\r\n")
+                .getBytes(StandardCharsets.UTF_8));
+        try (InputStream in = new java.io.FileInputStream(f)) {
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        }
+        out.flush();
+    }
+
     private void handleCtlUpload(Socket client, InputStream in,
             String query, int contentLength) throws IOException {
         Map<String, String> params = parseQuery(query);
@@ -1880,7 +2038,7 @@ public class MainActivity extends Activity {
             return;
         }
         String name = params.getOrDefault("name", "song.mp3");
-        name = name.replaceAll("[^A-Za-z0-9._ \u4e00-\u9fff-]", "_");
+        name = name.replaceAll("[^A-Za-z0-9._ \\[\\]()\u3040-\u30ff\uac00-\ud7af\u4e00-\u9fff-]", "_");
         if (name.isEmpty() || name.startsWith(".")) name = "song.mp3";
         if (name.length() > 120) name = name.substring(name.length() - 120);
         File dir = new File(getCacheDir(), "imports");

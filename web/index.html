@@ -571,6 +571,14 @@ body.tv-mode #controls .icon-btn{min-width:clamp(52px,4.6vw,76px);min-height:cla
 .ctl-inline{position:relative;z-index:2;display:flex;flex-direction:column;gap:clamp(6px,1.1vh,12px);height:100%;justify-content:center}
 .ctl-inline-title{font-weight:900;font-size:clamp(1rem,1.6vw,1.4rem);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 2px 8px rgba(0,0,0,.5)}
 .ctl-inline-title small{font-size:.82em;opacity:.9}
+.ctl-row.wide-first .ctl-btn{flex-direction:column;gap:2px;padding:6px 2px}
+.ctl-row.wide-first .ctl-btn span{font-size:clamp(.66rem,.95vw,.95rem)}
+.ctl-row.wide-first .ctl-btn svg{width:20px;height:20px}
+.ctl-row.ctl-two{gap:clamp(10px,1.4vw,18px)}
+.ctl-col{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:4px}
+.ctl-cap{font-size:clamp(.72rem,1vw,.9rem);font-weight:800;opacity:.85;letter-spacing:.02em;text-transform:uppercase}
+.ctl-col .ctl-row.tap{display:flex}
+.ctl-col .ctl-row.tap .ctl-btn{width:100%}
 .ctl-row.wide-first .ctl-btn:nth-child(3){flex-grow:1.6}
 .ctl-row.tap .ctl-btn[data-ctl-act="tap-line"]{background:#fff;color:#140a00;border-color:#fff}
 .ctl-row.tap .ctl-btn[data-ctl-act="tap-line"] svg{stroke:#140a00}
@@ -689,6 +697,10 @@ button.step-box{font:inherit}
 #artistGrid .artist-pic{width:150px;height:150px}
 #artistGrid .artist-text{align-items:center}
 #artistGrid .tile-label{max-width:100%;font-size:1.5rem}
+#artistGrid .artist-tile.has-pic{background-size:cover;background-position:center;background-repeat:no-repeat;justify-content:flex-end;align-items:flex-start;text-align:left;border:2px solid rgba(255,255,255,.35)}
+#artistGrid .artist-tile.has-pic .artist-pic{display:none}
+#artistGrid .artist-tile.has-pic .artist-text{align-items:flex-start;text-shadow:0 2px 8px rgba(0,0,0,.8)}
+#artistGrid .artist-tile.has-pic::after{display:none}
 @media(max-width:900px){#artistGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){#artistGrid{grid-template-columns:1fr}#filterRow{grid-template-columns:1fr}}
 .song-card{min-height:210px}
@@ -2770,7 +2782,11 @@ function syllableTimingPlan(env, hopSec, lines, unitCounts, offsetSec, scale){
   for(let i = back; i < env.length; i++){
     const rise = env[i] - env[i-back];
     if(env[i] > voiceThresh && rise > p90 * 0.05){
-      const t = i * hop;
+      /* The rise is only detected 50 ms in; walk back to where it
+         started so highlights are not behind the sung syllable. */
+      let k = i, steps = 0;
+      while(k > 0 && steps < 8 && env[k-1] <= env[k]){ k--; steps++; }
+      const t = k * hop;
       if(!onsets.length || t - onsets[onsets.length-1].t >= 0.09)
         onsets.push({ t, strength: Math.min(1, rise/(p90*0.5)) });
     }
@@ -2801,9 +2817,37 @@ function syllableTimingPlan(env, hopSec, lines, unitCounts, offsetSec, scale){
       cand = [{ t: voiceStart, strength: 0.6 }, ...cand];
     let chosen;
     if(cand.length >= n){
-      const rest = cand.slice(1).sort((a,b)=>b.strength-a.strength)
-        .slice(0, n-1).sort((a,b)=>a.t-b.t);
-      chosen = [cand[0], ...rest];
+      /* Pick the n-1 onsets that are strongest AND evenly spread
+         (dynamic programming), instead of just the loudest ones,
+         which bunched up on held notes and skipped syllables. */
+      const pool = cand.slice(1), m = pool.length, need = n - 1;
+      const d = Math.max(0.08, (voiceEnd - cand[0].t) / n);
+      const NEG = -1e9;
+      const dp = [], from = [];
+      for(let k = 0; k < need; k++){
+        dp.push(new Array(m).fill(NEG)); from.push(new Array(m).fill(-1));
+      }
+      for(let j = 0; j < m; j++)
+        dp[0][j] = pool[j].strength -
+          0.35 * Math.min(2, Math.abs(pool[j].t - cand[0].t - d) / d);
+      for(let k = 1; k < need; k++)
+        for(let j = k; j < m; j++)
+          for(let i = k - 1; i < j; i++){
+            if(dp[k-1][i] <= NEG) continue;
+            const v = dp[k-1][i] + pool[j].strength -
+              0.35 * Math.min(2, Math.abs(pool[j].t - pool[i].t - d) / d);
+            if(v > dp[k][j]){ dp[k][j] = v; from[k][j] = i; }
+          }
+      let bj = -1, bv = NEG;
+      for(let j = 0; j < m; j++)
+        if(dp[need-1][j] > bv){ bv = dp[need-1][j]; bj = j; }
+      const rest = [];
+      for(let k = need - 1, j = bj; k >= 0 && j >= 0; k--){
+        rest.unshift(pool[j]); j = from[k][j];
+      }
+      chosen = rest.length === need ? [cand[0], ...rest]
+        : [cand[0], ...cand.slice(1).sort((a,b)=>b.strength-a.strength)
+            .slice(0, need).sort((a,b)=>a.t-b.t)];
     } else chosen = cand;
     const coverage = chosen.length / n;
     const startAlign = Math.max(0, 1 - Math.abs(chosen[0].t - start) / 1.0);
@@ -3158,6 +3202,11 @@ function ctlState(input){
     keySemis:Math.max(-6, Math.min(6, Math.round(Number(x.keySemis) || 0))),
     qrVisible:x.qrVisible !== false,
     lyricsOffsetMs:Math.round(Number(x.lyricsOffsetMs) || 0),
+    sepRequest:(x.sepRequest && x.sepRequest.key) ? {
+      key:String(x.sepRequest.key).slice(0, 200),
+      method:String(x.sepRequest.method || "dsp").slice(0, 10),
+      title:String(x.sepRequest.title || "").slice(0, 120),
+      at:Number(x.sepRequest.at) || 0 } : null,
     vocalPercent:ctlPercent(x.vocalPercent, 100),
     volumePercent:ctlPercent(x.volumePercent, 90),
     focusedField:(x.focusedField && x.focusedField.id) ? {
@@ -3574,6 +3623,7 @@ function syncCompanion(){
       playing, positionSec, durationSec,
       vocalPercent, volumePercent, sepMethod, aiSepAuto,
       wordMode, showRoman, lyricsScript, keySemis, qrVisible,
+      sepRequest:remoteSepReq,
       lyricsOffsetMs:cur ? (cur.lyricsOffset || 0) : 0,
       lyricsLines:(cur && lyricsSongId === cur.id) ? lyricsLines : [],
       lyricLineIndex:cur ? lastLineIdx : -1 })));
@@ -4026,7 +4076,8 @@ async function importFiles(fileList){
       blob: f, mime: f.type || "", fileName: f.name,
       lyrics: (() => { const sc = sidecars.get(baseOf(f.name).toLowerCase()) || "";
         return parseLinkSidecar(sc) && !/\[\d+:\d+/.test(sc) ? "" : sc; })() || id3.lyrics || "",
-      pairedYtId: parseLinkSidecar(sidecars.get(baseOf(f.name).toLowerCase()) || ""),
+      pairedYtId: parseLinkSidecar(sidecars.get(baseOf(f.name).toLowerCase()) || "") ||
+        ((/\[([A-Za-z0-9_-]{11})\]\s*$/.exec(baseOf(f.name)) || [])[1] || ""),
       pairedOffsetSec: 0,
       lyricsOffset: 0, lyricsChecked: false, romanCache: null,
       artwork: id3.artwork || "",
@@ -4070,19 +4121,74 @@ async function importFiles(fileList){
   if(added === 1 && lastAdded && !lastAdded.artist) openEditMeta(lastAdded);
 }
 $("importBtn").onclick = () => $("fileInput").click();
-$("importFolderBtn").onclick = () => $("folderInput").click();
+/* Import folder: the Android folder picker (the WebView file chooser cannot pick
+   a folder). Works on the host and on a controller (uploads to the host). */
+$("importFolderBtn").onclick = () => {
+  if(bridge()?.pickImportFolder) bridge().pickImportFolder();
+  else $("folderInput").click();
+};
+window.__ktvImportFolderPicked = async (folderName, json) => {
+  let list = [];
+  try { list = JSON.parse(json || "[]"); } catch(e){}
+  const isMedia = n => MEDIA_EXTS.includes(extOf(n));
+  const media = list.filter(x => isMedia(x.name));
+  const side = list.filter(x => !isMedia(x.name));
+  if(!media.length){ setStatus("No songs found in that folder."); return; }
+  const fetchFile = async x => {
+    const res = await fetch("https://com.cameron.ktvhost/doc/" + encodeURIComponent(x.uri));
+    if(!res.ok) throw new Error("read failed");
+    const blob = await res.blob();
+    return new File([blob], x.name, { type: blob.type });
+  };
+  const sideFiles = [];
+  for(const x of side){ try { sideFiles.push(await fetchFile(x)); } catch(e){} }
+  let done = 0;
+  const BATCH = 6;
+  for(let i = 0; i < media.length; i += BATCH){
+    const part = media.slice(i, i + BATCH);
+    const files = [];
+    for(const x of part){
+      try {
+        const file = await fetchFile(x);
+        try { Object.defineProperty(file, "webkitRelativePath", { value: folderName + "/" + x.name }); } catch(e){}
+        files.push(file);
+      } catch(e){}
+    }
+    if(!files.length) continue;
+    const bases = new Set(files.map(x => baseOf(x.name).toLowerCase()));
+    const mySide = sideFiles.filter(x => bases.has(baseOf(x.name).toLowerCase()));
+    setStatus("Folder " + folderName + ": " + Math.min(i + BATCH, media.length) + " / " + media.length);
+    if(window.__ctlJoined) await uploadCtlFiles([...mySide, ...files]);
+    else await importFiles([...mySide, ...files]);
+    done += files.length;
+  }
+  setStatus("Folder " + folderName + ": " + done + " song" + (done === 1 ? "" : "s") +
+    (window.__ctlJoined ? " sent to the host." : " imported."));
+};
 /* Files opened/shared into the app ("Open with Freya KTV"). */
+const importSideStash = new Map();   // base name -> File (.url/.lrc/.txt waiting for its song)
 window.__ktvCheckImports = async () => {
   if(window.__ctlJoined) return;
   try {
     const names = JSON.parse(bridge()?.getPendingImports?.() || "[]");
+    const mediaFiles = [];
     for(const name of names){
       const res = await fetch("https://com.cameron.ktvhost/imported/" +
                               encodeURIComponent(name));
       if(!res.ok) continue;
       const blob = await res.blob();
-      await importFiles([new File([blob], name, { type: blob.type })]);
-      setStatus("Imported: " + name);
+      const file = new File([blob], name, { type: blob.type });
+      if(MEDIA_EXTS.includes(extOf(name))) mediaFiles.push(file);
+      else importSideStash.set(baseOf(name).toLowerCase(), file);
+    }
+    if(mediaFiles.length){
+      const withSide = [];
+      for(const m of mediaFiles){
+        const k = baseOf(m.name).toLowerCase();
+        if(importSideStash.has(k)){ withSide.push(importSideStash.get(k)); importSideStash.delete(k); }
+      }
+      await importFiles([...withSide, ...mediaFiles]);
+      setStatus("Imported: " + mediaFiles.map(x => x.name).join(", "));
     }
   } catch(e){}
 };
@@ -4596,6 +4702,8 @@ function controlBoxHtml(){
     "%</span></button>" +
     '<button type="button" class="ctl-btn" data-ctl-act="' + which +
     '-up" aria-label="' + label + ' up">' + ICONS.plus + "</button></div>";
+  const cap = t => '<div class="ctl-cap">' + t + "</div>";
+  const more = !!window.__ctlMoreOpen;
   return '<div class="ctl-inline">' +
     '<div class="ctl-inline-title">Control' + (now
       ? " <small>" + esc(now.title) +
@@ -4608,36 +4716,44 @@ function controlBoxHtml(){
       btn("fwd10", "+10s", "fwd10") +
       btn("skip", "Next", "next") +
     "</div>" +
-    '<div class="ctl-row">' +
-      step("vocal", "Vocal volume",
-        vocalPercent > 0 ? "vocalOn" : "vocal", vocalPercent) +
-      step("volume", "Volume", "headphones", volumePercent) +
+    '<div class="ctl-row ctl-two">' +
+      '<div class="ctl-col">' + cap("Singer") +
+        step("vocal", "Vocal volume", vocalPercent > 0 ? "vocalOn" : "vocal", vocalPercent) + "</div>" +
+      '<div class="ctl-col">' + cap("Volume") +
+        step("volume", "Volume", "headphones", volumePercent) + "</div>" +
     "</div>" +
-    '<div class="ctl-row tap">' +
-      '<button type="button" class="ctl-btn" data-ctl-act="offset-down" aria-label="Lyrics earlier">' + ICONS.minus + "<span>Sync</span></button>" +
-      '<span class="ctl-sync-val" id="ctlSyncVal">' +
-        (off > 0 ? "+" : "") + off.toFixed(1) + "s</span>" +
-      '<button type="button" class="ctl-btn" data-ctl-act="offset-up" aria-label="Lyrics later">' + ICONS.plus + "<span>Sync</span></button>" +
-      btn("tap-line", "Tap line", "highlight") +
+    '<div class="ctl-row ctl-two">' +
+      '<div class="ctl-col">' + cap("Lyrics timing") +
+        '<div class="ctl-step">' +
+        '<button type="button" class="ctl-btn" data-ctl-act="offset-down" aria-label="Lyrics earlier">' + ICONS.minus + "</button>" +
+        '<span class="ctl-sync-val" id="ctlSyncVal">' + (off > 0 ? "+" : "") + off.toFixed(1) + "s</span>" +
+        '<button type="button" class="ctl-btn" data-ctl-act="offset-up" aria-label="Lyrics later">' + ICONS.plus + "</button></div></div>" +
+      '<div class="ctl-col">' + cap("Out of time?") +
+        '<div class="ctl-row tap">' + btn("tap-line", "Tap line", "highlight") + "</div></div>" +
     "</div>" +
+    '<div class="ctl-row">' + btn("more", more ? "Fewer controls" : "More controls", more ? "minus" : "plus") + "</div>" +
+    (more ?
     '<div class="ctl-row">' +
       btn("line-mode", word ? "Character" : "Line", "highlight", word) +
       '<button type="button" class="ctl-btn' + (romanOn ? " active" : "") +
-        '" data-ctl-act="roman" aria-label="Romanisation"><span>A</span></button>' +
+        '" data-ctl-act="roman" aria-label="Romanisation"><span>Roman</span></button>' +
       btn("script", scriptLabel, "globe") +
+    "</div>" +
+    '<div class="ctl-row">' +
       btn("key-down", "Key -", "minus") +
       btn("key-up", "Key +", "plus") +
+      btn("qr", "QR", "qr", qrOn) +
     "</div>" +
     '<div class="ctl-row">' +
       btn("queue", "Queue", "queue") +
       btn("settings", "Settings", "gear") +
       btn("type", "Type on TV", "edit") +
-      btn("qr", "QR", "qr", qrOn) +
-    "</div></div>";
+    "</div>" : "") +
+    "</div>";
 }
 /* Controller: pick the line being sung so the host shifts the lyrics to it. */
 function openCtlLinePicker(){
-  const lines = (ctl.state && ctl.state.lyricsLines) || [];
+  const lines = (ctl.state && ctl.state.lyrics && ctl.state.lyrics.lines) || [];
   if(!lines.length){ toast("No lyrics playing yet."); return; }
   let panel = $("ctlLinePicker");
   if(!panel){
@@ -4656,7 +4772,7 @@ function openCtlLinePicker(){
   head.appendChild(close); panel.appendChild(head);
   const list = document.createElement("div");
   list.style.cssText = "overflow:auto;flex:1;display:flex;flex-direction:column;gap:6px";
-  const cur = ctl.state.lineIndex;
+  const cur = ctl.state.lyrics.lineIndex;
   lines.forEach((l, i) => {
     const b = document.createElement("button");
     b.type = "button"; b.className = "ghost";
@@ -4726,6 +4842,8 @@ function bindControlBox(grid){
         sendCtlCmd({ cmd:"qr", show });
         renderHome();
       }
+      else if(act === "more"){ window.__ctlMoreOpen = !window.__ctlMoreOpen; renderHome();
+        setTimeout(() => document.querySelector('[data-ctl-act="more"]')?.focus(), 30); }
       else if(act === "queue") openTab("queue");
       else if(act === "settings") openTab("settings");
       else if(act === "type") openTab("settings");
@@ -4777,10 +4895,10 @@ function renderArtists(){
     arts.map((a,i) => {
       const pic = artistPicture(a.artist);
       return '<button type="button" class="browse-tile artist-tile tile-' +
-      tileTheme("", i+2) + (artistFilter === a.artist ? " active" : "") +
-      '" data-artist="' + esc(a.artist) + '"><span class="artist-pic"' +
-      (pic ? ' style="background-image:url(\'' + esc(pic) + '\')"' : "") + '>' +
-      (pic ? "" : ICONS.users) + '</span><span class="artist-text"><span class="tile-label">' + esc(a.artist) +
+      tileTheme("", i+2) + (pic ? " has-pic" : "") + (artistFilter === a.artist ? " active" : "") +
+      '" data-artist="' + esc(a.artist) + '"' +
+      (pic ? ' style="background-image:linear-gradient(to top,rgba(0,0,0,.85),rgba(0,0,0,.05) 65%),url(\'' + esc(pic) + '\')"' : "") +
+      '><span class="artist-pic">' + (pic ? "" : ICONS.users) + '</span><span class="artist-text"><span class="tile-label">' + esc(a.artist) +
       "</span><small>" + a.count + (a.count === 1 ? " song" : " songs") +
       (a.plays ? " \u00b7 played " + a.plays : "") +
       "</small></span></button>"; }).join("");
@@ -5904,7 +6022,7 @@ function envelopeOf(decoded){
 function wordTimesInvalidate(song){
   if(!song) return;
   song.wordTimes = null; song.lineEnds = null; song.analysed = false;
-  if((song.syncVersion || 0) >= 6) song.syncVersion = 4;
+  if((song.syncVersion || 0) >= 7) song.syncVersion = 4;
   idbPut(song).catch(()=>{});
   // Re-analyse from the stem with the new offset/lyrics.
   setTimeout(() => analyseLocalAudio(song), 300);
@@ -5912,7 +6030,7 @@ function wordTimesInvalidate(song){
 async function analyseLocalAudio(song){
   if(!song || !song.lyrics) return;
   if(isStreamSong(song) && !(isYt(song) && videoStatus(audioIdOf(song)).state === "ready")) return;
-  if(song.analysed && song.syncVersion >= 6) return;
+  if(song.analysed && song.syncVersion >= 7) return;
   try {
     const lines = lyricsToLines(song.lyrics, song.duration || 0);
     if(!lines.length) return;
@@ -6034,7 +6152,7 @@ async function analyseLocalAudio(song){
     song.wordTimes = plan.map(p => p.times);
     song.wordConfidence = plan.map(p => p.confidence);
     song.lineEnds = plan.map(p => p.lineEnd);
-    song.analysed = true; song.syncVersion = 6;
+    song.analysed = true; song.syncVersion = 7;
     await idbPut(song);
     if(song.id === currentId) updateLyrics(true);
   } catch(e){ /* analysis is best-effort; retry next play */ }
@@ -6080,12 +6198,26 @@ function showControls(){
   $("player").classList.remove("hide-controls");
   clearTimeout(hideTimer);
   hideTimer = setTimeout(() => {
-    if(isPlayingNow() && currentId) $("player").classList.add("hide-controls");
+    if(isPlayingNow() && currentId){
+      $("player").classList.add("hide-controls");
+      resetControlFocus();
+    }
   }, 3500);
+}
+/* When the controls fade out, remote focus goes back to the centre
+   play/pause button so OK pauses instead of repeating the last
+   button pressed (e.g. vocal mute). */
+function resetControlFocus(){
+  const ae = document.activeElement;
+  if(document.querySelector(".side-panel.open,.modal.open")) return;
+  if(ae && ae.closest && (ae.closest("#controls") || ae.closest("#centreControls")
+      || ae.closest("#playerTop")))
+    $("playPauseBtn").focus({ preventScroll:true });
 }
 function hideControls(){
   clearTimeout(hideTimer);
   $("player").classList.add("hide-controls");
+  resetControlFocus();
 }
 // Mouse movement reveals controls; touch taps toggle them (below), so a
 // tap's own pointermove must not immediately re-show what it hid.
@@ -7205,7 +7337,7 @@ window.__ktvStemProgress = (info) => {
   if(info && info.kind === "stem" && info.state === "ready"){
     const done = songs.find(x => stemKeyFor(x) === info.songId || x.id === info.songId);
     pruneStemCache();
-    if(done && (done.syncVersion || 0) < 6)
+    if(done && (done.syncVersion || 0) < 7)
       ensureLyrics(done).then(() => analyseLocalAudio(done));
     renderSongs(); renderQueue(); syncCatalogue(); refreshStemUi();
     if(done && done.id === currentId){
@@ -7427,6 +7559,59 @@ async function waitStemDone(song, key, method){
   }
   return "error:separation timed out";
 }
+/* Separation runs on the controller when one is connected (1.77):
+   the TV stages the song's audio, publishes a request in the
+   controller state, and waits for the controller to push the
+   finished stems back. Without a controller it separates locally. */
+let remoteSepReq = null;
+function hostUsesController(){
+  try { return !window.__ctlJoined && !!bridge()?.controllerConnected?.(); }
+  catch(e){ return false; }
+}
+async function songAudioBuffer(song){
+  if(song.blob) return await song.blob.arrayBuffer();
+  let url = "";
+  if(isYt(song)){
+    const v = videoStatus(audioIdOf(song));
+    if(v.state === "ready") url = localVideoUrl(audioIdOf(song));
+  } else if(song.docUri){
+    url = "https://com.cameron.ktvhost/doc/" + encodeURIComponent(song.docUri);
+  }
+  if(!url) return null;
+  const r = await fetch(url);
+  return r.ok ? await r.arrayBuffer() : null;
+}
+async function remoteSeparate(song, key, method){
+  const ab = await songAudioBuffer(song);
+  if(!ab) return "error:audio not available to send to the controller";
+  const buf = new Uint8Array(ab);
+  bridge().stemStageBegin?.(key);
+  const CH = 393216;
+  for(let i = 0; i < buf.length; i += CH){
+    if(stemCancelledKeys.has(key) || !byId(song.id)){
+      bridge().stemStageEnd?.(); return "cancelled"; }
+    let bin = "";
+    const slice = buf.subarray(i, i + CH);
+    for(let j = 0; j < slice.length; j += 32768)
+      bin += String.fromCharCode.apply(null, slice.subarray(j, j + 32768));
+    bridge().stemStageChunk?.(btoa(bin));
+    if(i % (CH*8) === 0) await new Promise(r=>setTimeout(r,0));
+  }
+  bridge().stemStageEnd?.();
+  remoteSepReq = { key, method, title:song.title, at:Date.now() };
+  syncCompanion();
+  setStatus("Separating " + song.title + " on the controller...");
+  const deadline = Date.now() + 20*60*1000;
+  try {
+    while(Date.now() < deadline){
+      if(stemCancelledKeys.has(key) || !byId(song.id)) return "cancelled";
+      if(String(bridge().stemStatus(key) || "") === "ready") return "ready";
+      if(!hostUsesController()) return "error:controller disconnected";
+      await new Promise(r=>setTimeout(r,1500));
+    }
+    return "error:controller did not finish in time";
+  } finally { remoteSepReq = null; syncCompanion(); }
+}
 async function processStemQueue(){
   if(stemProcessing) return;
   stemProcessing = true;
@@ -7462,6 +7647,15 @@ async function processStemQueue(){
         if(stemCancelledKeys.has(key) || !byId(song.id)) continue;
         const before = String(bridge().stemStatus(key) || "");
         if(before === "ready") batchResult = "ready";
+        else if(hostUsesController() && bridge().stemStageBegin){
+          const result = await remoteSeparate(song, key, method);
+          batchResult = result;
+          if(result === "ready"){
+            if(song.id === currentId){ stemBuffers = null; loadStemBuffers(song); }
+          } else if(result !== "cancelled")
+            setStatus("Could not separate " + song.title + ": " +
+                      plainSepError(result));
+        }
         else {
           if(!before.startsWith("processing"))
             await separateSong(song, method);
@@ -8562,6 +8756,42 @@ function refreshControl(){
   if(hadFocus && act)
     document.querySelector('[data-ctl-act="' + act + '"]')?.focus();
 }
+/* Controller: run the host's separation request here, then push
+   the stems back to the TV. */
+let ctlSepKey = "", ctlSepDone = new Set();
+async function ctlHandleSepRequest(req){
+  if(!req || !req.key || ctlSepKey || ctlSepDone.has(req.key + ":" + req.at)) return;
+  const b = bridge();
+  if(!b || !b.ctlSeparate) return;
+  const tag = req.key + ":" + req.at;
+  ctlSepKey = req.key;
+  try {
+    if(String(b.stemStatus?.(req.key) || "") !== "ready"){
+      const ok = b.ctlSeparate(req.key, ctl.base,
+        "/ctl/audio?key=" + encodeURIComponent(req.key), ctl.code, req.method);
+      if(!ok){
+        toast("This device could not start separation (is the AI model downloaded?)");
+        ctlSepDone.add(tag); ctlSepKey = ""; return; }
+      toast("Separating " + (req.title || "song") + " on this device...");
+      const deadline = Date.now() + 20*60*1000;
+      let st = "";
+      while(Date.now() < deadline){
+        st = String(b.stemStatus(req.key) || "");
+        if(st === "ready" || st.startsWith("error")) break;
+        if(st.startsWith("processing")) toast("Separating " + (req.title || "song") +
+          " " + (st.split(":")[1] || 0) + "%");
+        await new Promise(r=>setTimeout(r,1500));
+      }
+      if(st !== "ready"){ toast("Separation failed on this device"); ctlSepDone.add(tag); ctlSepKey = ""; return; }
+    }
+    ctlSepDone.add(tag);
+    b.ctlPushStems(req.key, ctl.base, ctl.code);
+  } catch(e){ ctlSepDone.add(tag); ctlSepKey = ""; }
+}
+window.__ktvCtlPushed = (key, ok) => {
+  ctlSepKey = "";
+  toast(ok ? "Vocal stems sent to the TV" : "Could not send stems to the TV");
+};
 async function pollCtlState(){
   if(!ctl.joined) return;
   try {
@@ -8572,6 +8802,7 @@ async function pollCtlState(){
       throw new Error("bad state");
     ctl.state = r.data; ctl.stateAt = Date.now(); ctl.failCount = 0;
     applyCtlState();
+    if(r.data.sepRequest) ctlHandleSepRequest(r.data.sepRequest);
   } catch(e){
     ctl.failCount++;
     if(ctl.failCount === 4) toast("Reconnecting to host...");
@@ -8604,7 +8835,9 @@ async function sendCtlCmd(cmd){
   setTimeout(pollCtlState, 1400);
 }
 async function uploadCtlFiles(files){
-  const list = [...(files || [])];
+  const isSide = f => !MEDIA_EXTS.includes(extOf(f.name));
+  // .url/.lrc/.txt first, so the host has the YouTube link / lyrics when the song lands.
+  const list = [...(files || [])].sort((a, b) => Number(isSide(b)) - Number(isSide(a)));
   if(!list.length) return;
   let done = 0;
   for(const file of list){
@@ -8614,7 +8847,7 @@ async function uploadCtlFiles(files){
         encodeURIComponent(ctl.code) + "&name=" +
         encodeURIComponent(file.name),
         { method:"POST", body:file });
-      if(r.ok) done++;
+      if(r.ok){ if(!isSide(file)) done++; }
       else toast("Upload failed: " + file.name);
     } catch(e){ toast("Upload failed: " + file.name); }
   }
@@ -9049,6 +9282,45 @@ function rowNav(dir){
   target.el.scrollIntoView({ block:"center", inline:"nearest", behavior:"smooth" });
   return true;
 }
+/* TV: text boxes never pop the keyboard just because the remote moved onto
+   them. The keyboard only opens when the box is clicked / OK is pressed, and
+   never on the TV while a controller is connected (the controller shows the
+   keyboard and sends the text over). */
+(function tvKeyboardGuard(){
+  const textLike = el => !!el && (el.tagName === "TEXTAREA" ||
+    (el.tagName === "INPUT" && /^(|text|search|url|email|password|number|tel)$/.test(el.type || "")));
+  const onTv = () => document.body.classList.contains("tv-mode") && !window.__ctlJoined;
+  const quiet = el => { if(textLike(el) && !el.dataset.kbOpen) el.setAttribute("inputmode", "none"); };
+  const quietAll = () => { if(onTv()) document.querySelectorAll("input,textarea").forEach(quiet); };
+  document.addEventListener("focusin", e => { if(onTv()) quiet(e.target); }, true);
+  document.addEventListener("focusout", e => {
+    const el = e.target; if(!textLike(el) || !el.dataset.kbOpen) return;
+    delete el.dataset.kbOpen; if(onTv()) el.setAttribute("inputmode", "none"); }, true);
+  function openKeyboard(el){
+    if(!onTv() || !textLike(el) || el.dataset.kbOpen) return false;
+    let ctlOn = false;
+    try { ctlOn = !!bridge()?.controllerConnected?.(); } catch(e){}
+    if(ctlOn){
+      // The controller pops up its own keyboard for the focused field.
+      try { syncCompanion(); } catch(e){}
+      toast("Type it on the controller.");
+      return true;
+    }
+    el.dataset.kbOpen = "1";
+    el.setAttribute("inputmode", el.type === "number" || el.type === "tel" ? "numeric" : "text");
+    el.blur();
+    setTimeout(() => el.focus(), 40);
+    return true;
+  }
+  document.addEventListener("click", e => { if(textLike(e.target) && !e.target.dataset.kbOpen && onTv()){
+    e.preventDefault(); openKeyboard(e.target); } }, true);
+  document.addEventListener("keydown", e => {
+    if(e.key === "Enter" && textLike(e.target) && !e.target.dataset.kbOpen && onTv()){
+      e.preventDefault(); openKeyboard(e.target); } }, true);
+  new MutationObserver(quietAll).observe(document.body, { childList:true, subtree:true });
+  setInterval(quietAll, 3000);
+  setTimeout(quietAll, 1500);
+})();
 /* The player must never scroll or shift (a focused control inside a sliding
    side panel used to drag the whole picture sideways). */
 (function pinPlayer(){
